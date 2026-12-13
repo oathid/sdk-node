@@ -1,8 +1,298 @@
-# OathId SDK for Node.js
+# OathID SDK for Node.js
 
-This repository holds the Node.js packages of OathId: the TypeScript flow SDK, the web
+This repository holds the Node.js packages of OathID: the TypeScript flow SDK, the web
 components and the first-party UIs. The server is in the repository `oathid/oathid`.
 
-OathId uses the Apache License 2.0.
+OathID uses the Apache License 2.0.
 
 Status: release 1 (0.1.0 developer preview) is in progress. The repository is private.
+
+## Workspace
+
+The repository root is one Yarn 4 workspace with one `yarn.lock` (records 0016 and 0017). It contains the web parts of
+OathID release 1.
+
+| Folder | Package | Contents |
+|---|---|---|
+| `packages/flow` | `@oathid/flow` | The TypeScript flow SDK. It starts, reads, submits and cancels flows. It does the passkey ceremonies and PKCE. It contains no UI. |
+| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification and error screens. |
+| `packages/theme` | `@oathid/theme` | The design tokens for light and dark modes, the base CSS, the theme document type and its JSON Schema, and `applyTheme()` (record 0019). |
+| `apps/account` | `@oathid/account-app` | The standalone account app. It is static files around the web components. |
+| `apps/admin` | `@oathid/admin-app` | The admin app. It is a static React app on the Admin API. |
+
+Other folders:
+
+| Folder | Contents |
+|---|---|
+| `openapi/` | A copy of the OpenAPI documents of `oathid/oathid`. `openapi/SOURCE` gives the server commit of the copy. |
+| `scripts/` | TypeScript scripts: the type generator, the copy of the contract, the license check |
+| `test/ui/` | The Playwright tests of the UIs, with axe-core |
+| `test/e2e/`, `examples/sample-web/` | The end-to-end tests and the sample app of the delivery stream. They are members of the workspace (record 0017), but the root scripts `build`, `typecheck` and `test:unit` do not run in them. |
+
+The UIs use only the public APIs: the account app uses the Flow API, and the admin app
+uses the Admin API. The contract is the copy of the OpenAPI documents in `openapi/`.
+
+## Requirements
+
+- Node.js 26 or a more recent version. Node.js 26 runs the TypeScript files in `scripts/`
+  directly (type stripping), for example `node scripts/check-licenses.ts`. The workspace
+  has no JavaScript source files (record 0015).
+- No global Yarn and no Corepack: `.yarnrc.yml` points to the Yarn release in
+  `.yarn/releases/`. Each `yarn` command in this repository uses that release.
+- Google Chrome or the Chromium of Playwright, for the accessibility tests
+
+## Commands
+
+Run these commands at the root of the repository:
+
+```bash
+yarn install --immutable
+```
+
+```bash
+yarn build
+```
+
+```bash
+yarn test
+```
+
+The build writes the apps to `apps/account/dist` and `apps/admin/dist`.
+
+`yarn test` does these steps:
+
+1. The type check of all workspaces, and the check of the generated API types.
+2. The unit tests of the flow SDK, the theme and the components (Vitest).
+3. The production build, and `yarn check:bundle` on it.
+4. A test build with the pseudo-locales (`dist-test/`), and then the accessibility tests of
+   each screen and each admin page
+   (Playwright and axe-core). The tests use the WCAG 2.2 level A and AA rules and the
+   best practices of axe-core. They also move through each screen with the Tab key,
+   and they make sure that you can see the focus indicator of each control.
+5. The license check of all installed packages.
+
+Two shorter scripts are for the git hooks. They do not run Playwright, because CI runs it:
+
+| Script | Contents | Time |
+|---|---|---|
+| `yarn check:fast` | The check of the import specifiers, and the type check | Approximately 5 seconds |
+| `yarn check:push` | The two checks of `check:fast`, the unit tests (Vitest), the check of the API types and the license check | Approximately 10 seconds |
+
+`yarn check:imports` fails if a relative import specifier ends in a file extension, for
+example `./types.js` (record 0021). Package specifiers stay as their packages require.
+
+lefthook runs the hooks. `yarn install` installs them: the root `postinstall` script runs
+`scripts/install-hooks.ts`. That script runs `lefthook install` only if the repository
+has a lefthook configuration, because `lefthook install` writes a default configuration
+when none exists. The postinstall script of the lefthook package is disabled. Set
+`OATHID_SKIP_HOOKS=1` to skip the install of the hooks.
+
+## i18n, a11y and o11y (record 0020)
+
+- **Texts.** Each text on the screen comes from a label key. The English texts are in
+  `packages/elements/src/i18n.ts`. For English, the text of the server comes first.
+- **Locale.** The server is the authority for the locale of a flow. Thus the UI and the
+  emails use the same language. A new flow sends the query parameter `locale` in the
+  `locale` field of its start request. When a flow loads, the page takes `lang` and `dir`
+  from `flow.locale`. For an existing flow, the page ignores `?locale=`. Before a flow
+  loads, the page uses `?locale=`, else the language of the browser. Only the test-only
+  pseudo-locales stay, because the server does not support them.
+- **Pseudo-locales for tests.** `en-XA` gives accented and longer texts inside `［` and
+  `］`. `ar-XB` gives right-to-left texts and `dir="rtl"`. Example:
+  `/sign-in?flow=flw_1&locale=en-XA`. Only test and development builds have them: the
+  Vite development server, and a build with `VITE_OATHID_PSEUDO_LOCALES=1`, which goes to
+  `dist-test/`. The code is in `test/ui/pseudo-locales.ts`. A production build in `dist/`
+  and the published packages do not contain it, and they ignore these locales.
+  `yarn check:bundle` fails if the production build contains a pseudo-locale.
+- **CSS.** The CSS uses logical properties. It supports forced-colors mode and
+  `prefers-reduced-motion`.
+- **Plurals and numbers.** The screens use `Intl.PluralRules` and `Intl.NumberFormat`.
+- **Focus.** At each change of step, the focus moves to the heading of the step. Errors
+  use `role="alert"`, and status texts use `role="status"`.
+- **Traces.** The flow SDK sends a W3C `traceparent` header on each request. All requests
+  of one flow use one trace ID. An error without a `trace_id` from the server gets the
+  trace ID of the request. The screens show "Reference: <trace ID>" for support. The UIs
+  send no data to a third party.
+- **Gates** (`test/ui/account.readiness.spec.ts`): each account screen in `en-XA` has no
+  text that is not transformed. Each account screen in `ar-XB` has `dir="rtl"`, no
+  horizontal overflow and no axe violations. axe finds no violations in forced-colors
+  mode. A keyboard-only test completes each flow.
+
+## Packages for npm
+
+`@oathid/theme`, `@oathid/flow` and `@oathid/elements` have the configuration for a
+publish to the npm organization `oathid`, but the project does not publish them at this
+time. Each package ships only `dist/`, `README.md` and `LICENSE`. The apps and the
+workspace root are private.
+
+- **Bundled output (record 0021).** Vite in library mode makes one ES module for each
+  entry of the exports map, with no relative imports. The dependencies and the other
+  `@oathid` packages stay external. dts-bundle-generator (MIT) makes one declaration file
+  for each entry. Thus plain Node.js ESM and TypeScript with the module resolution
+  `nodenext` or `bundler` can use the packages.
+- **`yarn pack:check`** builds the three packages, shows the file list of each package
+  (`yarn pack --dry-run`), and runs `yarn check:packages`.
+- **`yarn check:packages`** packs the three packages, installs the tarballs in a new
+  consumer project, imports each package with `node`, and type-checks a consumer with
+  `tsc` (`nodenext` and `bundler`). First it makes sure that the checks find a package
+  with an extensionless relative import. `yarn test` also runs it.
+
+## Versions
+
+The version comes only from the git tag (record 0018). Each member of the workspace has
+`"version": "0.0.0"` in git. The release workflow sets the version of the tag in all
+members at build time, for example:
+
+```bash
+yarn release:version 0.1.0
+```
+
+At pack time, Yarn replaces each `workspace:*` reference with that version. The build of
+each app reads `OATHID_VERSION`, else the version of its `package.json`. The admin app
+shows the version in its header. The account app puts it in the attribute
+`data-oathid-version` of the `html` element.
+
+## API types
+
+`oathid/oathid` is the source of the OpenAPI documents. This repository keeps a copy in
+`openapi/` (record 0016). For a change of the API, do these steps:
+
+1. Commit the change of the OpenAPI documents in `oathid/oathid`.
+2. Copy the documents. The default path of the checkout is `../oathid`:
+
+   ```bash
+   yarn sync:api ../oathid
+   ```
+
+3. Make the types again:
+
+   ```bash
+   yarn generate:api
+   ```
+
+4. Commit `openapi/` and the generated types together.
+
+`yarn check:api` fails if the generated types do not agree with the copy in `openapi/`.
+Do not change the generated files or the copy by hand.
+
+## The browser of the accessibility tests
+
+If the Chromium of Playwright is installed, the tests use it. If not, the tests use
+Google Chrome. To install the Chromium of Playwright, run this command:
+
+```bash
+yarn playwright install --with-deps chromium
+```
+
+To select a browser channel, set `OATHID_BROWSER_CHANNEL`, for example to `chrome`.
+To do the tests of one app only, set `OATHID_A11Y_APPS` to `account` or `admin`.
+
+## Development servers
+
+```bash
+yarn workspace @oathid/account-app dev
+```
+
+```bash
+yarn workspace @oathid/admin-app dev
+```
+
+The account app sends `/v1`, `/oauth2`, `/.well-known` and `/health` to
+`OATHID_API_URL`. The default is `http://localhost:8000`, the Compose proxy.
+
+## Account app
+
+The Flow API sends the browser to these routes:
+
+| Route | Screen |
+|---|---|
+| `/sign-in?flow={flow_id}` | Sign-in. The `sign_in` flow also does registration. |
+| `/registration?flow={flow_id}` | Registration |
+| `/verification?flow={flow_id}` | Verification of an email address or a phone number |
+| `/error?code={code}&trace_id={trace_id}` | The error screen, with a next action |
+
+- If the URL has no flow ID, the app starts a browser flow with the `client_id` and the
+  `return_to` of the URL. Then it puts the new flow ID in the URL. If the URL has no
+  `client_id`, the app starts no flow and shows a message, because a client ID is
+  necessary for the Flow API.
+- When a flow loads, the app also puts the client ID of the flow in the URL. Thus
+  "Start again" can start a new flow after the flow expired.
+- The build writes `index.html` also into each route folder. Thus a static server
+  without a fallback to `index.html` also serves each route.
+- The app must be on the same origin as the Flow API. The proxy sends the API paths to
+  the server and all other paths to the app.
+
+## Admin app
+
+- The admin app uses hash routes, for example `#/tenants`. Thus a fallback on the static
+  server is not necessary.
+- In release 1, the sign-in uses an API key (`oak_...`). The app keeps the key in
+  `sessionStorage` only, and sends it in the `Authorization` header.
+- The app must be on the same origin as the Admin API (`/admin/v1`).
+
+## Flow SDK
+
+```ts
+import { FlowClient, hasErrors } from '@oathid/flow';
+
+const client = new FlowClient({ baseUrl: 'http://localhost:8000' });
+let flow = await client.start({ type: 'sign_in', client_id: 'cli_sample' });
+flow = await client.submit(flow, { identifier: 'ada@example.com', method: 'email_code' });
+if (hasErrors(flow)) {
+  // The nodes of the step contain the messages.
+}
+```
+
+- Browser mode sends the flow cookie and the `X-OathID-CSRF` header.
+- Native mode sends the `X-OathID-Flow-Token` header. Use `startNative()`: it makes the
+  PKCE pair, and it returns the verifier for the token request.
+- `runPasskeyNode()`, `createPasskey()` and `getPasskey()` use the JSON forms of
+  WebAuthn Level 3. If the browser does not have them, the SDK converts the values.
+  `getPasskey(options, { mediation: 'conditional' })` shows passkeys in the autofill.
+- An error response becomes a typed error: `StepMismatchError`, `FlowExpiredError`,
+  `RateLimitedError` or `ProblemError`. Each error has `code` and `traceId`.
+
+## Web components
+
+```html
+<script type="module">
+  import '@oathid/elements';
+</script>
+<oathid-sign-in flow="flw_01JF6R"></oathid-sign-in>
+```
+
+- One generic renderer shows the nodes `input`, `button`, `passkey` and `text` of each
+  step. New code is not necessary for a new flow. The renderer ignores node types that it does not
+  know.
+- The components render into the light DOM. Thus browser autofill and passkey autofill
+  operate as on a normal page.
+- The theme of the client (`GET /v1/theme`) sets CSS custom properties with the prefix
+  `--oathid-`, for example `--oathid-color-primary`. The tokens and `applyTheme()` are in
+  `@oathid/theme`. The account app loads `@oathid/theme/base.css`, thus it follows the
+  light or dark mode of the system. The admin app uses the light mode only.
+- Each text comes from a label key. The English default text is in `src/i18n.ts`. The
+  theme can replace the text of each key.
+- The `oathid-complete` event occurs when the flow has a result. Cancel the event to
+  stop the redirect.
+- The attributes `logo`, `logo-dark` and `logo-alt` give a default logo. The account app
+  shows the OathID lockup (an SVG file), and the reverse lockup in the dark mode. The logo of the
+  theme of the tenant replaces it. The two apps have the OathID favicons. The logo files
+  come from the brand folder of the owner.
+
+## Licenses
+
+The dependencies use only the MIT, Apache-2.0, BSD, ISC and 0BSD licenses.
+`scripts/check-licenses.ts` does a check of each installed package.
+
+One exception: axe-core uses MPL-2.0. CNCF has an exception for unmodified axe-core as a
+separate component. Thus the tests inject the unchanged `axe.min.js` and call
+`axe.run()` directly. Do not add wrappers such as `@axe-core/playwright`.
+
+The workspace uses Vite 7, because Vite 8 needs lightningcss, which also uses MPL-2.0.
+The license check fails if `yarn.lock` contains a resolved version of lightningcss.
+
+Yarn adds node-gyp to each package with a `binding.gyp` file, for example fsevents. The
+real node-gyp brings packages with the BlueOak-1.0.0 license. No package of the workspace
+builds native code. Thus `package.json` replaces node-gyp with the stub in
+`scripts/stubs/node-gyp`, and the license check fails if `yarn.lock` contains the real
+node-gyp.

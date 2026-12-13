@@ -1,0 +1,312 @@
+/**
+ * Types of the OathID Flow API, version 1.
+ *
+ * These types follow the API design page. Clients must ignore unknown fields,
+ * thus each object type permits more members.
+ */
+
+/** The flow types. Release 0.1 has `sign_in`, `registration` and `verification`. */
+export type FlowType =
+  | 'sign_in'
+  | 'registration'
+  | 'verification'
+  | 'recovery'
+  | 'settings'
+  | 'step_up'
+  | (string & {});
+
+/** Browser mode uses a cookie and a CSRF token. Native mode uses a flow token and PKCE. */
+export type FlowMode = 'browser' | 'native';
+
+export type FlowState = 'active' | 'completed' | 'failed' | 'expired' | (string & {});
+
+/** A text for the person. The UI uses `key` to find a translation, and `text` is the English default. */
+export interface Label {
+  key: string;
+  text: string;
+  /** Values for the placeholders in the text, if the server sends them. */
+  context?: Record<string, unknown>;
+  [extra: string]: unknown;
+}
+
+/** A message of a node or of a step. */
+export interface Message extends Label {
+  /** The kind of message. The server can send `error`, `info` or `success`. */
+  type?: 'error' | 'info' | 'success' | (string & {});
+}
+
+interface NodeBase {
+  type: string;
+  name?: string;
+  label?: Label;
+  attributes?: Record<string, string>;
+  messages?: Message[];
+  [extra: string]: unknown;
+}
+
+export type InputType =
+  | 'text'
+  | 'email'
+  | 'tel'
+  | 'password'
+  | 'code'
+  | 'checkbox'
+  | 'hidden'
+  | (string & {});
+
+/** A field. */
+export interface InputNode extends NodeBase {
+  type: 'input';
+  name: string;
+  input_type: InputType;
+  required?: boolean;
+  /** A value to show in the field, for example the identifier. */
+  value?: string | boolean | null;
+}
+
+/** A submit button with a name and a value. */
+export interface ButtonNode extends NodeBase {
+  type: 'button';
+  name: string;
+  value: string;
+}
+
+/** A WebAuthn ceremony. `options` is in the JSON form of WebAuthn Level 3. */
+export interface PasskeyNode extends NodeBase {
+  type: 'passkey';
+  name: string;
+  /** `get` for `navigator.credentials.get()`, `create` for `navigator.credentials.create()`. */
+  ceremony?: 'get' | 'create' | (string & {});
+  mediation?: 'conditional' | 'optional' | 'required' | 'silent' | (string & {});
+  options: PasskeyCreationOptionsJSON | PasskeyRequestOptionsJSON;
+}
+
+/** A message for the person, for example "We sent a code to a...@example.com". */
+export interface TextNode extends NodeBase {
+  type: 'text';
+  text?: Message;
+}
+
+/** A node type that this SDK does not know. A UI must ignore it. */
+export interface UnknownNode extends NodeBase {
+  type: string;
+}
+
+export type FlowNode = InputNode | ButtonNode | PasskeyNode | TextNode;
+
+export interface Step {
+  name: string;
+  nodes: Array<FlowNode | UnknownNode>;
+  messages?: Message[];
+  [extra: string]: unknown;
+}
+
+export interface RedirectResult {
+  type: 'redirect';
+  /** A `verification` flow can give this result without a URL. */
+  redirect_to: string | null;
+  [extra: string]: unknown;
+}
+
+export interface SessionResult {
+  type: 'session';
+  session_id?: string;
+  redirect_to?: string | null;
+  [extra: string]: unknown;
+}
+
+export interface AuthorizationCodeResult {
+  type: 'authorization_code';
+  code: string;
+  state?: string | null;
+  [extra: string]: unknown;
+}
+
+export type FlowResult = RedirectResult | SessionResult | AuthorizationCodeResult;
+
+/** The flow object. */
+export interface Flow {
+  id: string;
+  type: FlowType;
+  mode?: FlowMode;
+  state: FlowState;
+  issued_at?: string;
+  expires_at?: string;
+  /** Browser mode: send this value in the `X-OathID-CSRF` header of each submit. */
+  csrf_token?: string;
+  /** Native mode: send this value in the `X-OathID-Flow-Token` header of each request. */
+  flow_token?: string;
+  client_id?: string | null;
+  return_to?: string | null;
+  /** The locale of the flow (BCP 47), for example `fr-CA`. The UI sets `lang` and `dir` from it. */
+  locale?: string | null;
+  step?: Step | null;
+  result?: FlowResult | null;
+  [extra: string]: unknown;
+}
+
+/** The body of `POST /v1/flows`. */
+export interface StartFlowRequest {
+  type: FlowType;
+  mode?: FlowMode;
+  /** The Flow API requires the client ID. */
+  client_id: string;
+  return_to?: string;
+  /** The preferred locale of the person (BCP 47). The server selects the locale of the flow. */
+  locale?: string;
+  /** Native mode: the PKCE challenge. The SDK adds it if you do not. */
+  code_challenge?: string;
+  code_challenge_method?: 'S256';
+  /** Native mode: the scopes of the authorization code, separated by spaces. */
+  scope?: string;
+  /** Native mode: the `state` of the `authorization_code` result. */
+  state?: string;
+  /** Native mode: the `nonce` claim of the ID token. */
+  nonce?: string;
+  /** Native mode: if the app sends it, the token request must send the same value. */
+  redirect_uri?: string;
+  [extra: string]: unknown;
+}
+
+/** The values of a step submit. The keys are node names. */
+export type SubmitValues = Record<string, unknown>;
+
+export interface Identifier {
+  type: 'email' | 'phone' | (string & {});
+  value: string;
+  verified: boolean;
+  [extra: string]: unknown;
+}
+
+export interface Identity {
+  id: string;
+  traits?: Record<string, unknown>;
+  identifiers?: Identifier[];
+  [extra: string]: unknown;
+}
+
+export interface Session {
+  id: string;
+  identity?: Identity;
+  authenticated_at?: string;
+  expires_at?: string;
+  amr?: string[];
+  acr?: string;
+  [extra: string]: unknown;
+}
+
+/** A legal link of a theme. `key` is the label key of its text, and `text` is the English default. */
+export interface ThemeLink {
+  url: string;
+  key?: string;
+  text?: string;
+  label?: Label;
+  [extra: string]: unknown;
+}
+
+/** The theme document of a client or a tenant. */
+export interface Theme {
+  /** The theme ID, or `default` for the built-in theme. */
+  id?: string;
+  name?: string;
+  /** Design tokens, for example `{ "color.primary": "#1a56db" }` or nested objects. */
+  tokens?: Record<string, unknown>;
+  logo_url?: string | null;
+  legal_links?: ThemeLink[];
+  languages?: string[];
+  /** Text overrides by label key, or by language and then by label key. */
+  texts?: Record<string, string | Record<string, string>>;
+  [extra: string]: unknown;
+}
+
+/** A field error of a validation problem. */
+export interface FieldError {
+  pointer?: string;
+  code?: string;
+  detail?: string;
+  [extra: string]: unknown;
+}
+
+/** Problem Details (RFC 9457) with the OathID extension members. */
+export interface Problem {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  instance?: string;
+  code?: string;
+  trace_id?: string;
+  errors?: FieldError[];
+  [extra: string]: unknown;
+}
+
+/* WebAuthn Level 3 JSON forms. These types do not depend on the DOM library. */
+
+export type Base64URLString = string;
+
+export interface PasskeyCredentialDescriptorJSON {
+  id: Base64URLString;
+  type: 'public-key' | (string & {});
+  transports?: string[];
+}
+
+export interface PasskeyCreationOptionsJSON {
+  rp: { id?: string; name: string };
+  user: { id: Base64URLString; name: string; displayName: string };
+  challenge: Base64URLString;
+  pubKeyCredParams: Array<{ type: 'public-key' | (string & {}); alg: number }>;
+  timeout?: number;
+  excludeCredentials?: PasskeyCredentialDescriptorJSON[];
+  authenticatorSelection?: {
+    authenticatorAttachment?: string;
+    residentKey?: string;
+    requireResidentKey?: boolean;
+    userVerification?: string;
+  };
+  hints?: string[];
+  attestation?: string;
+  attestationFormats?: string[];
+  extensions?: Record<string, unknown>;
+}
+
+export interface PasskeyRequestOptionsJSON {
+  challenge: Base64URLString;
+  timeout?: number;
+  rpId?: string;
+  allowCredentials?: PasskeyCredentialDescriptorJSON[];
+  userVerification?: string;
+  hints?: string[];
+  extensions?: Record<string, unknown>;
+}
+
+export interface RegistrationResponseJSON {
+  id: Base64URLString;
+  rawId: Base64URLString;
+  type: 'public-key' | (string & {});
+  authenticatorAttachment?: string | null;
+  clientExtensionResults: Record<string, unknown>;
+  response: {
+    clientDataJSON: Base64URLString;
+    attestationObject: Base64URLString;
+    authenticatorData?: Base64URLString;
+    transports?: string[];
+    publicKeyAlgorithm?: number;
+    publicKey?: Base64URLString;
+  };
+}
+
+export interface AuthenticationResponseJSON {
+  id: Base64URLString;
+  rawId: Base64URLString;
+  type: 'public-key' | (string & {});
+  authenticatorAttachment?: string | null;
+  clientExtensionResults: Record<string, unknown>;
+  response: {
+    clientDataJSON: Base64URLString;
+    authenticatorData: Base64URLString;
+    signature: Base64URLString;
+    userHandle?: Base64URLString | null;
+  };
+}
+
+export type PasskeyResponseJSON = RegistrationResponseJSON | AuthenticationResponseJSON;

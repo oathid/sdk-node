@@ -1,0 +1,110 @@
+import '@oathid/elements';
+import { createTranslator, isTestLocale, localeDirection, registerTestLocales, type FlowChangeDetail } from '@oathid/elements';
+import { resolveRoute } from './routes';
+import '@oathid/theme/base.css';
+import './app.css';
+
+/*
+ * The account app is a thin shell. It reads the route and the flow ID from the URL,
+ * and puts the matching component into the page. The components use only the Flow API.
+ */
+
+/* The release version, for support. It is not visible on the screen. */
+document.documentElement.dataset.oathidVersion = import.meta.env.VITE_OATHID_VERSION as string;
+
+const params = new URLSearchParams(location.search);
+const main = document.getElementById('main')!;
+
+/*
+ * The language and the direction of the page (record 0020). The server is the authority
+ * for the locale of a flow. Before the flow loads, the page uses the query parameter
+ * `locale`, else the language of the browser. A new flow gets `?locale=` in the `locale`
+ * field of its start request. When the flow loads, the page uses `flow.locale`. Only a
+ * test locale stays, because the server does not support it. Only test and development
+ * builds register the test locales (VITE_OATHID_PSEUDO_LOCALES).
+ */
+if (import.meta.env.VITE_OATHID_PSEUDO_LOCALES === '1') {
+  const { pseudoLocales } = await import('../../../test/ui/pseudo-locales');
+  registerTestLocales(pseudoLocales);
+}
+const localeParam = params.get('locale');
+function setLocale(locale: string): void {
+  document.documentElement.lang = locale;
+  document.documentElement.dir = localeDirection(locale);
+}
+setLocale(localeParam ?? (navigator.language || 'en'));
+
+const t = createTranslator({ lang: document.documentElement.lang });
+
+function setTitle(key: string): void {
+  document.title = t(key);
+}
+
+/*
+ * Keep the flow ID and the client ID in the URL. Thus a page reload shows the same flow,
+ * and "Start again" can start a new flow for the same client after the flow expired.
+ */
+function keepFlowInUrl(event: Event): void {
+  const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
+  if (!isTestLocale(localeParam) && typeof flow.locale === 'string' && flow.locale) {
+    setLocale(flow.locale);
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('flow', flow.id);
+  if (flow.client_id && !url.searchParams.has('client_id')) {
+    url.searchParams.set('client_id', flow.client_id);
+  }
+  if (url.href !== location.href) {
+    history.replaceState(history.state, '', url);
+  }
+}
+
+const route = resolveRoute(location.pathname);
+
+if (route.kind === 'redirect') {
+  location.replace(route.to + location.search);
+} else if (route.kind === 'error') {
+  const known = location.pathname.replace(/\/+$/, '') === '/error';
+  const element = document.createElement('oathid-error-screen');
+  element.setAttribute('logo', '/oathid-lockup.svg');
+  element.setAttribute('logo-dark', '/oathid-lockup-reverse.svg');
+  element.setAttribute('logo-alt', 'OathID');
+  element.setAttribute('code', params.get('code') ?? params.get('error') ?? (known ? '' : 'page_not_found'));
+  const traceId = params.get('trace_id');
+  if (traceId) {
+    element.setAttribute('trace-id', traceId);
+  }
+  const description = params.get('error_description');
+  if (description) {
+    element.setAttribute('description', description);
+  }
+  main.replaceChildren(element);
+  setTitle('title.error');
+} else {
+  const element = document.createElement(route.tag);
+  const flowId = params.get('flow');
+  if (flowId) {
+    element.setAttribute('flow', flowId);
+  }
+  const clientId = params.get('client_id');
+  if (clientId) {
+    element.setAttribute('client-id', clientId);
+  }
+  const returnTo = params.get('return_to');
+  if (returnTo) {
+    element.setAttribute('return-to', returnTo);
+  }
+  element.setAttribute('auto-start', '');
+  /* The OathID lockup. The logo of the theme of the tenant replaces it. */
+  element.setAttribute('logo', '/oathid-lockup.svg');
+  element.setAttribute('logo-dark', '/oathid-lockup-reverse.svg');
+  element.setAttribute('logo-alt', 'OathID');
+  if (localeParam) {
+    element.setAttribute('locale', localeParam);
+  }
+  element.addEventListener('oathid-flow-start', keepFlowInUrl);
+  element.addEventListener('oathid-flow-change', keepFlowInUrl);
+  element.addEventListener('oathid-step', keepFlowInUrl);
+  main.replaceChildren(element);
+  setTitle(route.titleKey);
+}

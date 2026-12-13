@@ -1,0 +1,116 @@
+import { useSyncExternalStore } from 'react';
+
+// The app uses hash routes. The server does not need a fallback route.
+
+export type Route =
+  | { name: 'sign-in' }
+  | { name: 'tenants' }
+  | { name: 'tenant-new' }
+  | { name: 'tenant'; tenantId: string }
+  | { name: 'clients'; tenantId: string }
+  | { name: 'client-new'; tenantId: string }
+  | { name: 'client'; tenantId: string; clientId: string }
+  | { name: 'identities'; tenantId: string }
+  | { name: 'identity-new'; tenantId: string }
+  | { name: 'identity'; tenantId: string; identityId: string }
+  | { name: 'audit-events'; tenantId: string }
+  | { name: 'not-found' };
+
+export const DEFAULT_ROUTE: Route = { name: 'tenants' };
+
+function decode(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
+/** Change a location hash, for example "#/tenants/ten_1", to a route. */
+export function parseHash(hash: string): Route {
+  const path = hash.replace(/^#/, '').replace(/\?.*$/, '');
+  if (path === '' || path === '/') return DEFAULT_ROUTE;
+  const parts = path.replace(/^\//, '').replace(/\/$/, '').split('/').map(decode);
+  if (parts.some((p) => p === null || p === '')) return { name: 'not-found' };
+  const [a, t, b, c, extra] = parts as string[];
+  if (a === 'sign-in' && t === undefined) return { name: 'sign-in' };
+  if (a !== 'tenants') return { name: 'not-found' };
+  if (t === undefined) return { name: 'tenants' };
+  if (t === 'new' && b === undefined) return { name: 'tenant-new' };
+  if (b === undefined) return { name: 'tenant', tenantId: t };
+  if (extra !== undefined) return { name: 'not-found' };
+  if (b === 'clients') {
+    if (c === undefined) return { name: 'clients', tenantId: t };
+    if (c === 'new') return { name: 'client-new', tenantId: t };
+    return { name: 'client', tenantId: t, clientId: c };
+  }
+  if (b === 'identities') {
+    if (c === undefined) return { name: 'identities', tenantId: t };
+    if (c === 'new') return { name: 'identity-new', tenantId: t };
+    return { name: 'identity', tenantId: t, identityId: c };
+  }
+  if (b === 'audit-events' && c === undefined) return { name: 'audit-events', tenantId: t };
+  return { name: 'not-found' };
+}
+
+/** Make the href of a route. */
+export function routeHref(route: Route): string {
+  const e = encodeURIComponent;
+  switch (route.name) {
+    case 'sign-in':
+      return '#/sign-in';
+    case 'tenants':
+      return '#/tenants';
+    case 'tenant-new':
+      return '#/tenants/new';
+    case 'tenant':
+      return `#/tenants/${e(route.tenantId)}`;
+    case 'clients':
+      return `#/tenants/${e(route.tenantId)}/clients`;
+    case 'client-new':
+      return `#/tenants/${e(route.tenantId)}/clients/new`;
+    case 'client':
+      return `#/tenants/${e(route.tenantId)}/clients/${e(route.clientId)}`;
+    case 'identities':
+      return `#/tenants/${e(route.tenantId)}/identities`;
+    case 'identity-new':
+      return `#/tenants/${e(route.tenantId)}/identities/new`;
+    case 'identity':
+      return `#/tenants/${e(route.tenantId)}/identities/${e(route.identityId)}`;
+    case 'audit-events':
+      return `#/tenants/${e(route.tenantId)}/audit-events`;
+    case 'not-found':
+      return '#/not-found';
+  }
+}
+
+/** Go to a route. Replace the history entry if replace is true. */
+export function navigate(route: Route, replace = false): void {
+  const href = routeHref(route);
+  if (replace) {
+    history.replaceState(history.state, '', href);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  } else {
+    window.location.hash = href;
+  }
+}
+
+/** Change the URL without a hashchange event. */
+export function replaceUrl(route: Route): void {
+  const href = routeHref(route);
+  if (window.location.hash !== href) history.replaceState(history.state, '', href);
+}
+
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+
+/** Read the current hash. Render again when it changes. */
+export function useHash(): string {
+  return useSyncExternalStore(subscribe, () => window.location.hash);
+}
+
+export function tenantIdOf(route: Route): string | null {
+  return 'tenantId' in route ? route.tenantId : null;
+}

@@ -1,0 +1,110 @@
+import type { MouseEvent, ReactNode } from 'react';
+import { t } from '../i18n';
+import { routeHref, tenantIdOf, type Route } from '../router';
+
+interface LayoutProps {
+  route: Route;
+  signedIn: boolean;
+  onSignOut: () => void;
+  children: ReactNode;
+}
+
+// The hash router uses the hash. So the skip link moves the focus with code.
+function skipToMain(event: MouseEvent<HTMLAnchorElement>): void {
+  event.preventDefault();
+  document.getElementById('main')?.focus();
+}
+
+export function Layout({ route, signedIn, onSignOut, children }: LayoutProps) {
+  return (
+    <div className={signedIn ? 'app' : 'app app-signed-out'}>
+      <a className="skip-link" href="#main" onClick={skipToMain}>
+        {t('app.skipLink')}
+      </a>
+      <header className="site-header">
+        <span className="brand">
+          {/* The OathID lockup. Its alt text is the product name, which is the same in each language. */}
+          <img className="brand-logo" src="/oathid-lockup.svg" alt="OathID" width={198} height={64} />{' '}
+          <span className="brand-area">{t('app.area')}</span>{' '}
+          <span className="version">{t('app.version', { version: import.meta.env.VITE_OATHID_VERSION as string })}</span>
+        </span>
+        {signedIn && (
+          <button type="button" className="button button-secondary" onClick={onSignOut}>
+            {t('app.signOut')}
+          </button>
+        )}
+      </header>
+      {signedIn && <MainNav route={route} />}
+      <main id="main" tabIndex={-1}>
+        {children}
+      </main>
+    </div>
+  );
+}
+
+interface NavLinkProps {
+  target: Route;
+  current: Route;
+  section: Route['name'][];
+  children: ReactNode;
+}
+
+// The link of the current page gets aria-current="page".
+// A link to the list of the current item gets aria-current="true".
+function NavLink({ target, current, section, children }: NavLinkProps) {
+  const exact = routeHref(target) === routeHref(current);
+  const inSection = !exact && section.includes(current.name);
+  return (
+    <a href={routeHref(target)} aria-current={exact ? 'page' : inSection ? 'true' : undefined}>
+      {children}
+    </a>
+  );
+}
+
+function MainNav({ route }: { route: Route }) {
+  const tenantId = tenantIdOf(route);
+  return (
+    <nav aria-label={t('nav.label')} className="main-nav">
+      <ul>
+        <li>
+          <NavLink target={{ name: 'tenants' }} current={route} section={['tenant-new']}>
+            {t('nav.tenants')}
+          </NavLink>
+        </li>
+      </ul>
+      {tenantId && (
+        <>
+          <p className="nav-tenant">
+            {t('nav.tenant')} <code translate="no">{tenantId}</code>
+          </p>
+          <ul>
+            <li>
+              <NavLink target={{ name: 'tenant', tenantId }} current={route} section={[]}>
+                {t('nav.overview')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'clients', tenantId }} current={route} section={['client', 'client-new']}>
+                {t('nav.clients')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink
+                target={{ name: 'identities', tenantId }}
+                current={route}
+                section={['identity', 'identity-new']}
+              >
+                {t('nav.identities')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'audit-events', tenantId }} current={route} section={[]}>
+                {t('nav.auditEvents')}
+              </NavLink>
+            </li>
+          </ul>
+        </>
+      )}
+    </nav>
+  );
+}

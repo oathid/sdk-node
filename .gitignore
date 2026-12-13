@@ -12,6 +12,7 @@ node_modules/
 !.yarn/plugins
 !.yarn/versions
 dist/
+dist-test/
 *.tsbuildinfo
 
 # Test output

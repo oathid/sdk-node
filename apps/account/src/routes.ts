@@ -1,0 +1,21 @@
+/** The routes of the account app. The Flow API sends the browser to these paths. */
+export type Route =
+  | { kind: 'flow'; tag: 'oathid-sign-in' | 'oathid-registration' | 'oathid-verification'; titleKey: string }
+  | { kind: 'error' }
+  | { kind: 'redirect'; to: string };
+
+const FLOW_ROUTES: Record<string, Route> = {
+  '/sign-in': { kind: 'flow', tag: 'oathid-sign-in', titleKey: 'title.sign_in' },
+  '/registration': { kind: 'flow', tag: 'oathid-registration', titleKey: 'title.registration' },
+  '/verification': { kind: 'flow', tag: 'oathid-verification', titleKey: 'title.verification' },
+  '/error': { kind: 'error' },
+};
+
+/** Find the route of a path. The path `/` goes to `/sign-in`. An unknown path shows the error screen. */
+export function resolveRoute(pathname: string): Route {
+  const path = pathname.replace(/\/+$/, '').replace(/\/index\.html$/, '') || '/';
+  if (path === '/') {
+    return { kind: 'redirect', to: '/sign-in' };
+  }
+  return FLOW_ROUTES[path] ?? { kind: 'error' };
+}

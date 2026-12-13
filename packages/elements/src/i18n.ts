@@ -1,0 +1,194 @@
+import type { Label, Theme } from '@oathid/flow';
+
+/**
+ * The English default texts of the UI, by label key.
+ * The server also sends an English text with each label. This table is for the
+ * texts that the UI shows itself, and for labels without a text.
+ */
+export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
+  /* The label and message keys of the Flow API (release 0.1), with the English texts of the server. */
+  'field.identifier': 'Email address',
+  'field.name': 'Name',
+  'field.code': 'Code',
+  'button.passkey': 'Sign in with a passkey',
+  'button.email_code': 'Email me a code',
+  'button.resend': 'Send a new code',
+  'button.passkey_create': 'Add a passkey',
+  'button.skip': 'Not now',
+  'info.code_sent': 'We sent a code to {address}.',
+  'info.passkey_offer': 'Add a passkey to sign in faster next time.',
+  'error.identifier_invalid': 'Enter a valid email address.',
+  'error.name_invalid': 'Enter a name of 200 characters or fewer.',
+  'error.code_invalid': 'The code is not correct.',
+  'error.code_expired': 'The code expired. Ask for a new code.',
+  'error.resend_limit': 'You cannot get a new code now. Try again later.',
+  'error.passkey_invalid': 'The passkey is not valid. Try again.',
+  'error.registration_failed': 'The registration failed. Try again later.',
+  'error.registration_denied': 'The registration is not permitted.',
+  /* The texts that the UI shows itself. */
+  'title.sign_in': 'Sign in',
+  'title.registration': 'Register',
+  'title.verification': 'Verification',
+  'title.recovery': 'Account recovery',
+  'title.flow': 'Sign in',
+  'title.error': 'An error occurred',
+  'button.continue': 'Continue',
+  'button.passkey.sign_in': 'Sign in with a passkey',
+  'button.passkey.create': 'Add a passkey',
+  'button.start_again': 'Start again',
+  'button.try_again': 'Try again',
+  'button.back': 'Back',
+  'status.loading': 'The page loads.',
+  'status.busy': 'Wait.',
+  'status.complete.session': 'You are signed in.',
+  'status.complete.default': 'The step is complete.',
+  'status.redirect': 'The app opens. If it does not open, select Continue.',
+  'error.flow_expired': 'This page expired. Start again.',
+  'error.flow_failed': 'This attempt failed. Start again.',
+  'error.flow_not_found': 'This link is not correct, or it expired. Start again.',
+  'error.flow_missing': 'The link is not complete. Go back to the app and try again.',
+  'error.rate_limited': 'Too many attempts. Wait, then try again.',
+  'error.rate_limited.seconds.one': 'Too many attempts. Wait {seconds} second, then try again.',
+  'error.rate_limited.seconds.other': 'Too many attempts. Wait {seconds} seconds, then try again.',
+  'error.email_code_locked':
+    'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.',
+  'error.network': 'The server is not available. Make sure that you have a network connection, then try again.',
+  'error.passkey_cancelled': 'The passkey request stopped. Try again, or use a different method.',
+  'error.passkey_unsupported': 'This browser cannot use passkeys. Use a different method.',
+  'error.passkey_exists': 'This device has a passkey for this account.',
+  'error.passkey_security': 'The browser refused the passkey for this site.',
+  'error.passkey_failed': 'The passkey did not operate. Try again, or use a different method.',
+  'error.unknown': 'An error occurred. Try again.',
+  'error.access_denied': 'You did not give access to the app.',
+  'error.page.description': 'Go back to the app and try again. If the error occurs again, tell your support team the trace ID.',
+  'label.trace_id': 'Reference',
+  'label.code': 'Code',
+  'label.required': 'required',
+  'label.legal_links': 'Legal information',
+};
+
+/** Translation files by language, then by label key. Release 0.1 has English only. */
+export const TRANSLATIONS: Record<string, Record<string, string>> = {
+  en: { ...DEFAULT_TEXTS },
+};
+
+/* The right-to-left scripts of the languages that a UI can get. */
+const RTL_LANGUAGES = new Set(['ar', 'arc', 'dv', 'fa', 'ha', 'he', 'khw', 'ks', 'ku', 'ps', 'sd', 'ur', 'yi']);
+
+/**
+ * Test locales, for example the pseudo-locales of the tests (record 0020). A test or a
+ * development build registers them. The published package contains none.
+ */
+export interface TestLocales {
+  has(locale: string): boolean;
+  direction(locale: string): 'ltr' | 'rtl' | undefined;
+  /** Transform a text template. The `{name}` placeholders must stay unchanged. */
+  transform(text: string, locale: string): string;
+}
+
+let testLocales: TestLocales | undefined;
+
+/** Register test locales. Only test and development builds call this function. */
+export function registerTestLocales(locales: TestLocales | undefined): void {
+  testLocales = locales;
+}
+
+/** Return true if the locale is a registered test locale. */
+export function isTestLocale(locale: string | undefined | null): boolean {
+  return !!locale && !!testLocales?.has(locale);
+}
+
+/** Return the text direction of a locale. */
+export function localeDirection(locale: string | undefined): 'ltr' | 'rtl' {
+  const lower = (locale ?? '').toLowerCase();
+  if (isTestLocale(lower)) {
+    return testLocales!.direction(lower) ?? 'ltr';
+  }
+  return RTL_LANGUAGES.has(lower.split('-')[0] ?? '') ? 'rtl' : 'ltr';
+}
+
+/** Return the key of the plural form for a count, for example `error.x.one` (Intl.PluralRules). */
+export function pluralKey(base: string, count: number, locale: string): string {
+  let category: string;
+  try {
+    category = new Intl.PluralRules(isTestLocale(locale) ? 'en' : locale).select(count);
+  } catch {
+    category = new Intl.PluralRules('en').select(count);
+  }
+  return `${base}.${category in { one: 1, other: 1 } ? category : 'other'}`;
+}
+
+/** Format a number for a locale (Intl.NumberFormat). */
+export function formatNumber(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(isTestLocale(locale) ? 'en' : locale).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/** Put the values of `context` into the `{name}` placeholders of a text. */
+export function interpolate(text: string, context?: Record<string, unknown>): string {
+  if (!context) {
+    return text;
+  }
+  return text.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.prototype.hasOwnProperty.call(context, name) ? String(context[name]) : match,
+  );
+}
+
+export interface TranslatorOptions {
+  /** The language of the page, for example `en` or `fr-CA`. */
+  lang?: string;
+  /** Text overrides from the theme document. */
+  overrides?: Theme['texts'];
+  /** More translation files. */
+  translations?: Record<string, Record<string, string>>;
+}
+
+export type Translate = (label: Label | string | undefined, context?: Record<string, unknown>) => string;
+
+function overridesFor(lang: string, overrides: Theme['texts']): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!overrides) {
+    return out;
+  }
+  const base = lang.split('-')[0] ?? lang;
+  for (const [key, value] of Object.entries(overrides)) {
+    if (typeof value === 'string') {
+      out[key] = value;
+    }
+  }
+  for (const code of [base, lang]) {
+    const forLang = overrides[code];
+    if (forLang && typeof forLang === 'object') {
+      Object.assign(out, forLang);
+    }
+  }
+  return out;
+}
+
+/**
+ * Make a translate function.
+ *
+ * The sequence for a label is: the theme override, the translation file of the
+ * language (not for English), the text from the server, the English default, and the key.
+ */
+export function createTranslator(options: TranslatorOptions = {}): Translate {
+  const lang = (options.lang || 'en').toLowerCase();
+  const base = lang.split('-')[0] ?? lang;
+  const all = { ...TRANSLATIONS, ...options.translations };
+  const file = base === 'en' ? undefined : { ...all[base], ...all[lang] };
+  const overrides = overridesFor(lang, options.overrides);
+
+  return (label, context) => {
+    if (label === undefined) {
+      return '';
+    }
+    const key = typeof label === 'string' ? label : label.key;
+    const serverText = typeof label === 'string' ? undefined : label.text;
+    const values = context ?? (typeof label === 'string' ? undefined : label.context);
+    const text = overrides[key] ?? file?.[key] ?? serverText ?? DEFAULT_TEXTS[key] ?? key;
+    return interpolate(isTestLocale(lang) ? testLocales!.transform(text, lang) : text, values);
+  };
+}
