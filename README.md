@@ -82,6 +82,30 @@ has a lefthook configuration, because `lefthook install` writes a default config
 when none exists. The postinstall script of the lefthook package is disabled. Set
 `OATHID_SKIP_HOOKS=1` to skip the install of the hooks.
 
+## i18n, a11y and o11y (record 0020)
+
+- **Texts.** Each text on the screen comes from a label key. The English texts are in
+  `packages/elements/src/i18n.ts`. For English, the text of the server comes first.
+- **Locale.** The account app sets `lang` and `dir` of the page. The sources are, in
+  sequence: the query parameter `locale`, the `locale` of the flow, and the language of
+  the browser.
+- **Pseudo-locales for tests.** `en-XA` gives accented and longer texts inside `［` and
+  `］`. `ar-XB` gives right-to-left texts and `dir="rtl"`. Example:
+  `/sign-in?flow=flw_1&locale=en-XA`.
+- **CSS.** The CSS uses logical properties. It supports forced-colors mode and
+  `prefers-reduced-motion`.
+- **Plurals and numbers.** The screens use `Intl.PluralRules` and `Intl.NumberFormat`.
+- **Focus.** At each change of step, the focus moves to the heading of the step. Errors
+  use `role="alert"`, and status texts use `role="status"`.
+- **Traces.** The flow SDK sends a W3C `traceparent` header on each request. All requests
+  of one flow use one trace ID. An error without a `trace_id` from the server gets the
+  trace ID of the request. The screens show "Reference: <trace ID>" for support. The UIs
+  send no data to a third party.
+- **Gates** (`test/ui/account.readiness.spec.ts`): each account screen in `en-XA` has no
+  text that is not transformed. Each account screen in `ar-XB` has `dir="rtl"`, no
+  horizontal overflow and no axe violations. axe finds no violations in forced-colors
+  mode. A keyboard-only test completes each flow.
+
 ## Packages for npm
 
 `@oathid/theme`, `@oathid/flow` and `@oathid/elements` have the configuration for a

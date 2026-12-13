@@ -138,6 +138,8 @@ export interface Flow {
   flow_token?: string;
   client_id?: string | null;
   return_to?: string | null;
+  /** The locale of the flow (BCP 47), for example `fr-CA`. The UI sets `lang` and `dir` from it. */
+  locale?: string | null;
   step?: Step | null;
   result?: FlowResult | null;
   [extra: string]: unknown;

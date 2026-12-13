@@ -1,14 +1,16 @@
 /*
  * The page around the components. @oathid/theme/base.css gives the tokens, the colors
- * for light and dark modes, the typography and the focus rings.
+ * for light and dark modes, the typography and the focus rings. Logical properties only.
  */
 main {
   box-sizing: border-box;
-  padding: 3rem 1rem;
+  padding-block: 3rem;
+  padding-inline: 1rem;
 }
 
 @media (max-width: 30rem) {
   main {
-    padding: 1rem 0.5rem;
+    padding-block: 1rem;
+    padding-inline: 0.5rem;
   }
 }

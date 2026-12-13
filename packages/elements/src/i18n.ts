@@ -48,7 +48,8 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.flow_not_found': 'This link is not correct, or it expired. Start again.',
   'error.flow_missing': 'The link is not complete. Go back to the app and try again.',
   'error.rate_limited': 'Too many attempts. Wait, then try again.',
-  'error.rate_limited.seconds': 'Too many attempts. Wait {seconds} seconds, then try again.',
+  'error.rate_limited.seconds.one': 'Too many attempts. Wait {seconds} second, then try again.',
+  'error.rate_limited.seconds.other': 'Too many attempts. Wait {seconds} seconds, then try again.',
   'error.email_code_locked':
     'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.',
   'error.network': 'The server is not available. Make sure that you have a network connection, then try again.',
@@ -60,7 +61,7 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.unknown': 'An error occurred. Try again.',
   'error.access_denied': 'You did not give access to the app.',
   'error.page.description': 'Go back to the app and try again. If the error occurs again, tell your support team the trace ID.',
-  'label.trace_id': 'Trace ID',
+  'label.trace_id': 'Reference',
   'label.code': 'Code',
   'label.required': 'required',
   'label.legal_links': 'Legal information',
@@ -70,6 +71,68 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
 export const TRANSLATIONS: Record<string, Record<string, string>> = {
   en: { ...DEFAULT_TEXTS },
 };
+
+/* The right-to-left scripts of the languages that a UI can get. */
+const RTL_LANGUAGES = new Set(['ar', 'arc', 'dv', 'fa', 'ha', 'he', 'khw', 'ks', 'ku', 'ps', 'sd', 'ur', 'yi']);
+
+/** Return the text direction of a locale. The test-only pseudo-locale ar-XB is right-to-left. */
+export function localeDirection(locale: string | undefined): 'ltr' | 'rtl' {
+  const lower = (locale ?? '').toLowerCase();
+  if (lower === 'ar-xb') {
+    return 'rtl';
+  }
+  return RTL_LANGUAGES.has(lower.split('-')[0] ?? '') ? 'rtl' : 'ltr';
+}
+
+const ACCENTS: Record<string, string> = Object.fromEntries(
+  [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c, i) => [
+    c,
+    [...'áƀçďéƒĝĥíĵķĺɱñóƥʠŕšţúṽŵẋýžÁƁÇĎÉƑĜĤÍĴĶĹṀÑÓƤǪŔŠŢÚṼŴẊÝŽ'][i]!,
+  ]),
+);
+
+/**
+ * Transform a text for a test-only pseudo-locale (record 0020).
+ * en-XA: accented letters, about 30% longer, inside "［" and "］". ar-XB: right-to-left.
+ * The `{name}` placeholders stay unchanged.
+ */
+export function pseudoLocalize(text: string, locale: string): string {
+  const lower = locale.toLowerCase();
+  if (lower === 'en-xa') {
+    const accented = text.replace(/\{\w+\}|[A-Za-z]/g, (part) => (part.length === 1 ? (ACCENTS[part] ?? part) : part));
+    return `［${accented} ${'~'.repeat(Math.max(2, Math.ceil(text.length * 0.3)))}］`;
+  }
+  if (lower === 'ar-xb') {
+    return `\u202e${text}\u202c`;
+  }
+  return text;
+}
+
+/** Return true if the locale is a test-only pseudo-locale. */
+export function isPseudoLocale(locale: string | undefined): boolean {
+  const lower = (locale ?? '').toLowerCase();
+  return lower === 'en-xa' || lower === 'ar-xb';
+}
+
+/** Return the key of the plural form for a count, for example `error.x.one` (Intl.PluralRules). */
+export function pluralKey(base: string, count: number, locale: string): string {
+  let category: string;
+  try {
+    category = new Intl.PluralRules(isPseudoLocale(locale) ? 'en' : locale).select(count);
+  } catch {
+    category = new Intl.PluralRules('en').select(count);
+  }
+  return `${base}.${category in { one: 1, other: 1 } ? category : 'other'}`;
+}
+
+/** Format a number for a locale (Intl.NumberFormat). */
+export function formatNumber(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(isPseudoLocale(locale) ? 'en' : locale).format(value);
+  } catch {
+    return String(value);
+  }
+}
 
 /** Put the values of `context` into the `{name}` placeholders of a text. */
 export function interpolate(text: string, context?: Record<string, unknown>): string {
@@ -133,6 +196,6 @@ export function createTranslator(options: TranslatorOptions = {}): Translate {
     const serverText = typeof label === 'string' ? undefined : label.text;
     const values = context ?? (typeof label === 'string' ? undefined : label.context);
     const text = overrides[key] ?? file?.[key] ?? serverText ?? DEFAULT_TEXTS[key] ?? key;
-    return interpolate(text, values);
+    return interpolate(pseudoLocalize(text, lang), values);
   };
 }

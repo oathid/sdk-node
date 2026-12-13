@@ -23,7 +23,7 @@ import {
   type PasskeyRequestOptionsJSON,
   type Theme,
 } from '@oathid/flow';
-import { createTranslator, type Translate } from './i18n.js';
+import { createTranslator, formatNumber, localeDirection, pluralKey, type Translate } from './i18n.js';
 import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render.js';
 import { installStyles } from './styles.js';
 import { applyTheme } from '@oathid/theme';
@@ -252,6 +252,13 @@ export class OathIdFlowElement extends LitElement {
 
   private handleFlow(flow: Flow): void {
     this.flow = flow;
+    /* The locale of the flow sets the language and the direction of the component. */
+    if (typeof flow.locale === 'string' && flow.locale && flow.locale !== this.getAttribute('lang')) {
+      this.setAttribute('lang', flow.locale);
+      this.setAttribute('dir', localeDirection(flow.locale));
+      this.translator = undefined;
+      this.requestUpdate();
+    }
     if (flow.id !== this.flowId) {
       this.flowId = flow.id;
     }
@@ -353,7 +360,9 @@ export class OathIdFlowElement extends LitElement {
       this.banner = {
         text:
           error.retryAfter !== undefined
-            ? this.t('error.rate_limited.seconds', { seconds: error.retryAfter })
+            ? this.t(pluralKey('error.rate_limited.seconds', error.retryAfter, this.pageLang()), {
+                seconds: formatNumber(error.retryAfter, this.pageLang()),
+              })
             : this.t('error.rate_limited'),
         ...(error.traceId ? { traceId: error.traceId } : {}),
       };
@@ -509,12 +518,9 @@ export class OathIdFlowElement extends LitElement {
     }
     this.focusAfterRender = undefined;
     let element: HTMLElement | null = null;
+    /* At each change of step, the focus moves to the heading of the step (record 0020). */
     if (target === 'error') {
       element = this.querySelector<HTMLElement>('input[aria-invalid="true"]');
-    } else if (target === 'step') {
-      element = this.querySelector<HTMLElement>(
-        'form input:not([type="hidden"]):not([type="checkbox"])',
-      );
     }
     element ??= this.querySelector<HTMLElement>('.oathid-title');
     element?.focus();
@@ -549,7 +555,9 @@ export class OathIdFlowElement extends LitElement {
 
   private renderTrace(): TemplateResult | typeof nothing {
     const traceId = this.banner?.traceId;
-    return traceId ? html`<p class="oathid-trace">${this.t('label.trace_id')}: <span>${traceId}</span></p>` : nothing;
+    return traceId
+      ? html`<p class="oathid-trace">${this.t('label.trace_id')}: <span translate="no">${traceId}</span></p>`
+      : nothing;
   }
 
   private renderLogo(): TemplateResult | typeof nothing {

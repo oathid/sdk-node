@@ -213,3 +213,48 @@ describe('FlowClient in native mode', () => {
     expect(headersOf(fetch.mock.calls[0]![1])[FLOW_TOKEN_HEADER]).toBe('cmVzdG9yZWQ');
   });
 });
+
+describe('FlowClient tracing', () => {
+  const traceOf = (init: RequestInit | undefined) => /^00-([0-9a-f]{32})-([0-9a-f]{16})-01$/.exec(headersOf(init)['traceparent'] ?? '');
+
+  it('sends one trace ID for all requests of a flow, with a new parent ID each time', async () => {
+    const fetch = mockFetch(json(flow(), 201), json(flow()), json(flow()));
+    const client = new FlowClient({ fetch });
+    await client.start({ type: 'sign_in', client_id: 'cli_sample' });
+    await client.get('flw_01JF6R');
+    await client.submit(flow(), { identifier: 'ada@example.com' });
+    const traces = fetch.mock.calls.map(([, init]) => traceOf(init));
+    expect(traces.every((t) => t !== null)).toBe(true);
+    expect(new Set(traces.map((t) => t![1])).size).toBe(1);
+    expect(new Set(traces.map((t) => t![2])).size).toBe(3);
+    expect(client.traceId('flw_01JF6R')).toBe(traces[0]![1]);
+  });
+
+  it('uses different trace IDs for different flows', async () => {
+    const fetch = mockFetch(json(flow()), json({ ...flow(), id: 'flw_other' }));
+    const client = new FlowClient({ fetch });
+    await client.get('flw_01JF6R');
+    await client.get('flw_other');
+    expect(traceOf(fetch.mock.calls[0]![1])![1]).not.toBe(traceOf(fetch.mock.calls[1]![1])![1]);
+  });
+
+  it('gives the trace ID of the request to an error without trace_id', async () => {
+    const fetch = mockFetch(new Response('bad gateway', { status: 502 }));
+    const client = new FlowClient({ fetch });
+    const error = (await client.get('flw_01JF6R').catch((e: unknown) => e)) as ProblemError;
+    expect(error.traceId).toBe(client.traceId('flw_01JF6R'));
+    expect(error.traceId).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('keeps the trace_id of the server', async () => {
+    const client = new FlowClient({ fetch: mockFetch(problem('flow_expired', 410)) });
+    const error = (await client.get('flw_01JF6R').catch((e: unknown) => e)) as ProblemError;
+    expect(error.traceId).toBe('t1');
+  });
+
+  it('sends no traceparent when tracing is off', async () => {
+    const fetch = mockFetch(json(flow()));
+    await new FlowClient({ fetch, tracing: false }).get('flw_01JF6R');
+    expect(headersOf(fetch.mock.calls[0]![1])['traceparent']).toBeUndefined();
+  });
+});

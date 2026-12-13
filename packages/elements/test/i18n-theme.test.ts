@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEXTS, createTranslator, interpolate } from '../src/i18n.js';
+import {
+  DEFAULT_TEXTS,
+  createTranslator,
+  formatNumber,
+  interpolate,
+  localeDirection,
+  pluralKey,
+  pseudoLocalize,
+} from '../src/i18n.js';
 import { applyTheme, defaultTokensCss, themeToCssProperties } from '../src/theme.js';
 
 describe('createTranslator', () => {
@@ -31,9 +39,45 @@ describe('createTranslator', () => {
 
   it('puts context values into placeholders', () => {
     const t = createTranslator();
-    expect(t('error.rate_limited.seconds', { seconds: 30 })).toBe('Too many attempts. Wait 30 seconds, then try again.');
+    expect(t('error.rate_limited.seconds.other', { seconds: 30 })).toBe('Too many attempts. Wait 30 seconds, then try again.');
     expect(interpolate('A {x} and {y}', { x: 1 })).toBe('A 1 and {y}');
     expect(t({ key: 'k', text: 'Sent to {address}.', context: { address: 'a...@example.com' } })).toBe('Sent to a...@example.com.');
+  });
+});
+
+describe('pseudo-locales, direction and plurals', () => {
+  it('transforms each text in en-XA, also the server texts, and keeps the placeholders', () => {
+    const t = createTranslator({ lang: 'en-XA' });
+    const text = t({ key: 'info.code_sent', text: 'We sent a code to {address}.', context: { address: 'ada@example.com' } });
+    expect(text.startsWith('［')).toBe(true);
+    expect(text.endsWith('］')).toBe(true);
+    expect(text).toContain('ada@example.com');
+    expect(text).not.toMatch(/We sent/);
+    expect(pseudoLocalize('abc', 'en-XA')).toBe('［áƀç ~~］');
+  });
+
+  it('wraps each text in a right-to-left override in ar-XB', () => {
+    expect(createTranslator({ lang: 'ar-XB' })('button.continue')).toBe('\u202eContinue\u202c');
+  });
+
+  it('gives the direction of a locale', () => {
+    expect(localeDirection('ar-XB')).toBe('rtl');
+    expect(localeDirection('he-IL')).toBe('rtl');
+    expect(localeDirection('fr-CA')).toBe('ltr');
+    expect(localeDirection(undefined)).toBe('ltr');
+  });
+
+  it('selects the plural form with Intl.PluralRules and formats numbers with Intl.NumberFormat', () => {
+    expect(pluralKey('error.rate_limited.seconds', 1, 'en')).toBe('error.rate_limited.seconds.one');
+    expect(pluralKey('error.rate_limited.seconds', 30, 'en')).toBe('error.rate_limited.seconds.other');
+    expect(pluralKey('x', 2, 'ar-XB')).toBe('x.other');
+    expect(formatNumber(1200, 'en')).toBe('1,200');
+    expect(formatNumber(1200, 'de')).toBe('1.200');
+  });
+
+  it('maps all 52 letters to accented letters', () => {
+    const out = pseudoLocalize('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', 'en-XA');
+    expect(out).not.toMatch(/[A-Za-z]/);
   });
 });
 

@@ -46,7 +46,7 @@ test.describe('sign-in screen', () => {
     await expect(page.getByLabel('Code')).toBeVisible();
     expect(body).toEqual({ step: 'identifier', values: { identifier: 'ada@example.com', method: 'email_code' } });
     expect(csrf).toBe('Y3NyZi1zaWduaW4');
-    await expect(page.getByLabel('Code')).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await expect(page.getByLabel('Code')).toHaveAttribute('autocomplete', 'one-time-code');
     await expect(page.getByLabel('Code')).toHaveAttribute('inputmode', 'numeric');
   });

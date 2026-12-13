@@ -57,8 +57,8 @@ export class OathIdErrorElement extends LitElement {
       <h1 class="oathid-title" tabindex="-1">${t('title.error')}</h1>
       <p class="oathid-message oathid-message-error" role="alert">${this.message()}</p>
       <p class="oathid-text">${t('error.page.description')}</p>
-      ${this.code ? html`<p class="oathid-trace">${t('label.code')}: <span>${this.code}</span></p>` : nothing}
-      ${this.traceId ? html`<p class="oathid-trace">${t('label.trace_id')}: <span>${this.traceId}</span></p>` : nothing}
+      ${this.code ? html`<p class="oathid-trace">${t('label.code')}: <span translate="no">${this.code}</span></p>` : nothing}
+      ${this.traceId ? html`<p class="oathid-trace">${t('label.trace_id')}: <span translate="no">${this.traceId}</span></p>` : nothing}
       <div class="oathid-actions">
         <a class="oathid-button oathid-button-primary" href=${retry}>${t('button.start_again')}</a>
         ${canGoBack

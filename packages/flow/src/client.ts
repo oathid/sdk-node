@@ -1,9 +1,11 @@
 import { NetworkError, OathIdError, errorFromResponse } from './errors.js';
 import { createPkcePair, type PkcePair } from './pkce.js';
+import { newTraceId, traceparent } from './trace.js';
 import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, StartFlowRequest, SubmitValues, Theme } from './types.js';
 
 export const CSRF_HEADER = 'X-OathId-CSRF';
 export const FLOW_TOKEN_HEADER = 'X-OathId-Flow-Token';
+export const TRACEPARENT_HEADER = 'traceparent';
 
 export interface FlowClientOptions {
   /** The issuer URL of the tenant. The default is the origin of the page. */
@@ -14,6 +16,8 @@ export interface FlowClientOptions {
   fetch?: typeof fetch;
   /** More headers for each request. */
   headers?: Record<string, string>;
+  /** Send a W3C `traceparent` header on each request. The default is true. */
+  tracing?: boolean;
 }
 
 /** A reference to the current step of a flow. */
@@ -51,6 +55,8 @@ export class FlowClient {
   readonly baseUrl: string;
   private readonly fetchFn: typeof fetch;
   private readonly extraHeaders: Record<string, string>;
+  private readonly tracing: boolean;
+  private readonly traceIds = new Map<string, string>();
   private readonly csrfTokens = new Map<string, string>();
   private readonly flowTokens = new Map<string, string>();
 
@@ -63,6 +69,12 @@ export class FlowClient {
     }
     this.fetchFn = f.bind(globalThis);
     this.extraHeaders = { ...options.headers };
+    this.tracing = options.tracing ?? true;
+  }
+
+  /** The trace ID of a flow: all requests of the flow send it in `traceparent`. */
+  traceId(flowId: string): string | undefined {
+    return this.traceIds.get(flowId);
   }
 
   /** Start a flow. In native mode, the request must contain a PKCE `code_challenge`. */
@@ -74,7 +86,11 @@ export class FlowClient {
     if (body.code_challenge && !body.code_challenge_method) {
       body.code_challenge_method = 'S256';
     }
-    const flow = await this.request<Flow>('POST', '/v1/flows', { body });
+    const traceId = newTraceId();
+    const flow = await this.request<Flow>('POST', '/v1/flows', { body, traceId });
+    if (flow && typeof flow.id === 'string' && !this.traceIds.has(flow.id)) {
+      this.traceIds.set(flow.id, traceId);
+    }
     this.remember(flow);
     return flow;
   }
@@ -178,9 +194,18 @@ export class FlowClient {
   private async request<T>(
     method: string,
     path: string,
-    opts: { body?: unknown; flowId?: string; flowOn400?: boolean; csrf?: boolean },
+    opts: { body?: unknown; flowId?: string; flowOn400?: boolean; csrf?: boolean; traceId?: string },
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json', ...this.extraHeaders };
+    let traceId = opts.traceId;
+    if (this.tracing) {
+      if (!traceId && opts.flowId) {
+        traceId = this.traceIds.get(opts.flowId) ?? newTraceId();
+        this.traceIds.set(opts.flowId, traceId);
+      }
+      traceId ??= newTraceId();
+      headers[TRACEPARENT_HEADER] = traceparent(traceId);
+    }
     if (opts.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
@@ -229,7 +254,7 @@ export class FlowClient {
         }
       }
     }
-    throw await errorFromResponse(response);
+    throw await errorFromResponse(response, this.tracing ? traceId : undefined);
   }
 }
 

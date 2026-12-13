@@ -1,5 +1,5 @@
 import '@oathid/elements';
-import { createTranslator, type FlowChangeDetail } from '@oathid/elements';
+import { createTranslator, localeDirection, type FlowChangeDetail } from '@oathid/elements';
 import { resolveRoute } from './routes.js';
 import '@oathid/theme/base.css';
 import './app.css';
@@ -14,6 +14,19 @@ document.documentElement.dataset.oathidVersion = import.meta.env.VITE_OATHID_VER
 
 const params = new URLSearchParams(location.search);
 const main = document.getElementById('main')!;
+
+/*
+ * The language and the direction of the page (record 0020): the query parameter `locale`
+ * (also for the test-only pseudo-locales en-XA and ar-XB), else the locale of the flow,
+ * else the language of the browser.
+ */
+const localeParam = params.get('locale');
+function setLocale(locale: string): void {
+  document.documentElement.lang = locale;
+  document.documentElement.dir = localeDirection(locale);
+}
+setLocale(localeParam ?? (navigator.language || 'en'));
+
 const t = createTranslator({ lang: document.documentElement.lang });
 
 function setTitle(key: string): void {
@@ -26,6 +39,9 @@ function setTitle(key: string): void {
  */
 function keepFlowInUrl(event: Event): void {
   const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
+  if (!localeParam && typeof flow.locale === 'string' && flow.locale) {
+    setLocale(flow.locale);
+  }
   const url = new URL(location.href);
   url.searchParams.set('flow', flow.id);
   if (flow.client_id && !url.searchParams.has('client_id')) {

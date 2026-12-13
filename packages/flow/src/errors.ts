@@ -150,8 +150,12 @@ export function problemToError(problem: Problem, status: number, headers?: Heade
   return new ProblemError(problem, status);
 }
 
-/** Make the typed error for an HTTP response that is not a success. */
-export async function errorFromResponse(response: Response): Promise<ProblemError> {
+/**
+ * Make the typed error for an HTTP response that is not a success.
+ * If the problem has no `trace_id`, the error uses `fallbackTraceId`, for example the trace ID
+ * of the `traceparent` of the request.
+ */
+export async function errorFromResponse(response: Response, fallbackTraceId?: string): Promise<ProblemError> {
   let body: unknown;
   try {
     const text = await response.text();
@@ -160,7 +164,10 @@ export async function errorFromResponse(response: Response): Promise<ProblemErro
     body = undefined;
   }
   const problem: Problem = isProblem(body)
-    ? body
+    ? { ...body }
     : { title: response.statusText || `The request failed with status ${response.status}.`, status: response.status };
+  if (!problem.trace_id && fallbackTraceId) {
+    problem.trace_id = fallbackTraceId;
+  }
   return problemToError(problem, response.status, response.headers);
 }
