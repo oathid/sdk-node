@@ -11,3 +11,5 @@ export * from './base64url.js';
 export * from './pkce.js';
 export * from './passkey.js';
 export * from './client.js';
+/** The types generated from api/openapi/flow.yaml. */
+export type * as FlowApi from './generated/flow-api.js';

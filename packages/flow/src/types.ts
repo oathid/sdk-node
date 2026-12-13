@@ -118,7 +118,7 @@ export interface SessionResult {
 export interface AuthorizationCodeResult {
   type: 'authorization_code';
   code: string;
-  state?: string;
+  state?: string | null;
   [extra: string]: unknown;
 }
 
@@ -147,7 +147,8 @@ export interface Flow {
 export interface StartFlowRequest {
   type: FlowType;
   mode?: FlowMode;
-  client_id?: string;
+  /** The Flow API requires the client ID. */
+  client_id: string;
   return_to?: string;
   /** Native mode: the PKCE challenge. The SDK adds it if you do not. */
   code_challenge?: string;

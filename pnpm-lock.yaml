@@ -181,6 +181,9 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   apps/account:
     dependencies:
@@ -196,7 +199,7 @@ importers:
         version: 5.9.3
       vite:
         specifier: 7.3.8
-        version: 7.3.8(@types/node@24.19.5)
+        version: 7.3.8(@types/node@24.19.5)(yaml@2.9.1)
 
   apps/admin:
     dependencies:
@@ -218,7 +221,7 @@ importers:
         version: 5.9.3
       vite:
         specifier: 7.3.8
-        version: 7.3.8(@types/node@24.19.5)
+        version: 7.3.8(@types/node@24.19.5)(yaml@2.9.1)
 
   packages/elements:
     dependencies:
@@ -237,7 +240,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5))
+        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(yaml@2.9.1))
 
   packages/flow:
     devDependencies:
@@ -249,7 +252,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5))
+        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(yaml@2.9.1))
 
 packages:
 
@@ -866,6 +869,11 @@ packages:
       utf-8-validate:
         optional: true
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
 snapshots:
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -1076,14 +1084,14 @@ snapshots:
     dependencies:
       '@types/node': 26.6.12
 
-  '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@24.19.5))':
+  '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@24.19.5)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 7.3.8(@types/node@24.19.5)
+      vite: 7.3.8(@types/node@24.19.5)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -1258,7 +1266,7 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  vite@7.3.8(@types/node@24.19.5):
+  vite@7.3.8(@types/node@24.19.5)(yaml@2.9.1):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -1269,11 +1277,12 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.19.5
       fsevents: 2.3.3
+      yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)):
+  vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@7.3.8(@types/node@24.19.5)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@7.3.8(@types/node@24.19.5))
+      '@vitest/mocker': 5.1.2(vite@7.3.8(@types/node@24.19.5)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -1284,7 +1293,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      vite: 7.3.8(@types/node@24.19.5)
+      vite: 7.3.8(@types/node@24.19.5)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.5
@@ -1297,3 +1306,5 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   ws@8.23.2: {}
+
+  yaml@2.9.1: {}

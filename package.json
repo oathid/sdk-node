@@ -9,8 +9,10 @@
   },
   "scripts": {
     "build": "pnpm -r run build",
-    "typecheck": "pnpm -r run typecheck",
-    "test": "pnpm run test:unit && pnpm run test:a11y && pnpm run licenses",
+    "typecheck": "pnpm -r run typecheck && tsc -p tsconfig.json",
+    "generate:api": "node scripts/generate-api-types.mjs",
+    "check:api": "node scripts/generate-api-types.mjs --check",
+    "test": "pnpm run typecheck && pnpm run check:api && pnpm run test:unit && pnpm run test:a11y && pnpm run licenses",
     "test:unit": "pnpm -r run test",
     "test:a11y": "pnpm run build && playwright test",
     "licenses": "node scripts/check-licenses.mjs"
@@ -19,6 +21,7 @@
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "axe-core": "4.14.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
   }
 }

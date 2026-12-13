@@ -25,7 +25,7 @@ export interface StepRef {
 /** The body of a native start. The SDK adds the mode and the PKCE challenge. */
 export interface NativeStartRequest {
   type: FlowType;
-  client_id?: string;
+  client_id: string;
   return_to?: string;
   [extra: string]: unknown;
 }

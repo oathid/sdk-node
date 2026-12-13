@@ -1,0 +1,176 @@
+#!/usr/bin/env node
+/*
+ * Generate TypeScript types from the OpenAPI documents of the server.
+ *
+ * Input: the folder in OATHID_OPENAPI_DIR, or ../api/openapi (the folder of the server
+ * stream in the repository). Output: one file of types for each document.
+ * With --check, the script makes the types in memory and compares them with the files.
+ * If the input folder does not exist, --check stops with no error.
+ *
+ * The script converts the subset of JSON Schema that the documents use. Do not change
+ * the output files by hand: change the documents and run the script again.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { parse } from 'yaml';
+
+const root = new URL('..', import.meta.url).pathname;
+const inputDir = process.env.OATHID_OPENAPI_DIR ?? join(root, '..', 'api', 'openapi');
+const check = process.argv.includes('--check');
+
+const TARGETS = [
+  { input: 'flow.yaml', output: 'packages/flow/src/generated/flow-api.ts' },
+  { input: 'admin.yaml', output: 'apps/admin/src/api/generated/admin-api.ts' },
+];
+
+const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+function comment(text, indent) {
+  if (!text) {
+    return '';
+  }
+  const lines = String(text).trim().replace(/\*\//g, '*\\/').split('\n');
+  if (lines.length === 1) {
+    return `${indent}/** ${lines[0]} */\n`;
+  }
+  return `${indent}/**\n${lines.map((l) => `${indent} * ${l}`.trimEnd()).join('\n')}\n${indent} */\n`;
+}
+
+function refName(ref) {
+  const prefix = '#/components/schemas/';
+  if (!ref.startsWith(prefix)) {
+    throw new Error(`Unsupported $ref: ${ref}`);
+  }
+  return ref.slice(prefix.length);
+}
+
+function wrap(type) {
+  return /[|&]/.test(type) ? `(${type})` : type;
+}
+
+function objectType(schema, indent) {
+  const props = schema.properties ?? {};
+  const required = new Set(schema.required ?? []);
+  const inner = `${indent}  `;
+  const lines = [];
+  for (const [name, prop] of Object.entries(props)) {
+    const key = IDENT.test(name) ? name : JSON.stringify(name);
+    const optional = required.has(name) ? '' : '?';
+    lines.push(`${comment(prop.description, inner)}${inner}${key}${optional}: ${toType(prop, inner)};`);
+  }
+  const extra = schema.additionalProperties;
+  if (extra === true || (extra && typeof extra === 'object' && Object.keys(props).length > 0)) {
+    lines.push(`${inner}[key: string]: unknown;`);
+  } else if (extra && typeof extra === 'object') {
+    return `Record<string, ${toType(extra, indent)}>`;
+  }
+  if (lines.length === 0) {
+    return 'Record<string, unknown>';
+  }
+  return `{\n${lines.join('\n')}\n${indent}}`;
+}
+
+function scalar(type, schema, indent) {
+  switch (type) {
+    case 'string':
+      return 'string';
+    case 'integer':
+    case 'number':
+      return 'number';
+    case 'boolean':
+      return 'boolean';
+    case 'null':
+      return 'null';
+    case 'array':
+      return `Array<${schema.items ? toType(schema.items, indent) : 'unknown'}>`;
+    case 'object':
+      return objectType(schema, indent);
+    default:
+      return 'unknown';
+  }
+}
+
+function toType(schema, indent = '') {
+  if (!schema || typeof schema !== 'object') {
+    return 'unknown';
+  }
+  if (schema.$ref) {
+    return refName(schema.$ref);
+  }
+  if (schema.const !== undefined) {
+    return JSON.stringify(schema.const);
+  }
+  if (Array.isArray(schema.enum)) {
+    return schema.enum.map((v) => JSON.stringify(v)).join(' | ');
+  }
+  if (Array.isArray(schema.allOf)) {
+    return schema.allOf.map((s) => wrap(toType(s, indent))).join(' & ');
+  }
+  const union = schema.oneOf ?? schema.anyOf;
+  if (Array.isArray(union)) {
+    return union.map((s) => wrap(toType(s, indent))).join(' | ');
+  }
+  if (Array.isArray(schema.type)) {
+    return schema.type.map((t) => wrap(scalar(t, schema, indent))).join(' | ');
+  }
+  if (schema.type) {
+    return scalar(schema.type, schema, indent);
+  }
+  if (schema.properties || schema.additionalProperties) {
+    return objectType(schema, indent);
+  }
+  return 'unknown';
+}
+
+function generate(file, doc) {
+  const schemas = doc.components?.schemas ?? {};
+  const parts = [
+    `/*`,
+    ` * Generated from api/openapi/${file} (${doc.info?.title ?? ''} ${doc.info?.version ?? ''})`,
+    ` * by scripts/generate-api-types.mjs. Do not change this file by hand.`,
+    ` */`,
+    '',
+  ];
+  for (const [name, schema] of Object.entries(schemas)) {
+    /* Type aliases, not interfaces: an alias gets an implicit index signature, thus it fits SDK types that permit more members. */
+    parts.push(comment(schema.description, '').trimEnd());
+    parts.push(`export type ${name} = ${toType(schema)};`);
+    parts.push('');
+  }
+  return parts.filter((p, i) => !(p === '' && parts[i - 1] === '')).join('\n').replace(/^\n+/, '');
+}
+
+if (!existsSync(inputDir)) {
+  const message = `No OpenAPI folder at ${inputDir}. Set OATHID_OPENAPI_DIR.`;
+  if (check) {
+    console.log(`${message} The check of the generated types is skipped.`);
+    process.exit(0);
+  }
+  console.error(message);
+  process.exit(2);
+}
+
+let stale = 0;
+for (const target of TARGETS) {
+  const source = join(inputDir, target.input);
+  const doc = parse(readFileSync(source, 'utf8'));
+  const text = generate(target.input, doc).trimEnd() + '\n';
+  const out = join(root, target.output);
+  if (check) {
+    const current = existsSync(out) ? readFileSync(out, 'utf8') : '';
+    if (current !== text) {
+      console.error(`${target.output} is not current. Run "pnpm -C ui generate:api".`);
+      stale++;
+    }
+    continue;
+  }
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, text);
+  console.log(`Wrote ${target.output} from ${relative(root, source)}.`);
+}
+if (stale) {
+  process.exit(1);
+}
+if (check) {
+  console.log('The generated API types are current.');
+}
