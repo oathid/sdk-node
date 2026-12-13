@@ -123,11 +123,11 @@ test.describe('the logo', () => {
     await page.goto('/sign-in?flow=flw_signin');
     const logo = page.getByRole('img', { name: 'OathID' });
     await expect(logo).toBeVisible();
-    await expect(logo).toHaveAttribute('src', /\/oathid-lockup\.png$/);
-    await expect(page.locator('picture source')).toHaveAttribute('srcset', /\/oathid-lockup-reverse\.png$/);
-    expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1000);
+    await expect(logo).toHaveAttribute('src', /\/oathid-lockup\.svg$/);
+    await expect(page.locator('picture source')).toHaveAttribute('srcset', /\/oathid-lockup-reverse\.svg$/);
+    expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await page.emulateMedia({ colorScheme: 'dark' });
-    await expect.poll(() => logo.evaluate((img) => (img as HTMLImageElement).currentSrc)).toContain('/oathid-lockup-reverse.png');
+    await expect.poll(() => logo.evaluate((img) => (img as HTMLImageElement).currentSrc)).toContain('/oathid-lockup-reverse.svg');
   });
 
   test('the logo of the theme of the tenant replaces the lockup', async ({ page }) => {

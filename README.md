@@ -62,12 +62,14 @@ The build writes the apps to `apps/account/dist` and `apps/admin/dist`.
 `yarn test` does these steps:
 
 1. The type check of all workspaces, and the check of the generated API types.
-2. The unit tests of the flow SDK and of the components (Vitest).
-3. A build, and then the accessibility tests of each screen and each admin page
+2. The unit tests of the flow SDK, the theme and the components (Vitest).
+3. The production build, and `yarn check:bundle` on it.
+4. A test build with the pseudo-locales (`dist-test/`), and then the accessibility tests of
+   each screen and each admin page
    (Playwright and axe-core). The tests use the WCAG 2.2 level A and AA rules and the
    best practices of axe-core. They also move through each screen with the Tab key,
    and they make sure that you can see the focus indicator of each control.
-4. The license check of all installed packages.
+5. The license check of all installed packages.
 
 Two shorter scripts are for the git hooks. They do not run Playwright, because CI runs it:
 
@@ -94,7 +96,11 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
   pseudo-locales stay, because the server does not support them.
 - **Pseudo-locales for tests.** `en-XA` gives accented and longer texts inside `［` and
   `］`. `ar-XB` gives right-to-left texts and `dir="rtl"`. Example:
-  `/sign-in?flow=flw_1&locale=en-XA`.
+  `/sign-in?flow=flw_1&locale=en-XA`. Only test and development builds have them: the
+  Vite development server, and a build with `VITE_OATHID_PSEUDO_LOCALES=1`, which goes to
+  `dist-test/`. The code is in `test/ui/pseudo-locales.ts`. A production build in `dist/`
+  and the published packages do not contain it, and they ignore these locales.
+  `yarn check:bundle` fails if the production build contains a pseudo-locale.
 - **CSS.** The CSS uses logical properties. It supports forced-colors mode and
   `prefers-reduced-motion`.
 - **Plurals and numbers.** The screens use `Intl.PluralRules` and `Intl.NumberFormat`.
@@ -255,7 +261,7 @@ if (hasErrors(flow)) {
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to
   stop the redirect.
 - The attributes `logo`, `logo-dark` and `logo-alt` give a default logo. The account app
-  shows the OathID lockup, and the reverse lockup in the dark mode. The logo of the
+  shows the OathID lockup (an SVG file), and the reverse lockup in the dark mode. The logo of the
   theme of the tenant replaces it. The two apps have the OathID favicons. The logo files
   come from the brand folder of the owner.
 

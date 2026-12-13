@@ -1,5 +1,5 @@
 import '@oathid/elements';
-import { createTranslator, isPseudoLocale, localeDirection, type FlowChangeDetail } from '@oathid/elements';
+import { createTranslator, isTestLocale, localeDirection, registerTestLocales, type FlowChangeDetail } from '@oathid/elements';
 import { resolveRoute } from './routes.js';
 import '@oathid/theme/base.css';
 import './app.css';
@@ -20,8 +20,13 @@ const main = document.getElementById('main')!;
  * for the locale of a flow. Before the flow loads, the page uses the query parameter
  * `locale`, else the language of the browser. A new flow gets `?locale=` in the `locale`
  * field of its start request. When the flow loads, the page uses `flow.locale`. Only a
- * test-only pseudo-locale (en-XA, ar-XB) stays, because the server does not support it.
+ * test locale stays, because the server does not support it. Only test and development
+ * builds register the test locales (VITE_OATHID_PSEUDO_LOCALES).
  */
+if (import.meta.env.VITE_OATHID_PSEUDO_LOCALES === '1') {
+  const { pseudoLocales } = await import('../../../test/ui/pseudo-locales');
+  registerTestLocales(pseudoLocales);
+}
 const localeParam = params.get('locale');
 function setLocale(locale: string): void {
   document.documentElement.lang = locale;
@@ -41,7 +46,7 @@ function setTitle(key: string): void {
  */
 function keepFlowInUrl(event: Event): void {
   const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
-  if (!isPseudoLocale(localeParam ?? undefined) && typeof flow.locale === 'string' && flow.locale) {
+  if (!isTestLocale(localeParam) && typeof flow.locale === 'string' && flow.locale) {
     setLocale(flow.locale);
   }
   const url = new URL(location.href);
@@ -61,8 +66,8 @@ if (route.kind === 'redirect') {
 } else if (route.kind === 'error') {
   const known = location.pathname.replace(/\/+$/, '') === '/error';
   const element = document.createElement('oathid-error-screen');
-  element.setAttribute('logo', '/oathid-lockup.png');
-  element.setAttribute('logo-dark', '/oathid-lockup-reverse.png');
+  element.setAttribute('logo', '/oathid-lockup.svg');
+  element.setAttribute('logo-dark', '/oathid-lockup-reverse.svg');
   element.setAttribute('logo-alt', 'OathID');
   element.setAttribute('code', params.get('code') ?? params.get('error') ?? (known ? '' : 'page_not_found'));
   const traceId = params.get('trace_id');
@@ -91,8 +96,8 @@ if (route.kind === 'redirect') {
   }
   element.setAttribute('auto-start', '');
   /* The OathID lockup. The logo of the theme of the tenant replaces it. */
-  element.setAttribute('logo', '/oathid-lockup.png');
-  element.setAttribute('logo-dark', '/oathid-lockup-reverse.png');
+  element.setAttribute('logo', '/oathid-lockup.svg');
+  element.setAttribute('logo-dark', '/oathid-lockup-reverse.svg');
   element.setAttribute('logo-alt', 'OathID');
   if (localeParam) {
     element.setAttribute('locale', localeParam);

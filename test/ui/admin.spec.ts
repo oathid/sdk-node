@@ -964,7 +964,7 @@ test.describe('pseudo-locales', () => {
 
   test('en-XA keeps the placeholder values unchanged', async ({ page }) => {
     await visitPseudo(page, PSEUDO_PAGES.find((p) => p.name === 'tenant')!, 'en-XA');
-    await expect(page).toHaveTitle(/^［.*Acme Corp.* ~~~］/);
+    await expect(page).toHaveTitle(/^［.*Acme Corp.* ~+］$/);
     await expect(page.locator('.version')).toContainText('［');
     await expect(h1(page, 'Acme Corp')).toBeVisible();
   });
@@ -1001,7 +1001,7 @@ test('the admin header shows the OathID lockup, and the page has the favicons', 
   await page.goto('/#/sign-in');
   const logo = page.getByRole('img', { name: 'OathID' });
   await expect(logo).toBeVisible();
-  expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1000);
+  expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png');
   expect((await page.request.get('/favicon-32.png')).status()).toBe(200);

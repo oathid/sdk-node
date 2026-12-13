@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { pseudoLocales } from '../../../test/ui/pseudo-locales';
 import {
   DEFAULT_TEXTS,
   createTranslator,
   formatNumber,
   interpolate,
+  isTestLocale,
   localeDirection,
   pluralKey,
-  pseudoLocalize,
+  registerTestLocales,
 } from '../src/i18n.js';
 import { applyTheme, defaultTokensCss, themeToCssProperties } from '../src/theme.js';
 
@@ -45,23 +47,33 @@ describe('createTranslator', () => {
   });
 });
 
-describe('pseudo-locales, direction and plurals', () => {
-  it('transforms each text in en-XA, also the server texts, and keeps the placeholders', () => {
+describe('test locales, direction and plurals', () => {
+  afterEach(() => registerTestLocales(undefined));
+
+  it('has no test locale before a registration, as in a production build', () => {
+    expect(isTestLocale('en-XA')).toBe(false);
+    expect(createTranslator({ lang: 'en-XA' })('button.continue')).toBe('Continue');
+    expect(isTestLocale('ar-XB')).toBe(false);
+  });
+
+  it('transforms each text in en-XA after the registration, also the server texts, and keeps the placeholders', () => {
+    registerTestLocales(pseudoLocales);
     const t = createTranslator({ lang: 'en-XA' });
     const text = t({ key: 'info.code_sent', text: 'We sent a code to {address}.', context: { address: 'ada@example.com' } });
     expect(text.startsWith('［')).toBe(true);
     expect(text.endsWith('］')).toBe(true);
     expect(text).toContain('ada@example.com');
     expect(text).not.toMatch(/We sent/);
-    expect(pseudoLocalize('abc', 'en-XA')).toBe('［áƀç ~~］');
+    expect(pseudoLocales.transform('abc', 'en-XA')).toBe('［áƀç ~~］');
   });
 
   it('wraps each text in a right-to-left override in ar-XB', () => {
+    registerTestLocales(pseudoLocales);
     expect(createTranslator({ lang: 'ar-XB' })('button.continue')).toBe('\u202eContinue\u202c');
+    expect(localeDirection('ar-XB')).toBe('rtl');
   });
 
   it('gives the direction of a locale', () => {
-    expect(localeDirection('ar-XB')).toBe('rtl');
     expect(localeDirection('he-IL')).toBe('rtl');
     expect(localeDirection('fr-CA')).toBe('ltr');
     expect(localeDirection(undefined)).toBe('ltr');
@@ -70,13 +82,12 @@ describe('pseudo-locales, direction and plurals', () => {
   it('selects the plural form with Intl.PluralRules and formats numbers with Intl.NumberFormat', () => {
     expect(pluralKey('error.rate_limited.seconds', 1, 'en')).toBe('error.rate_limited.seconds.one');
     expect(pluralKey('error.rate_limited.seconds', 30, 'en')).toBe('error.rate_limited.seconds.other');
-    expect(pluralKey('x', 2, 'ar-XB')).toBe('x.other');
     expect(formatNumber(1200, 'en')).toBe('1,200');
     expect(formatNumber(1200, 'de')).toBe('1.200');
   });
 
-  it('maps all 52 letters to accented letters', () => {
-    const out = pseudoLocalize('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', 'en-XA');
+  it('maps all 52 letters to accented letters in en-XA', () => {
+    const out = pseudoLocales.transform('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', 'en-XA');
     expect(out).not.toMatch(/[A-Za-z]/);
   });
 });

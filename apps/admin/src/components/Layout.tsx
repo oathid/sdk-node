@@ -24,7 +24,7 @@ export function Layout({ route, signedIn, onSignOut, children }: LayoutProps) {
       <header className="site-header">
         <span className="brand">
           {/* The OathID lockup. Its alt text is the product name, which is the same in each language. */}
-          <img className="brand-logo" src="/oathid-lockup.png" alt="OathID" width={1000} height={256} />{' '}
+          <img className="brand-logo" src="/oathid-lockup.svg" alt="OathID" width={198} height={64} />{' '}
           <span className="brand-area">{t('app.area')}</span>{' '}
           <span className="version">{t('app.version', { version: import.meta.env.VITE_OATHID_VERSION as string })}</span>
         </span>

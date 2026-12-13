@@ -66,7 +66,7 @@ export class OathIDErrorElement extends LitElement {
       ${logo
         ? html`<picture>
             ${dark ? html`<source srcset=${dark} media="(prefers-color-scheme: dark)" />` : nothing}
-            <img class="oathid-logo" src=${logo} alt=${this.logoAlt} width="1000" height="256" />
+            <img class="oathid-logo" src=${logo} alt=${this.logoAlt} width="198" height="64" />
           </picture>`
         : nothing}
       <h1 class="oathid-title" tabindex="-1">${t('title.error')}</h1>

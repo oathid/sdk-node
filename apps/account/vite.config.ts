@@ -37,15 +37,26 @@ const proxy = Object.fromEntries(
   ['/v1', '/oauth2', '/.well-known', '/health'].map((path) => [path, { target: api, changeOrigin: false }]),
 );
 
-export default defineConfig({
+/*
+ * The test-only pseudo-locales (record 0020): the development server and a build with
+ * VITE_OATHID_PSEUDO_LOCALES=1 have them. Such a build goes to dist-test/, thus dist/ is
+ * always the production build.
+ */
+const pseudoBuild = process.env.VITE_OATHID_PSEUDO_LOCALES === '1';
+
+export default defineConfig(({ command }) => ({
   base: '/',
-  define: { 'import.meta.env.VITE_OATHID_VERSION': JSON.stringify(version) },
+  define: {
+    'import.meta.env.VITE_OATHID_VERSION': JSON.stringify(version),
+    'import.meta.env.VITE_OATHID_PSEUDO_LOCALES': JSON.stringify(pseudoBuild || command === 'serve' ? '1' : ''),
+  },
   plugins: [routeCopies()],
   build: {
-    outDir: 'dist',
+    outDir: pseudoBuild ? 'dist-test' : 'dist',
     emptyOutDir: true,
     sourcemap: true,
+    target: 'es2022',
   },
   server: { port: 5173, proxy },
   preview: { port: 4173 },
-});
+}));

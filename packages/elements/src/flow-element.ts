@@ -23,7 +23,7 @@ import {
   type PasskeyRequestOptionsJSON,
   type Theme,
 } from '@oathid/flow';
-import { createTranslator, formatNumber, isPseudoLocale, localeDirection, pluralKey, type Translate } from './i18n.js';
+import { createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n.js';
 import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render.js';
 import { installStyles } from './styles.js';
 import { applyTheme } from '@oathid/theme';
@@ -105,8 +105,8 @@ export class OathIDFlowElement extends LitElement {
   /**
    * The locale that the page wants, for example from the URL. The component sends it in the
    * `locale` field of the start request. The server is the authority for the locale of a
-   * flow: the component uses `flow.locale`. Only a test-only pseudo-locale (en-XA, ar-XB)
-   * stays, because the server does not support it.
+   * flow: the component uses `flow.locale`. Only a registered test locale stays, because
+   * the server does not support it.
    */
   locale = '';
   noRedirect = false;
@@ -277,7 +277,7 @@ export class OathIDFlowElement extends LitElement {
     this.flow = flow;
     /* The locale of the flow sets the language and the direction (the server is the authority). */
     if (
-      !isPseudoLocale(this.locale) &&
+      !isTestLocale(this.locale) &&
       typeof flow.locale === 'string' &&
       flow.locale &&
       flow.locale !== this.getAttribute('lang')
@@ -601,7 +601,7 @@ export class OathIDFlowElement extends LitElement {
     const dark = this.logoDark ? safeRedirect(this.logoDark) : undefined;
     return html`<picture>
       ${dark ? html`<source srcset=${dark} media="(prefers-color-scheme: dark)" />` : nothing}
-      <img class="oathid-logo" src=${logo} alt=${this.logoAlt} width="1000" height="256" />
+      <img class="oathid-logo" src=${logo} alt=${this.logoAlt} width="198" height="64" />
     </picture>`;
   }
 

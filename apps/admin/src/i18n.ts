@@ -1,6 +1,6 @@
 // Translation keys and the UI locale of the admin app (record 0020).
-// Release 0.1 has one real translation: English. Two pseudo-locales are for tests only:
-// en-XA (accented and longer texts) and ar-XB (right-to-left texts).
+// Release 0.1 has one real translation: English. Test and development builds can register
+// test locales (the pseudo-locales of record 0020). A production build has none.
 
 export type MessageValues = Record<string, string | number>;
 
@@ -300,23 +300,32 @@ function readLocale(): string {
 /** The UI locale: ?locale= in the URL query, else the language of the browser, else en. */
 export const locale: string = readLocale();
 const language = locale.split('-')[0]!.toLowerCase();
-const pseudo = locale.toLowerCase() === 'en-xa' ? 'en-XA' : locale.toLowerCase() === 'ar-xb' ? 'ar-XB' : null;
-/** The text direction of the UI locale. */
-export const direction: 'ltr' | 'rtl' = pseudo === 'ar-XB' || RTL_LANGUAGES.includes(language) ? 'rtl' : 'ltr';
 const catalog: Record<string, string> = catalogs[locale] ?? catalogs[language] ?? en;
 
-const ACCENTS: Record<string, string> = {
-  a: 'á', b: 'ƀ', c: 'ç', d: 'ď', e: 'é', f: 'ƒ', g: 'ĝ', h: 'ĥ', i: 'í', j: 'ĵ', k: 'ķ', l: 'ĺ', m: 'ɱ',
-  n: 'ñ', o: 'ó', p: 'ƥ', q: 'ʠ', r: 'ŕ', s: 'š', t: 'ţ', u: 'ú', v: 'ṽ', w: 'ŵ', x: 'ẋ', y: 'ý', z: 'ž',
-  A: 'Á', B: 'Ɓ', C: 'Ç', D: 'Ď', E: 'É', F: 'Ƒ', G: 'Ĝ', H: 'Ĥ', I: 'Í', J: 'Ĵ', K: 'Ķ', L: 'Ĺ', M: 'Ṁ',
-  N: 'Ñ', O: 'Ó', P: 'Ƥ', Q: 'Ǫ', R: 'Ŕ', S: 'Š', T: 'Ţ', U: 'Ú', V: 'Ṽ', W: 'Ŵ', X: 'Ẋ', Y: 'Ý', Z: 'Ž',
-};
+/** Test locales. A test or a development build registers them before the first render. */
+export interface TestLocales {
+  has(locale: string): boolean;
+  direction(locale: string): 'ltr' | 'rtl' | undefined;
+  /** Transform a text template. The `{name}` placeholders must stay unchanged. */
+  transform(text: string, locale: string): string;
+}
+
+let testLocales: TestLocales | undefined;
+
+/** Register test locales. Only test and development builds call this function. */
+export function registerTestLocales(locales: TestLocales | undefined): void {
+  testLocales = locales;
+}
+
+/** The text direction of the UI locale. */
+export function direction(): 'ltr' | 'rtl' {
+  if (testLocales?.has(locale)) {
+    return testLocales.direction(locale) ?? 'ltr';
+  }
+  return RTL_LANGUAGES.includes(language) ? 'rtl' : 'ltr';
+}
 
 const PLACEHOLDER = /\{(\w+)\}/g;
-
-function accent(text: string): string {
-  return text.replace(/[A-Za-z]/g, (letter) => ACCENTS[letter] ?? letter);
-}
 
 function substitute(template: string, values?: MessageValues): string {
   return template.replace(PLACEHOLDER, (match, name: string) =>
@@ -330,20 +339,11 @@ function substitute(template: string, values?: MessageValues): string {
  */
 export function t(key: string, values?: MessageValues): string {
   const template = catalog[key] ?? en[key] ?? key;
-  if (pseudo === 'en-XA') {
-    // Accent the text outside the placeholders. Keep the placeholders and the values.
-    const accented = template
-      .split(/(\{\w+\})/)
-      .map((part, index) => (index % 2 === 1 ? part : accent(part)))
-      .join('');
-    return `［${substitute(accented, values)} ~~~］`;
-  }
-  const text = substitute(template, values);
-  return pseudo === 'ar-XB' ? `‮${text}‬` : text;
+  return substitute(testLocales?.has(locale) ? testLocales.transform(template, locale) : template, values);
 }
 
 /** Set the lang and dir attributes of the document. Call this one time at start. */
 export function applyLocaleToDocument(): void {
   document.documentElement.lang = locale;
-  document.documentElement.dir = direction;
+  document.documentElement.dir = direction();
 }
