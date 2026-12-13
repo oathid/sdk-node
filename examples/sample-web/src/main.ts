@@ -1,9 +1,9 @@
-// Sample app for OathId. It uses only oidc-client-ts and the standard OIDC
-// endpoints. It does not use an OathId SDK.
+// Sample app for OathID. It uses only oidc-client-ts and the standard OIDC
+// endpoints. It does not use an OathID SDK.
 //
 // Flow:
 //   1. "Sign in" sends the browser to the authorize endpoint, with PKCE (S256).
-//   2. OathId shows its sign-in UI, and then sends the browser back to
+//   2. OathID shows its sign-in UI, and then sends the browser back to
 //      /callback with an authorization code.
 //   3. oidc-client-ts gets the tokens at the token endpoint, and validates
 //      the ID token.

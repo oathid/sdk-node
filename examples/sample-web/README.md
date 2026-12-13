@@ -1,6 +1,6 @@
 # Sample web app
 
-This app signs in to OathId with [oidc-client-ts](https://github.com/authts/oidc-client-ts):
+This app signs in to OathID with [oidc-client-ts](https://github.com/authts/oidc-client-ts):
 the authorization code flow with PKCE. It shows the claims of the ID token, and calls
 the userinfo endpoint. It uses only the standard OpenID Connect endpoints.
 

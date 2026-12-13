@@ -26,7 +26,7 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache \
 FROM caddy:${CADDY_VERSION}-alpine
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="oathid-ui" \
-      org.opencontainers.image.description="OathId first-party UIs: the account app and the admin app" \
+      org.opencontainers.image.description="OathID first-party UIs: the account app and the admin app" \
       org.opencontainers.image.source="https://github.com/oathid/sdk-node" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${VERSION}"

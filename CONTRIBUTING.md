@@ -1,4 +1,4 @@
-# Contributing to the OathId SDK for Node.js
+# Contributing to the OathID SDK for Node.js
 
 Thank you for your contribution. This page gives the rules for code, commits,
 documentation and pull requests in the repository `oathid/sdk-node`.
@@ -8,7 +8,7 @@ security problem, do not open an issue. Read [SECURITY.md](SECURITY.md).
 
 ## Repositories
 
-This repository holds all Node.js code of OathId. This code includes the TypeScript
+This repository holds all Node.js code of OathID. This code includes the TypeScript
 flow SDK, the web components, the theme package, the first-party UIs, the sample app
 and the end-to-end gates. The server and the OpenAPI documents are in the repository `oathid/oathid`.
 `openapi/` holds a copy of the OpenAPI documents. A change of the API must have two
@@ -115,5 +115,5 @@ has a different license, a maintainer must approve an exception with a cause.
 
 ## License
 
-The OathId SDK for Node.js uses the [Apache License 2.0](LICENSE). Each contribution
+The OathID SDK for Node.js uses the [Apache License 2.0](LICENSE). Each contribution
 uses the same license.

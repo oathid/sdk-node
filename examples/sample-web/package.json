@@ -2,7 +2,7 @@
   "name": "@oathid/sample-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Sample web app that signs in to OathId with oidc-client-ts (authorization code with PKCE).",
+  "description": "Sample web app that signs in to OathID with oidc-client-ts (authorization code with PKCE).",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
