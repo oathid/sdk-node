@@ -9,7 +9,8 @@ Status: release 1 (0.1.0 developer preview) is in progress. The repository is pr
 
 ## Workspace
 
-This folder is a Yarn 4 workspace. It contains the web parts of OathId release 1.
+The repository root is a Yarn 4 workspace (record 0016). It contains the web parts of
+OathId release 1.
 
 | Folder | Package | Contents |
 |---|---|---|
@@ -18,8 +19,17 @@ This folder is a Yarn 4 workspace. It contains the web parts of OathId release 1
 | `apps/account` | `@oathid/account-app` | The standalone account app. It is static files around the web components. |
 | `apps/admin` | `@oathid/admin-app` | The admin app. It is a static React app on the Admin API. |
 
+Other folders:
+
+| Folder | Contents |
+|---|---|
+| `openapi/` | A copy of the OpenAPI documents of `oathid/oathid`. `openapi/SOURCE` gives the server commit of the copy. |
+| `scripts/` | TypeScript scripts: the type generator, the copy of the contract, the license check |
+| `test/ui/` | The Playwright tests of the UIs, with axe-core |
+| `test/e2e/`, `examples/sample-web/` | The end-to-end tests and the sample app. They are separate Yarn projects of the delivery stream, not members of the workspace. |
+
 The UIs use only the public APIs: the account app uses the Flow API, and the admin app
-uses the Admin API. The contract is in `docs/reference/api-design.md`.
+uses the Admin API. The contract is the copy of the OpenAPI documents in `openapi/`.
 
 ## Requirements
 
@@ -27,12 +37,12 @@ uses the Admin API. The contract is in `docs/reference/api-design.md`.
   directly (type stripping), for example `node scripts/check-licenses.ts`. The workspace
   has no JavaScript source files (record 0015).
 - No global Yarn and no Corepack: `.yarnrc.yml` points to the Yarn release in
-  `.yarn/releases/`. Each `yarn` command in this folder uses that release.
+  `.yarn/releases/`. Each `yarn` command in this repository uses that release.
 - Google Chrome or the Chromium of Playwright, for the accessibility tests
 
 ## Commands
 
-Run these commands in the `ui/` folder:
+Run these commands at the root of the repository:
 
 ```bash
 yarn install --immutable
@@ -46,7 +56,7 @@ yarn build
 yarn test
 ```
 
-The build writes the apps to `ui/apps/account/dist` and `ui/apps/admin/dist`.
+The build writes the apps to `apps/account/dist` and `apps/admin/dist`.
 
 `yarn test` does these steps:
 
@@ -65,6 +75,14 @@ Two shorter scripts are for the git hooks. They do not run Playwright, because C
 | `yarn check:fast` | The type check | Approximately 5 seconds |
 | `yarn check:push` | The type check, the unit tests (Vitest), the check of the API types and the license check | Approximately 10 seconds |
 
+lefthook runs the hooks. The root `package.json` has the script `prepare`, which installs
+the hooks. Yarn 4 does not run `prepare` during `yarn install`, and the postinstall
+script of lefthook is disabled. Thus run this command one time after the first install:
+
+```bash
+yarn prepare
+```
+
 ## Packages for npm
 
 `@oathid/flow` and `@oathid/elements` have the configuration for a publish to the npm organization
@@ -75,9 +93,26 @@ are private.
 
 ## API types
 
-`yarn generate:api` makes the TypeScript types from the OpenAPI documents in
-`../api/openapi/`. `OATHID_OPENAPI_DIR` sets a different folder. `yarn check:api` makes
-sure that the generated files are current. Do not change the generated files by hand.
+`oathid/oathid` is the source of the OpenAPI documents. This repository keeps a copy in
+`openapi/` (record 0016). For a change of the API, do these steps:
+
+1. Commit the change of the OpenAPI documents in `oathid/oathid`.
+2. Copy the documents. The default path of the checkout is `../oathid`:
+
+   ```bash
+   yarn sync:api ../oathid
+   ```
+
+3. Make the types again:
+
+   ```bash
+   yarn generate:api
+   ```
+
+4. Commit `openapi/` and the generated types together.
+
+`yarn check:api` fails if the generated types do not agree with the copy in `openapi/`.
+Do not change the generated files or the copy by hand.
 
 ## The browser of the accessibility tests
 
