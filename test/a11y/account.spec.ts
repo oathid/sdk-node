@@ -101,6 +101,32 @@ test.describe('sign-in screen', () => {
     ]);
   });
 
+  test('in the code step with a server submit button, Enter sends the code with that button', async ({ page }) => {
+    const step = signInCode();
+    step.step.nodes.splice(2, 0, {
+      type: 'button',
+      name: 'action',
+      value: 'submit',
+      label: { key: 'button.continue', text: 'Continue' },
+      messages: [],
+    } as never);
+    const bodies: unknown[] = [];
+    await mockApi(page, {
+      get: (route) => route.fulfill(json(step)),
+      submit: (route) => {
+        bodies.push(route.request().postDataJSON());
+        return route.fulfill(json(step));
+      },
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(1);
+    await page.getByLabel('Code').fill('123456');
+    await page.getByLabel('Code').press('Enter');
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0]).toEqual({ step: 'code', values: { code: '123456', action: 'submit' } });
+    await expectNoAxeViolations(page);
+  });
+
   test('a rate limit shows a message with the wait time', async ({ page }) => {
     await mockApi(page, {
       submit: (route) =>
