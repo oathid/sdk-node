@@ -1,4 +1,4 @@
-import { env } from './env.ts';
+import { env } from './env';
 
 // Reads the email codes that oathid sends to Mailpit.
 // Mailpit API: https://mailpit.axllent.org/docs/api-v1/

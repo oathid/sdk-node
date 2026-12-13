@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import * as ui from '../support/account-ui.ts';
-import { axeViolations } from '../support/axe.ts';
-import { env, personEmail } from '../support/env.ts';
-import { Inbox } from '../support/mailpit.ts';
+import * as ui from '../support/account-ui';
+import { axeViolations } from '../support/axe';
+import { env, personEmail } from '../support/env';
+import { Inbox } from '../support/mailpit';
 
 // Gate: axe-core finds no WCAG 2.2 level AA violation on each screen of the
 // account app (a gate of release 1). Each screen is examined

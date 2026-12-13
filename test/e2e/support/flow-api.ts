@@ -1,8 +1,8 @@
-import { env } from './env.ts';
+import { env } from './env';
 
 // A small client of the Flow API in browser mode, for the attack simulator.
 // It keeps the cookies of oathid, and sends the CSRF token of the flow in the
-// X-OathId-CSRF header. It sends the Origin of the account app, as a browser
+// X-OathID-CSRF header. It sends the Origin of the account app, as a browser
 // does. The contract is api/openapi/flow.yaml.
 
 export interface FlowNode {
@@ -83,12 +83,12 @@ export class FlowClient {
 
   async submit(flow: Flow, values: Record<string, unknown>, step = flow.step?.name ?? ''): Promise<ApiResponse<Flow & Problem>> {
     return this.request<Flow & Problem>('POST', `/v1/flows/${flow.id}/submit`, { step, values }, {
-      'X-OathId-CSRF': flow.csrf_token ?? '',
+      'X-OathID-CSRF': flow.csrf_token ?? '',
     });
   }
 }
 
-/** A Problem Details body (RFC 9457) with the OathId extension members. */
+/** A Problem Details body (RFC 9457) with the OathID extension members. */
 export interface Problem {
   type?: string;
   title?: string;

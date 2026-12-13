@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import * as ui from '../support/account-ui.ts';
-import { personEmail, uniqueEmail } from '../support/env.ts';
-import { FlowClient, type ApiResponse, type Flow, type Problem } from '../support/flow-api.ts';
-import { Inbox } from '../support/mailpit.ts';
-import { authorize, client, discover } from '../support/oidc.ts';
-import { expectRiskEvent, expected, riskEventIds } from '../support/risk.ts';
+import * as ui from '../support/account-ui';
+import { personEmail, uniqueEmail } from '../support/env';
+import { FlowClient, type ApiResponse, type Flow, type Problem } from '../support/flow-api';
+import { Inbox } from '../support/mailpit';
+import { authorize, client, discover } from '../support/oidc';
+import { expectRiskEvent, expected, riskEventIds } from '../support/risk';
 
 // Gate: the attack simulator (a gate of release 1). Each attack must cause
 // the expected action of the risk engine, with cause codes. The API response
@@ -26,10 +26,15 @@ function wrongCode(correct: string, n: number): string {
   return guess;
 }
 
-/** Makes sure that a response is the block of the risk engine. */
-function expectBlock(res: ApiResponse<unknown>): void {
+/**
+ * Makes sure that a response is a block of the risk engine: 429 with
+ * Retry-After. The problem code is `email_code_locked` for the lock after
+ * code guesses, and `rate_limited` for the velocity rules (server contract,
+ * server commit 6c7985e).
+ */
+function expectBlock(res: ApiResponse<unknown>, code: 'email_code_locked' | 'rate_limited'): void {
   expect(res.status, JSON.stringify(res.body)).toBe(429);
-  expect((res.body as Problem).code).toBe('rate_limited');
+  expect((res.body as Problem).code).toBe(code);
   expect(res.headers.get('retry-after'), 'Retry-After header').toBeTruthy();
 }
 
@@ -59,7 +64,7 @@ test('guesses of an email code: the engine locks the identity', async () => {
     }
   }
   expect(blocked, `the engine did not stop ${MAX_CODE_GUESSES} guesses`).toBeDefined();
-  expectBlock(blocked!);
+  expectBlock(blocked!, 'email_code_locked');
   test.info().annotations.push({ type: 'guesses before the block', description: String(guesses) });
 
   // The identity is locked. The correct code also does not sign in.
@@ -90,7 +95,7 @@ test('reuse of a refresh token: the engine revokes the session', async ({ page }
   // The attacker uses the stolen refresh token. That token is used at this time.
   await expect(client.refreshTokenGrant(config, stolen)).rejects.toMatchObject({ error: 'invalid_grant' });
 
-  // OathId revoked all tokens of the session. The new refresh token of the
+  // OathID revoked all tokens of the session. The new refresh token of the
   // real app also fails.
   await expect(client.refreshTokenGrant(config, legit.refresh_token!)).rejects.toMatchObject({
     error: 'invalid_grant',
@@ -119,7 +124,7 @@ test('many identifiers from one IP address: the engine blocks the source', async
   }
 
   expect(blocked, `the engine did not stop ${MAX_IDENTIFIERS} identifiers from one IP address`).toBeDefined();
-  expectBlock(blocked!);
+  expectBlock(blocked!, 'rate_limited');
   test.info().annotations.push({ type: 'identifiers before the block', description: String(attempts) });
 
   await expectRiskEvent(expected.identifiersFromOneIp, before);

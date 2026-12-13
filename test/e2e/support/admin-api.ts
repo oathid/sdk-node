@@ -1,4 +1,4 @@
-import { env } from './env.ts';
+import { env } from './env';
 
 // A small client of the Admin API, with the API key of the dev stack.
 // The contract is api/openapi/admin.yaml.

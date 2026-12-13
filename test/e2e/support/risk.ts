@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { auditEvents, type AuditEvent } from './admin-api.ts';
+import { auditEvents, type AuditEvent } from './admin-api';
 
 // The expected decisions of the risk engine for each attack of the attack
 // simulator. The scope of release 1 has velocity signals for each IP address

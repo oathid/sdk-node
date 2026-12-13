@@ -50,6 +50,11 @@ const minSlackMs = Number(process.env.LOAD_MIN_SLACK_MS ?? 5);
 const mode = (process.argv.find((a) => a.startsWith('--mode=')) ?? '--mode=auto').slice(7) as 'auto' | 'record' | 'check';
 const VEGETA_MODULE = 'github.com/tsenart/vegeta/v12@v12.13.0';
 
+if (!['auto', 'record', 'check'].includes(mode)) {
+  console.error(`Unknown mode "${mode}". Use --mode=auto, --mode=record or --mode=check.`);
+  process.exit(2);
+}
+
 const requestsPerStep = rate * duration;
 
 // ---------------------------------------------------------------------------
@@ -212,7 +217,7 @@ const steps: Record<string, () => Promise<string[]>> = {
       target(
         'POST',
         `${issuer}/v1/flows/${flow.id}/submit`,
-        { ...flowHeaders, Cookie: cookie, 'X-OathId-CSRF': flow.csrf_token ?? '' },
+        { ...flowHeaders, Cookie: cookie, 'X-OathID-CSRF': flow.csrf_token ?? '' },
         JSON.stringify({ step: flow.step?.name ?? 'identifier', values: { identifier: `load-${run}-${i}@example.com`, method: 'email_code' } }),
       ),
     );

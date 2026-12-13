@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import * as client from 'openid-client';
-import { env } from './env.ts';
+import { env } from './env';
 
 // A standard OIDC client library (openid-client) against oathid. The library
 // does discovery, PKCE, the token request, the ID token validation and the

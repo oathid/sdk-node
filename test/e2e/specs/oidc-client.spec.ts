@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import * as ui from '../support/account-ui.ts';
-import { env, personEmail } from '../support/env.ts';
-import { Inbox } from '../support/mailpit.ts';
-import { authorize, client, discover } from '../support/oidc.ts';
+import * as ui from '../support/account-ui';
+import { env, personEmail } from '../support/env';
+import { Inbox } from '../support/mailpit';
+import { authorize, client, discover } from '../support/oidc';
 
 // Gate: a standard OIDC client library signs in against oathid
 // (a gate of release 1). The library is openid-client. It

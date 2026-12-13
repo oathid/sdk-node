@@ -1,4 +1,4 @@
-import { env } from './env.ts';
+import { env } from './env';
 
 // Waits until each part of the Compose stack answers. The first start of the
 // stack runs the migrations and the dev seed, thus it can take some time.

@@ -1,6 +1,6 @@
 # End-to-end tests
 
-These tests are the release gates of OathId release 1. They run against a stack of
+These tests are the release gates of OathID release 1. They run against a stack of
 the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 
 | Gate | Command | File |

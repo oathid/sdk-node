@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { env } from './support/env.ts';
+import { env } from './support/env';
 
 // OATHID_BROWSER_CHANNEL selects an installed browser, for example "chrome"
 // for Google Chrome. Without it, the tests use the Chromium of Playwright
@@ -7,7 +7,7 @@ import { env } from './support/env.ts';
 // same variable.
 const channel = process.env.OATHID_BROWSER_CHANNEL || undefined;
 
-// The release gates of OathId 0.1. Each project is one gate. The projects run
+// The release gates of OathID 0.1. Each project is one gate. The projects run
 // one after the other, in this sequence, with one worker. The attack
 // simulator runs last, because its last attack blocks the IP address of the
 // test runner.

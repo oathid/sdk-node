@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import * as ui from '../support/account-ui.ts';
-import { env, personEmail } from '../support/env.ts';
-import { Inbox } from '../support/mailpit.ts';
-import { addVirtualAuthenticator } from '../support/webauthn.ts';
+import * as ui from '../support/account-ui';
+import { env, personEmail } from '../support/env';
+import { Inbox } from '../support/mailpit';
+import { addVirtualAuthenticator } from '../support/webauthn';
 
 // Gate: the quickstart. The Compose stack runs, and the sample app signs in
 // with an email code and with a passkey (a gate of release 1).

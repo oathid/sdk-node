@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
-import { env } from './env.ts';
-import type { Inbox } from './mailpit.ts';
+import { env } from './env';
+import type { Inbox } from './mailpit';
 
 // The screens of the account app (ui/apps/account). All selectors of the
 // account app are in this file. The selectors use accessible names: the
