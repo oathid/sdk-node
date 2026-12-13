@@ -3,7 +3,10 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
-    "types": []
+    "types": [],
+    "sourceMap": false
   },
-  "include": ["src"]
+  "include": [
+    "src"
+  ]
 }

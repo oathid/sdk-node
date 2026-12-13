@@ -21,7 +21,8 @@
     "test": "yarn typecheck && yarn check:api && yarn test:unit && yarn test:a11y && yarn licenses",
     "test:unit": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run test",
     "test:a11y": "yarn build && playwright test",
-    "licenses": "node scripts/check-licenses.mjs"
+    "licenses": "node scripts/check-licenses.mjs",
+    "pack:check": "yarn workspace @oathid/flow build && yarn workspace @oathid/elements build && yarn workspace @oathid/flow pack --dry-run && yarn workspace @oathid/elements pack --dry-run"
   },
   "resolutions": {
     "vite": "7.3.8",

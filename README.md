@@ -54,6 +54,14 @@ Two shorter scripts are for the git hooks. They do not run Playwright, because C
 | `yarn check:fast` | The type check | Approximately 5 seconds |
 | `yarn check:push` | The type check, the unit tests (Vitest), the check of the API types and the license check | Approximately 10 seconds |
 
+## Packages for npm
+
+`@oathid/flow` and `@oathid/elements` have the configuration for a publish to the npm organization
+`oathid`, but the project does not publish them at this time. Each package ships only
+`dist/`, `README.md` and `LICENSE`. `yarn pack:check` builds the two packages and shows
+the file list of each package (`yarn pack --dry-run`). The apps and the workspace root
+are private.
+
 ## API types
 
 `yarn generate:api` makes the TypeScript types from the OpenAPI documents in
