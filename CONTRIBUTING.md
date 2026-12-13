@@ -93,10 +93,24 @@ Conventional Commits since the last tag:
 | `fix` or `perf` | Next patch version | Next patch version |
 | Other types | No release | No release |
 
-The release workflow pushes the tag, packs the npm packages and pushes the image
-`ghcr.io/oathid/ui`. Then it makes the GitHub release with the changelog and the
-package files. A 0.x release is a prerelease. The npm publish is off until the maintainers turn
-it on. Do not commit version changes: the tag is the version.
+## Changelog
+
+`CHANGELOG.md` obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
+Write the entries for the people who use OathID, not as a copy of the commit messages.
+
+- Each `feat`, `fix` or `perf` commit, and each breaking change, must have an entry in
+  the section `## [Unreleased]`, in the same push or pull request.
+- Put each entry in the correct subsection: `Added`, `Changed`, `Deprecated`,
+  `Removed`, `Fixed` or `Security`.
+- The `pre-push` hook and CI run `scripts/release/changelog.sh check`. If an entry is
+  missing, the check stops the push or the build.
+
+The release workflow moves the unreleased entries to the new version, commits
+`docs(changelog): release x.y.z`, and tags that commit. It pushes the commit and the tag
+together. It packs the npm packages, pushes the image `ghcr.io/oathid/ui`, and makes the
+GitHub release with the section of the version and the package files. A 0.x release is
+a prerelease. The npm publish is off until the maintainers turn it on. Do not commit
+version changes yourself: the tag is the version.
 
 ## Documentation and prose
 
