@@ -262,7 +262,7 @@ function themeOutputs(doc: OpenApiDocument): Array<{ output: string; text: strin
   const type = `${header}${comment(theme.description ?? 'The theme document of a client or a tenant.', '')}export type ThemeDocument = ${toType(theme)};\n`;
   const schema = {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    title: 'OathId theme document',
+    title: 'OathID theme document',
     description: 'The theme document of a client or a tenant. Generated from the schema ThemeDocument of openapi/flow.yaml.',
     ...toJsonSchema(theme),
   };

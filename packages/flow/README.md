@@ -1,6 +1,6 @@
 # @oathid/flow
 
-The TypeScript flow SDK of OathId. It contains no UI.
+The TypeScript flow SDK of OathID. It contains no UI.
 
 - Start, read, submit and cancel flows of the Flow API.
 - Browser mode sends the flow cookie and the `X-OathID-CSRF` header.

@@ -113,7 +113,7 @@ export function registration() {
           type: 'passkey',
           name: 'passkey',
           options: {
-            rp: { id: 'localhost', name: 'OathId' },
+            rp: { id: 'localhost', name: 'OathID' },
             user: { id: 'dXNlcg', name: 'ada@example.com', displayName: 'Ada' },
             challenge: 'Y2hhbGxlbmdl',
             pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
@@ -186,7 +186,7 @@ export function passkeyEnroll() {
           ceremony: 'create',
           mediation: 'optional',
           options: {
-            rp: { id: 'localhost', name: 'OathId' },
+            rp: { id: 'localhost', name: 'OathID' },
             user: { id: 'dXNlcg', name: 'ada@example.com', displayName: 'ada@example.com' },
             challenge: 'ZW5yb2xs',
             pubKeyCredParams: [{ type: 'public-key', alg: -7 }],

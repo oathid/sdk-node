@@ -1,5 +1,5 @@
 /**
- * @oathid/elements: the Lit web components of the OathId screens.
+ * @oathid/elements: the Lit web components of the OathID screens.
  *
  * Import this module to register the components:
  * `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,

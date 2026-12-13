@@ -138,7 +138,7 @@ for (const name of existsSync(own) ? readdirSync(own) : []) {
   }
   const pkg = JSON.parse(readFileSync(file, 'utf8')) as PackageManifest;
   if (licenseOf(pkg) !== 'Apache-2.0') {
-    failures.push(`${pkg.name ?? name} (packages/${name}): ${licenseOf(pkg)}, but the packages of OathId use Apache-2.0`);
+    failures.push(`${pkg.name ?? name} (packages/${name}): ${licenseOf(pkg)}, but the packages of OathID use Apache-2.0`);
   }
 }
 for (const [id, { name, license }] of [...seen.entries()].sort()) {

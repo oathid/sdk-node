@@ -1,6 +1,6 @@
 # @oathid/elements
 
-Lit web components for the OathId screens: sign-in, registration, verification and
+Lit web components for the OathID screens: sign-in, registration, verification and
 errors. The components use only the Flow API, through `@oathid/flow`.
 
 ## Example

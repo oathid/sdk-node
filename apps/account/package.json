@@ -2,7 +2,7 @@
   "name": "@oathid/account-app",
   "version": "0.0.0",
   "private": true,
-  "description": "The standalone account app of OathId: static files around the OathId web components.",
+  "description": "The standalone account app of OathID: static files around the OathID web components.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {

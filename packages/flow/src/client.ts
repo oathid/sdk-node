@@ -1,4 +1,4 @@
-import { NetworkError, OathIdError, errorFromResponse } from './errors.js';
+import { NetworkError, OathIDError, errorFromResponse } from './errors.js';
 import { createPkcePair, type PkcePair } from './pkce.js';
 import { newTraceId, traceparent } from './trace.js';
 import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, StartFlowRequest, SubmitValues, Theme } from './types.js';
@@ -65,7 +65,7 @@ export class FlowClient {
     this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
     const f = options.fetch ?? globalThis.fetch;
     if (typeof f !== 'function') {
-      throw new OathIdError('fetch_unavailable', 'The global fetch function is not available.');
+      throw new OathIDError('fetch_unavailable', 'The global fetch function is not available.');
     }
     this.fetchFn = f.bind(globalThis);
     this.extraHeaders = { ...options.headers };
@@ -81,7 +81,7 @@ export class FlowClient {
   async start(request: StartFlowRequest): Promise<Flow> {
     const body: StartFlowRequest = { ...request, mode: request.mode ?? this.mode };
     if (body.mode === 'native' && !body.code_challenge) {
-      throw new OathIdError('pkce_required', 'A native flow needs a PKCE code_challenge. Use startNative().');
+      throw new OathIDError('pkce_required', 'A native flow needs a PKCE code_challenge. Use startNative().');
     }
     if (body.code_challenge && !body.code_challenge_method) {
       body.code_challenge_method = 'S256';
@@ -124,7 +124,7 @@ export class FlowClient {
     const flowId = flow.id;
     const step = typeof flow.step === 'string' ? flow.step : flow.step?.name;
     if (!step) {
-      throw new OathIdError('no_step', 'The flow has no current step.');
+      throw new OathIDError('no_step', 'The flow has no current step.');
     }
     if ('csrf_token' in flow && typeof flow.csrf_token === 'string') {
       this.csrfTokens.set(flowId, flow.csrf_token);
@@ -151,7 +151,7 @@ export class FlowClient {
     try {
       return await this.request<Session>('GET', '/v1/session', {});
     } catch (error) {
-      if (error instanceof OathIdError && 'status' in error && (error.status === 401 || error.status === 404)) {
+      if (error instanceof OathIDError && 'status' in error && (error.status === 401 || error.status === 404)) {
         return null;
       }
       throw error;

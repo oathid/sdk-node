@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EmailCodeLockedError,
   FlowExpiredError,
-  OathIdError,
+  OathIDError,
   ProblemError,
   RateLimitedError,
   StepMismatchError,
@@ -25,7 +25,7 @@ describe('problemToError', () => {
     const error = problemToError(problem('step_mismatch', 409), 409);
     expect(error).toBeInstanceOf(StepMismatchError);
     expect(error).toBeInstanceOf(ProblemError);
-    expect(error).toBeInstanceOf(OathIdError);
+    expect(error).toBeInstanceOf(OathIDError);
     expect(error.code).toBe('step_mismatch');
     expect(error.status).toBe(409);
     expect(error.traceId).toBe('4bf92f3577b34da6a3ce929d0e0e4736');

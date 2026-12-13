@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FlowClient, type Flow } from '@oathid/flow';
 import '../src/index.js';
-import { collectValues, fieldId, isKnownNode, isSecondaryButton, safeRedirect, type OathIdFlowElement } from '../src/index.js';
+import { collectValues, fieldId, isKnownNode, isSecondaryButton, safeRedirect, type OathIDFlowElement } from '../src/index.js';
 
 const step = {
   name: 'identifier',
@@ -28,7 +28,7 @@ function fakeClient(get: () => Promise<Flow>, submit?: (f: Flow, v: Record<strin
 }
 
 async function mount(client: FlowClient, attrs: Record<string, string> = { flow: 'flw_1' }) {
-  const el = document.createElement('oathid-sign-in') as OathIdFlowElement;
+  const el = document.createElement('oathid-sign-in') as OathIDFlowElement;
   el.client = client;
   for (const [k, v] of Object.entries(attrs)) {
     el.setAttribute(k, v);
@@ -111,7 +111,7 @@ describe('<oathid-sign-in>', () => {
   });
 
   it('shows the start-again action when the flow expired', async () => {
-    const el = document.createElement('oathid-sign-in') as OathIdFlowElement;
+    const el = document.createElement('oathid-sign-in') as OathIDFlowElement;
     el.client = fakeClient(async () => flow({ state: 'expired', step: null, client_id: 'cli_sample' }));
     el.setAttribute('flow', 'flw_1');
     document.body.append(el);
@@ -121,7 +121,7 @@ describe('<oathid-sign-in>', () => {
 
   it('sends a complete event that can stop the redirect', async () => {
     const done = flow({ state: 'completed', step: null, result: { type: 'session', redirect_to: 'https://app.example.com/' } });
-    const el = document.createElement('oathid-sign-in') as OathIdFlowElement;
+    const el = document.createElement('oathid-sign-in') as OathIDFlowElement;
     el.client = fakeClient(async () => done);
     el.setAttribute('flow', 'flw_1');
     const assign = vi.fn();

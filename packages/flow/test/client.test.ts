@@ -5,7 +5,7 @@ import {
   FlowClient,
   FlowExpiredError,
   NetworkError,
-  OathIdError,
+  OathIDError,
   ProblemError,
   RateLimitedError,
   StepMismatchError,
@@ -180,7 +180,7 @@ describe('FlowClient in native mode', () => {
   it('refuses a native start without a PKCE challenge', async () => {
     const client = new FlowClient({ mode: 'native', fetch: mockFetch() });
     await expect(client.start({ type: 'sign_in', client_id: 'cli_sample' })).rejects.toMatchObject({ code: 'pkce_required' });
-    await expect(client.start({ type: 'sign_in', client_id: 'cli_sample' })).rejects.toBeInstanceOf(OathIdError);
+    await expect(client.start({ type: 'sign_in', client_id: 'cli_sample' })).rejects.toBeInstanceOf(OathIDError);
   });
 
   it('starts with PKCE and sends the flow token, without cookie or CSRF', async () => {

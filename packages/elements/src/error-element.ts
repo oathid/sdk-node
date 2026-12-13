@@ -11,7 +11,7 @@ import { safeRedirect } from './flow-element.js';
  * default `/sign-in`).
  * Each error screen gives a next action: start again, or go back.
  */
-export class OathIdErrorElement extends LitElement {
+export class OathIDErrorElement extends LitElement {
   static override properties = {
     code: { type: String },
     traceId: { type: String, attribute: 'trace-id' },

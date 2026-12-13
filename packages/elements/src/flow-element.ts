@@ -10,7 +10,7 @@ import {
   StepMismatchError,
   getPasskey,
   hasErrors,
-  OathIdError,
+  OathIDError,
   isConditionalMediationAvailable,
   isPasskeySupported,
   passkeyCeremony,
@@ -75,7 +75,7 @@ export function safeRedirect(url: string | null | undefined, base?: string): str
  * Events: `oathid-flow-start` and `oathid-flow-change` (a new flow ID), `oathid-step`
  * (a new step), and `oathid-complete` (the flow has a result; cancel the event to stop the redirect).
  */
-export class OathIdFlowElement extends LitElement {
+export class OathIDFlowElement extends LitElement {
   static override properties = {
     flowId: { type: String, attribute: 'flow' },
     flowType: { type: String, attribute: 'flow-type' },
@@ -220,7 +220,7 @@ export class OathIdFlowElement extends LitElement {
   private async startFlow(): Promise<Flow> {
     const clientId = this.knownClientId();
     if (!clientId) {
-      throw new OathIdError('client_id_required', 'A new flow needs a client ID.');
+      throw new OathIDError('client_id_required', 'A new flow needs a client ID.');
     }
     const request: { type: FlowType; client_id: string; return_to?: string; locale?: string } = {
       type: this.flowType,
@@ -346,7 +346,7 @@ export class OathIdFlowElement extends LitElement {
   }
 
   private handleError(error: unknown, duringLoad = false): void {
-    if (error instanceof OathIdError && error.code === 'client_id_required') {
+    if (error instanceof OathIDError && error.code === 'client_id_required') {
       this.end('error.flow_missing');
       return;
     }
@@ -667,7 +667,7 @@ export class OathIdFlowElement extends LitElement {
 }
 
 /** `<oathid-sign-in>`: the sign-in screen. The `sign_in` flow also does registration. */
-export class OathIdSignInElement extends OathIdFlowElement {
+export class OathIDSignInElement extends OathIDFlowElement {
   constructor() {
     super();
     this.flowType = 'sign_in';
@@ -675,7 +675,7 @@ export class OathIdSignInElement extends OathIdFlowElement {
 }
 
 /** `<oathid-registration>`: the registration screen. */
-export class OathIdRegistrationElement extends OathIdFlowElement {
+export class OathIDRegistrationElement extends OathIDFlowElement {
   constructor() {
     super();
     this.flowType = 'registration';
@@ -683,7 +683,7 @@ export class OathIdRegistrationElement extends OathIdFlowElement {
 }
 
 /** `<oathid-verification>`: the verification screen for an email address or a phone number. */
-export class OathIdVerificationElement extends OathIdFlowElement {
+export class OathIDVerificationElement extends OathIDFlowElement {
   constructor() {
     super();
     this.flowType = 'verification';

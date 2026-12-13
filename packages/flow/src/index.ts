@@ -1,5 +1,5 @@
 /**
- * @oathid/flow: the TypeScript flow SDK of OathId.
+ * @oathid/flow: the TypeScript flow SDK of OathID.
  *
  * Start, read, submit and cancel flows in browser mode or native mode.
  * Do passkey ceremonies with the JSON forms of WebAuthn Level 3.

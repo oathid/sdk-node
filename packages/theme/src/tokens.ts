@@ -1,5 +1,5 @@
 /**
- * The design tokens of OathId. Each token is the CSS custom property `--oathid-{name}`.
+ * The design tokens of OathID. Each token is the CSS custom property `--oathid-{name}`.
  * The colors have a contrast of WCAG 2.2 level AA. The unit tests examine each pair.
  * `src/css/tokens.css` has the same values. A unit test makes sure that they agree.
  */

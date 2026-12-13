@@ -1,7 +1,7 @@
 {
   "name": "@oathid/theme",
   "version": "0.0.0",
-  "description": "The design tokens, the base CSS and the theme document type of OathId.",
+  "description": "The design tokens, the base CSS and the theme document type of OathID.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

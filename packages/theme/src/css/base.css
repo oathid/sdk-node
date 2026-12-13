@@ -1,5 +1,5 @@
 /*
- * The base CSS of the first-party UI of OathId (@oathid/theme): typography, spacing,
+ * The base CSS of the first-party UI of OathID (@oathid/theme): typography, spacing,
  * focus rings and colors for light and dark modes. It uses only the design tokens.
  */
 @import './tokens.css';

@@ -1,18 +1,18 @@
-import { OathIdErrorElement } from './error-element.js';
+import { OathIDErrorElement } from './error-element.js';
 import {
-  OathIdFlowElement,
-  OathIdRegistrationElement,
-  OathIdSignInElement,
-  OathIdVerificationElement,
+  OathIDFlowElement,
+  OathIDRegistrationElement,
+  OathIDSignInElement,
+  OathIDVerificationElement,
 } from './flow-element.js';
 
 /** The tag names of the components. */
 export const ELEMENTS = {
-  'oathid-flow': OathIdFlowElement,
-  'oathid-sign-in': OathIdSignInElement,
-  'oathid-registration': OathIdRegistrationElement,
-  'oathid-verification': OathIdVerificationElement,
-  'oathid-error-screen': OathIdErrorElement,
+  'oathid-flow': OathIDFlowElement,
+  'oathid-sign-in': OathIDSignInElement,
+  'oathid-registration': OathIDRegistrationElement,
+  'oathid-verification': OathIDVerificationElement,
+  'oathid-error-screen': OathIDErrorElement,
 } as const;
 
 /** Register the components. A tag that has a definition stays unchanged. */

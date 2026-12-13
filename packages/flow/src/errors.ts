@@ -1,18 +1,18 @@
 import type { FieldError, Problem } from './types.js';
 
 /** The base class of each error of the SDK. `code` is a stable string. */
-export class OathIdError extends Error {
+export class OathIDError extends Error {
   readonly code: string;
 
   constructor(code: string, message: string, options?: { cause?: unknown }) {
     super(message, options);
-    this.name = 'OathIdError';
+    this.name = 'OathIDError';
     this.code = code;
   }
 }
 
 /** The server returned a problem (RFC 9457). */
-export class ProblemError extends OathIdError {
+export class ProblemError extends OathIDError {
   readonly status: number;
   readonly type: string;
   readonly title: string;
@@ -76,7 +76,7 @@ export class EmailCodeLockedError extends RateLimitedError {
 }
 
 /** The request did not get a response, for example because the network is down. */
-export class NetworkError extends OathIdError {
+export class NetworkError extends OathIDError {
   constructor(cause: unknown) {
     super('network_error', 'The request did not get a response from the server.', { cause });
     this.name = 'NetworkError';
@@ -93,7 +93,7 @@ export type PasskeyErrorCode =
   | 'passkey_failed';
 
 /** A WebAuthn ceremony did not complete. */
-export class PasskeyError extends OathIdError {
+export class PasskeyError extends OathIDError {
   override readonly code: PasskeyErrorCode;
 
   constructor(code: PasskeyErrorCode, message: string, cause?: unknown) {

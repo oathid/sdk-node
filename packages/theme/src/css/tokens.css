@@ -1,5 +1,5 @@
 /*
- * The design tokens of OathId as CSS custom properties (@oathid/theme).
+ * The design tokens of OathID as CSS custom properties (@oathid/theme).
  * The light mode is the default. The dark mode applies when the system asks for it,
  * or when an element has data-oathid-theme="dark". data-oathid-theme="light" keeps
  * the light mode. A theme document of a tenant can replace each token (applyTheme).

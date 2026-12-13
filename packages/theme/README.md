@@ -1,7 +1,7 @@
 # @oathid/theme
 
-The design tokens, the base CSS and the theme document type of OathId. The package has
-no dependency on the other OathId packages.
+The design tokens, the base CSS and the theme document type of OathID. The package has
+no dependency on the other OathID packages.
 
 - `@oathid/theme/tokens.css`: the design tokens as CSS custom properties with the prefix
   `--oathid-`, for light and dark modes. The dark mode applies when the system asks for

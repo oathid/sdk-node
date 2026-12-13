@@ -23,7 +23,7 @@ const bytes = (...values: number[]) => new Uint8Array(values).buffer;
 const b64 = (...values: number[]) => bufferToBase64url(new Uint8Array(values));
 
 const creation: PasskeyCreationOptionsJSON = {
-  rp: { id: 'localhost', name: 'OathId' },
+  rp: { id: 'localhost', name: 'OathID' },
   user: { id: b64(1, 2, 3), name: 'ada@example.com', displayName: 'Ada' },
   challenge: b64(9, 9, 9, 9),
   pubKeyCredParams: [
@@ -55,7 +55,7 @@ describe('options from JSON (fallback)', () => {
     expect(options.excludeCredentials![0]!.transports).toEqual(['internal']);
     expect(options.user.name).toBe('ada@example.com');
     expect(options.pubKeyCredParams).toHaveLength(2);
-    expect(options.rp).toEqual({ id: 'localhost', name: 'OathId' });
+    expect(options.rp).toEqual({ id: 'localhost', name: 'OathID' });
   });
 
   it('converts the binary members of request options', () => {

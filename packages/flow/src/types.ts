@@ -1,5 +1,5 @@
 /**
- * Types of the OathId Flow API, version 1.
+ * Types of the OathID Flow API, version 1.
  *
  * These types follow the API design page. Clients must ignore unknown fields,
  * thus each object type permits more members.
@@ -227,7 +227,7 @@ export interface FieldError {
   [extra: string]: unknown;
 }
 
-/** Problem Details (RFC 9457) with the OathId extension members. */
+/** Problem Details (RFC 9457) with the OathID extension members. */
 export interface Problem {
   type?: string;
   title?: string;
