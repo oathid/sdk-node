@@ -51,9 +51,11 @@ for (const [text, expected] of CASES) {
   }
 }
 
+/* This file holds forbidden specifiers in its test cases, thus the scan skips it. */
+const SELF = 'scripts/check-import-specifiers.ts';
 const files = execFileSync('git', ['ls-files', '*.ts', '*.tsx'], { cwd: root, encoding: 'utf8' })
   .split('\n')
-  .filter(Boolean);
+  .filter((file) => file && file !== SELF);
 const failures: string[] = [];
 for (const file of files) {
   for (const { line, specifier } of forbiddenSpecifiers(readFileSync(join(root, file), 'utf8'))) {

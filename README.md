@@ -122,9 +122,20 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
 
 `@oathid/theme`, `@oathid/flow` and `@oathid/elements` have the configuration for a
 publish to the npm organization `oathid`, but the project does not publish them at this
-time. Each package ships only `dist/`, `README.md` and `LICENSE`. `yarn pack:check` builds
-the three packages and shows the file list of each package (`yarn pack --dry-run`). The
-apps and the workspace root are private.
+time. Each package ships only `dist/`, `README.md` and `LICENSE`. The apps and the
+workspace root are private.
+
+- **Bundled output (record 0021).** Vite in library mode makes one ES module for each
+  entry of the exports map, with no relative imports. The dependencies and the other
+  `@oathid` packages stay external. dts-bundle-generator (MIT) makes one declaration file
+  for each entry. Thus plain Node.js ESM and TypeScript with the module resolution
+  `nodenext` or `bundler` can use the packages.
+- **`yarn pack:check`** builds the three packages, shows the file list of each package
+  (`yarn pack --dry-run`), and runs `yarn check:packages`.
+- **`yarn check:packages`** packs the three packages, installs the tarballs in a new
+  consumer project, imports each package with `node`, and type-checks a consumer with
+  `tsc` (`nodenext` and `bundler`). First it makes sure that the checks find a package
+  with an extensionless relative import. `yarn test` also runs it.
 
 ## Versions
 

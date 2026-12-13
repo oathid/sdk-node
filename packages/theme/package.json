@@ -43,7 +43,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && node -e \"const fs = require('node:fs'); fs.cpSync('src/css', 'dist/css', { recursive: true }); fs.cpSync('src/generated/theme-document.schema.json', 'dist/theme-document.schema.json')\"",
+    "build": "vite build && yarn run -T dts-bundle-generator --project tsconfig.build.json --no-banner -o dist/index.d.ts src/index.ts && node -e \"const fs = require('node:fs'); fs.cpSync('src/css', 'dist/css', { recursive: true }); fs.cpSync('src/generated/theme-document.schema.json', 'dist/theme-document.schema.json')\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
