@@ -1,0 +1,213 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
+import { completed, problem, registration, signInCode, signInIdentifier, verification } from './flow-fixtures';
+
+type Handler = (route: Route) => Promise<void> | void;
+
+const json = (body: unknown, status = 200, contentType = 'application/json') => ({
+  status,
+  contentType,
+  body: JSON.stringify(body),
+});
+
+/* Mock the Flow API. Each test gives the handlers for the flow paths. */
+async function mockApi(page: Page, handlers: { get?: Handler; submit?: Handler; start?: Handler; theme?: Handler } = {}) {
+  await page.route('**/v1/theme**', handlers.theme ?? ((route) => route.fulfill(json({ tokens: {} }))));
+  await page.route('**/v1/flows', handlers.start ?? ((route) => route.fulfill(json(signInIdentifier(), 201))));
+  await page.route('**/v1/flows/*/submit', handlers.submit ?? ((route) => route.fulfill(json(signInCode()))));
+  await page.route(/\/v1\/flows\/[^/]+$/, handlers.get ?? ((route) => route.fulfill(json(signInIdentifier()))));
+}
+
+test.describe('sign-in screen', () => {
+  test('the identifier step has no axe violations and full keyboard access', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    await expect(page.getByLabel('Email address')).toHaveAttribute('autocomplete', 'username webauthn');
+    await expect(page).toHaveTitle('Sign in');
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+
+  test('a submit sends the step, the values and the CSRF header', async ({ page }) => {
+    let body: unknown;
+    let csrf: string | null = null;
+    await mockApi(page, {
+      submit: async (route) => {
+        body = route.request().postDataJSON();
+        csrf = await route.request().headerValue('x-oathid-csrf');
+        await route.fulfill(json(signInCode()));
+      },
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await page.getByLabel('Email address').fill('ada@example.com');
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await expect(page.getByLabel('Code')).toBeVisible();
+    expect(body).toEqual({ step: 'identifier', values: { identifier: 'ada@example.com', method: 'email_code' } });
+    expect(csrf).toBe('Y3NyZi1zaWduaW4');
+    await expect(page.getByLabel('Code')).toBeFocused();
+    await expect(page.getByLabel('Code')).toHaveAttribute('autocomplete', 'one-time-code');
+    await expect(page.getByLabel('Code')).toHaveAttribute('inputmode', 'numeric');
+  });
+
+  test('the code step with an error has no axe violations, and the field gets the focus', async ({ page }) => {
+    let calls = 0;
+    await mockApi(page, {
+      get: (route) => route.fulfill(json(signInCode())),
+      submit: (route) => {
+        calls++;
+        return route.fulfill(json(signInCode(true), 400));
+      },
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await page.getByLabel('Code').fill('000000');
+    await page.getByLabel('Code').press('Enter');
+    await expect(page.getByText('The code is not correct.')).toBeVisible();
+    expect(calls).toBe(1);
+    const code = page.getByLabel('Code');
+    await expect(code).toHaveAttribute('aria-invalid', 'true');
+    await expect(code).toBeFocused();
+    await expect(code).toHaveAccessibleDescription('The code is not correct.');
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+
+  test('a rate limit shows a message with the wait time', async ({ page }) => {
+    await mockApi(page, {
+      submit: (route) =>
+        route.fulfill({ ...json(problem('rate_limited', 429), 429, 'application/problem+json'), headers: { 'Retry-After': '30' } }),
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await page.getByLabel('Email address').fill('ada@example.com');
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Too many attempts. Wait 30 seconds, then try again.');
+    await expectNoAxeViolations(page);
+  });
+
+  test('an expired flow shows a next action', async ({ page }) => {
+    await mockApi(page, {
+      get: (route) => route.fulfill(json(problem('flow_expired', 410), 410, 'application/problem+json')),
+    });
+    await page.goto('/sign-in?flow=flw_old');
+    await expect(page.getByRole('alert')).toHaveText('This page expired. Start again.');
+    await expect(page.getByText('4bf92f3577b34da6a3ce929d0e0e4736')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+    await page.getByRole('button', { name: 'Start again' }).click();
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    await expect(page).toHaveURL(/flow=flw_signin/);
+  });
+
+  test('without a flow ID, the app starts a flow and puts its ID in the URL', async ({ page }) => {
+    let startBody: unknown;
+    let starts = 0;
+    await mockApi(page, {
+      start: (route) => {
+        starts++;
+        startBody = route.request().postDataJSON();
+        return route.fulfill(json(signInIdentifier(), 201));
+      },
+    });
+    await page.goto('/sign-in?client_id=cli_sample');
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    await expect(page).toHaveURL(/flow=flw_signin/);
+    expect(startBody).toEqual({ type: 'sign_in', client_id: 'cli_sample', mode: 'browser' });
+    expect(starts).toBe(1);
+  });
+
+  test('a completed flow shows the result', async ({ page }) => {
+    await mockApi(page, { get: (route) => route.fulfill(json(completed())) });
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect(page.getByRole('status').filter({ hasText: 'You are signed in.' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('the theme tokens become CSS custom properties', async ({ page }) => {
+    await mockApi(page, {
+      theme: (route) => route.fulfill(json({ tokens: { color: { primary: '#0f5132' } }, texts: { 'title.sign_in': 'Welcome' } })),
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
+    const value = await page.locator('oathid-sign-in').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--oathid-color-primary'));
+    expect(value).toBe('#0f5132');
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('registration screen', () => {
+  test('has no axe violations and full keyboard access', async ({ page }) => {
+    await mockApi(page, { get: (route) => route.fulfill(json(registration())) });
+    await page.goto('/registration?flow=flw_reg');
+    await expect(page.getByRole('heading', { level: 1, name: 'Register' })).toBeVisible();
+    await expect(page.getByLabel('I accept the terms of use.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a passkey' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+
+  test('a submit sends the checkbox as a boolean and the hidden value', async ({ page }) => {
+    let body: { values?: Record<string, unknown> } = {};
+    await mockApi(page, {
+      get: (route) => route.fulfill(json(registration())),
+      submit: (route) => {
+        body = route.request().postDataJSON();
+        return route.fulfill(json(verification()));
+      },
+    });
+    await page.goto('/registration?flow=flw_reg');
+    await page.getByLabel('Email address').fill('ada@example.com');
+    await page.getByLabel('I accept the terms of use.').check();
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await expect(page.getByLabel('Code')).toBeVisible();
+    expect(body.values).toEqual({
+      'traits.email': 'ada@example.com',
+      'traits.name': '',
+      consent: true,
+      csrf_hint: 'x1',
+      method: 'email_code',
+    });
+  });
+});
+
+test.describe('verification screen', () => {
+  test('has no axe violations and full keyboard access', async ({ page }) => {
+    await mockApi(page, { get: (route) => route.fulfill(json(verification())) });
+    await page.goto('/verification?flow=flw_ver');
+    await expect(page.getByRole('heading', { level: 1, name: 'Verification' })).toBeVisible();
+    await expect(page.getByText('Type the code from the email.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+});
+
+test.describe('error screen', () => {
+  test('a known code has no axe violations and full keyboard access', async ({ page }) => {
+    await page.goto('/error?code=flow_expired&trace_id=4bf92f3577b34da6a3ce929d0e0e4736');
+    await expect(page.getByRole('heading', { level: 1, name: 'An error occurred' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('This page expired. Start again.');
+    await expect(page.getByRole('link', { name: 'Start again' })).toHaveAttribute('href', /\/sign-in$/);
+    await expect(page).toHaveTitle('An error occurred');
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+
+  test('an unknown code shows the description of the server', async ({ page }) => {
+    await page.goto('/error?error=invalid_request&error_description=The%20request%20is%20not%20correct.');
+    await expect(page.getByRole('alert')).toHaveText('The request is not correct.');
+    await expectNoAxeViolations(page);
+  });
+
+  test('an unknown path shows the error screen', async ({ page }) => {
+    await page.goto('/no-such-page');
+    await expect(page.getByRole('heading', { level: 1, name: 'An error occurred' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('the root path goes to the sign-in screen', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/?flow=flw_signin');
+    await expect(page).toHaveURL(/\/sign-in\?flow=flw_signin$/);
+    await expect(page.getByLabel('Email address')).toBeVisible();
+  });
+});
