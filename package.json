@@ -12,6 +12,7 @@
     "apps/*"
   ],
   "scripts": {
+    "prepare": "lefthook install",
     "build": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run build",
     "typecheck": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run typecheck && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "generate:api": "node scripts/generate-api-types.ts",
@@ -35,12 +36,16 @@
     },
     "fsevents": {
       "built": false
+    },
+    "lefthook": {
+      "built": false
     }
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "axe-core": "4.14.1",
+    "lefthook": "2.3.2",
     "typescript": "5.9.3",
     "yaml": "2.9.1"
   }
