@@ -12,7 +12,7 @@
     "apps/*"
   ],
   "scripts": {
-    "prepare": "lefthook install",
+    "postinstall": "node scripts/install-hooks.ts",
     "build": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run build",
     "typecheck": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run typecheck && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "generate:api": "node scripts/generate-api-types.ts",

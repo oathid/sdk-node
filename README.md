@@ -75,13 +75,11 @@ Two shorter scripts are for the git hooks. They do not run Playwright, because C
 | `yarn check:fast` | The type check | Approximately 5 seconds |
 | `yarn check:push` | The type check, the unit tests (Vitest), the check of the API types and the license check | Approximately 10 seconds |
 
-lefthook runs the hooks. The root `package.json` has the script `prepare`, which installs
-the hooks. Yarn 4 does not run `prepare` during `yarn install`, and the postinstall
-script of lefthook is disabled. Thus run this command one time after the first install:
-
-```bash
-yarn prepare
-```
+lefthook runs the hooks. `yarn install` installs them: the root `postinstall` script runs
+`scripts/install-hooks.ts`. That script runs `lefthook install` only if the repository
+has a lefthook configuration, because `lefthook install` writes a default configuration
+when none exists. The postinstall script of the lefthook package is disabled. Set
+`OATHID_SKIP_HOOKS=1` to skip the install of the hooks.
 
 ## Packages for npm
 
