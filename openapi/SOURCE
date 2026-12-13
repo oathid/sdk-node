@@ -1,5 +1,5 @@
 # The source of the copy of the contract in this folder. Do not change it by hand: run "yarn sync:api".
 repository: oathid/oathid
-commit: 708cccbb7ffa342dfd27231a5bfd620255b15f88
+commit: afb1981dc2c449ef33dac847cdaed8a476c05147
 path: api/openapi
 files: flow.yaml, admin.yaml, hooks.yaml, events.yaml
