@@ -89,7 +89,7 @@ test.describe('sign-in screen', () => {
     await mockApi(page, {
       get: (route) => route.fulfill(json(problem('flow_expired', 410), 410, 'application/problem+json')),
     });
-    await page.goto('/sign-in?flow=flw_old');
+    await page.goto('/sign-in?flow=flw_old&client_id=cli_sample');
     await expect(page.getByRole('alert')).toHaveText('This page expired. Start again.');
     await expect(page.getByText('4bf92f3577b34da6a3ce929d0e0e4736')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -116,6 +116,29 @@ test.describe('sign-in screen', () => {
     expect(starts).toBe(1);
   });
 
+  test('without a flow ID and a client ID, the screen gives a next action and starts no flow', async ({ page }) => {
+    let starts = 0;
+    await mockApi(page, {
+      start: (route) => {
+        starts++;
+        return route.fulfill(json(signInIdentifier(), 201));
+      },
+    });
+    await page.goto('/error?code=x');
+    await page.goto('/sign-in');
+    await expect(page.getByRole('alert')).toHaveText('The link is not complete. Go back to the app and try again.');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
+    expect(starts).toBe(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('a loaded flow puts its client ID in the URL', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    await expect(page).toHaveURL(/client_id=cli_sample/);
+  });
+
   test('a completed flow shows the result', async ({ page }) => {
     await mockApi(page, { get: (route) => route.fulfill(json(completed())) });
     await page.goto('/sign-in?flow=flw_signin');
@@ -125,7 +148,10 @@ test.describe('sign-in screen', () => {
 
   test('the theme tokens become CSS custom properties', async ({ page }) => {
     await mockApi(page, {
-      theme: (route) => route.fulfill(json({ tokens: { color: { primary: '#0f5132' } }, texts: { 'title.sign_in': 'Welcome' } })),
+      theme: (route) =>
+        route.fulfill(
+          json({ id: 'default', tokens: { 'color-primary': '#0f5132' }, texts: { en: { 'title.sign_in': 'Welcome' } } }),
+        ),
     });
     await page.goto('/sign-in?flow=flw_signin');
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
@@ -207,7 +233,7 @@ test.describe('error screen', () => {
   test('the root path goes to the sign-in screen', async ({ page }) => {
     await mockApi(page);
     await page.goto('/?flow=flw_signin');
-    await expect(page).toHaveURL(/\/sign-in\?flow=flw_signin$/);
+    await expect(page).toHaveURL(/\/sign-in\?flow=flw_signin(&|$)/);
     await expect(page.getByLabel('Email address')).toBeVisible();
   });
 });

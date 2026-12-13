@@ -16,12 +16,20 @@ function setTitle(key: string): void {
   document.title = t(key);
 }
 
-/* Keep the flow ID in the URL, thus a page reload shows the same flow. */
+/*
+ * Keep the flow ID and the client ID in the URL. Thus a page reload shows the same flow,
+ * and "Start again" can start a new flow for the same client after the flow expired.
+ */
 function keepFlowInUrl(event: Event): void {
   const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
   const url = new URL(location.href);
   url.searchParams.set('flow', flow.id);
-  history.replaceState(history.state, '', url);
+  if (flow.client_id && !url.searchParams.has('client_id')) {
+    url.searchParams.set('client_id', flow.client_id);
+  }
+  if (url.href !== location.href) {
+    history.replaceState(history.state, '', url);
+  }
 }
 
 const route = resolveRoute(location.pathname);
@@ -59,6 +67,7 @@ if (route.kind === 'redirect') {
   element.setAttribute('auto-start', '');
   element.addEventListener('oathid-flow-start', keepFlowInUrl);
   element.addEventListener('oathid-flow-change', keepFlowInUrl);
+  element.addEventListener('oathid-step', keepFlowInUrl);
   main.replaceChildren(element);
   setTitle(route.titleKey);
 }

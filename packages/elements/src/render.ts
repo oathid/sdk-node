@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import {
-  isCreationOptions,
+  passkeyCeremony,
   type ButtonNode,
   type FlowNode,
   type InputNode,
@@ -173,7 +173,7 @@ function renderPasskey(node: PasskeyNode, ctx: RenderContext, primary: boolean):
   if (!ctx.passkeySupported) {
     return nothing;
   }
-  const create = isCreationOptions(node.options);
+  const create = passkeyCeremony(node) === 'create';
   const fallback = create ? 'button.passkey.create' : 'button.passkey.sign_in';
   const label = node.label ? ctx.t(node.label) : ctx.t(fallback);
   return html`<button

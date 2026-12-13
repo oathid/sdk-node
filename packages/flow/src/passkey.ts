@@ -52,6 +52,17 @@ export function isCreationOptions(
   return typeof (options as PasskeyCreationOptionsJSON).user === 'object' && 'pubKeyCredParams' in options;
 }
 
+/** Return the ceremony of a passkey node. Use `ceremony` if the server sends it, else the form of the options. */
+export function passkeyCeremony(node: PasskeyNode): 'get' | 'create' {
+  if (node.ceremony === 'create') {
+    return 'create';
+  }
+  if (node.ceremony === 'get') {
+    return 'get';
+  }
+  return isCreationOptions(node.options) ? 'create' : 'get';
+}
+
 /** Fallback conversion of creation options from JSON, for browsers without `parseCreationOptionsFromJSON`. */
 export function creationOptionsFromJSON(json: PasskeyCreationOptionsJSON): PublicKeyCredentialCreationOptions {
   const options: Record<string, unknown> = {
@@ -285,8 +296,8 @@ export async function getPasskey(
  * Give `mediation: 'conditional'` to start the autofill request of the node.
  */
 export function runPasskeyNode(node: PasskeyNode, ceremony: PasskeyCeremonyOptions = {}): Promise<PasskeyResponseJSON> {
-  if (isCreationOptions(node.options)) {
-    return createPasskey(node.options, { ...(ceremony.signal ? { signal: ceremony.signal } : {}) });
+  if (passkeyCeremony(node) === 'create') {
+    return createPasskey(node.options as PasskeyCreationOptionsJSON, { ...(ceremony.signal ? { signal: ceremony.signal } : {}) });
   }
-  return getPasskey(node.options, ceremony);
+  return getPasskey(node.options as PasskeyRequestOptionsJSON, ceremony);
 }

@@ -60,6 +60,7 @@ export interface InputNode extends NodeBase {
   name: string;
   input_type: InputType;
   required?: boolean;
+  /** A value to show in the field, for example the identifier. */
   value?: string | boolean | null;
 }
 
@@ -74,6 +75,8 @@ export interface ButtonNode extends NodeBase {
 export interface PasskeyNode extends NodeBase {
   type: 'passkey';
   name: string;
+  /** `get` for `navigator.credentials.get()`, `create` for `navigator.credentials.create()`. */
+  ceremony?: 'get' | 'create' | (string & {});
   mediation?: 'conditional' | 'optional' | 'required' | 'silent' | (string & {});
   options: PasskeyCreationOptionsJSON | PasskeyRequestOptionsJSON;
 }
@@ -81,7 +84,7 @@ export interface PasskeyNode extends NodeBase {
 /** A message for the person, for example "We sent a code to a...@example.com". */
 export interface TextNode extends NodeBase {
   type: 'text';
-  text?: Label;
+  text?: Message;
 }
 
 /** A node type that this SDK does not know. A UI must ignore it. */
@@ -100,12 +103,14 @@ export interface Step {
 
 export interface RedirectResult {
   type: 'redirect';
-  redirect_to: string;
+  /** A `verification` flow can give this result without a URL. */
+  redirect_to: string | null;
   [extra: string]: unknown;
 }
 
 export interface SessionResult {
   type: 'session';
+  session_id?: string;
   redirect_to?: string | null;
   [extra: string]: unknown;
 }
@@ -123,7 +128,9 @@ export type FlowResult = RedirectResult | SessionResult | AuthorizationCodeResul
 export interface Flow {
   id: string;
   type: FlowType;
+  mode?: FlowMode;
   state: FlowState;
+  issued_at?: string;
   expires_at?: string;
   /** Browser mode: send this value in the `X-OathId-CSRF` header of each submit. */
   csrf_token?: string;
@@ -145,15 +152,31 @@ export interface StartFlowRequest {
   /** Native mode: the PKCE challenge. The SDK adds it if you do not. */
   code_challenge?: string;
   code_challenge_method?: 'S256';
+  /** Native mode: the scopes of the authorization code, separated by spaces. */
+  scope?: string;
+  /** Native mode: the `state` of the `authorization_code` result. */
+  state?: string;
+  /** Native mode: the `nonce` claim of the ID token. */
+  nonce?: string;
+  /** Native mode: if the app sends it, the token request must send the same value. */
+  redirect_uri?: string;
   [extra: string]: unknown;
 }
 
 /** The values of a step submit. The keys are node names. */
 export type SubmitValues = Record<string, unknown>;
 
+export interface Identifier {
+  type: 'email' | 'phone' | (string & {});
+  value: string;
+  verified: boolean;
+  [extra: string]: unknown;
+}
+
 export interface Identity {
   id: string;
   traits?: Record<string, unknown>;
+  identifiers?: Identifier[];
   [extra: string]: unknown;
 }
 
@@ -163,17 +186,24 @@ export interface Session {
   authenticated_at?: string;
   expires_at?: string;
   amr?: string[];
+  acr?: string;
   [extra: string]: unknown;
 }
 
+/** A legal link of a theme. `key` is the label key of its text, and `text` is the English default. */
 export interface ThemeLink {
   url: string;
+  key?: string;
+  text?: string;
   label?: Label;
   [extra: string]: unknown;
 }
 
 /** The theme document of a client or a tenant. */
 export interface Theme {
+  /** The theme ID, or `default` for the built-in theme. */
+  id?: string;
+  name?: string;
   /** Design tokens, for example `{ "color.primary": "#1a56db" }` or nested objects. */
   tokens?: Record<string, unknown>;
   logo_url?: string | null;

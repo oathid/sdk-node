@@ -11,6 +11,7 @@ export function signInIdentifier(extra: Record<string, unknown> = {}) {
   return {
     id: 'flw_signin',
     type: 'sign_in',
+    mode: 'browser',
     state: 'active',
     expires_at: '2026-12-13T23:35:00Z',
     csrf_token: 'Y3NyZi1zaWduaW4',
@@ -27,7 +28,7 @@ export function signInIdentifier(extra: Record<string, unknown> = {}) {
           attributes: { autocomplete: 'username webauthn' },
           messages: [],
         },
-        { type: 'passkey', name: 'passkey', mediation: 'conditional', options: conditionalOptions, messages: [] },
+        { type: 'passkey', name: 'passkey', ceremony: 'get', mediation: 'conditional', options: conditionalOptions, messages: [] },
         {
           type: 'button',
           name: 'method',

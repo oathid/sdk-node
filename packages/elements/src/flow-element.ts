@@ -9,9 +9,10 @@ import {
   StepMismatchError,
   getPasskey,
   hasErrors,
+  OathIdError,
   isConditionalMediationAvailable,
-  isCreationOptions,
   isPasskeySupported,
+  passkeyCeremony,
   runPasskeyNode,
   type Flow,
   type FlowNode,
@@ -208,12 +209,12 @@ export class OathIdFlowElement extends LitElement {
   }
 
   private async startFlow(): Promise<Flow> {
-    const request: { type: FlowType; client_id?: string; return_to?: string } = { type: this.flowType };
-    const clientId = this.flow?.client_id ?? this.clientId;
-    const returnTo = this.flow?.return_to ?? this.returnTo;
-    if (clientId) {
-      request.client_id = clientId;
+    const clientId = this.knownClientId();
+    if (!clientId) {
+      throw new OathIdError('client_id_required', 'A new flow needs a client ID.');
     }
+    const request: { type: FlowType; client_id: string; return_to?: string } = { type: this.flowType, client_id: clientId };
+    const returnTo = this.flow?.return_to ?? this.returnTo;
     if (returnTo) {
       request.return_to = returnTo;
     }
@@ -222,6 +223,11 @@ export class OathIdFlowElement extends LitElement {
     this.flow = flow;
     this.emit<FlowChangeDetail>('oathid-flow-start', { flow });
     return flow;
+  }
+
+  /** The client ID of the current flow, or of the `client-id` attribute. */
+  private knownClientId(): string {
+    return this.flow?.client_id || this.clientId || '';
   }
 
   /** Start a new flow of the same type, for example after the flow expired. */
@@ -315,6 +321,10 @@ export class OathIdFlowElement extends LitElement {
   }
 
   private handleError(error: unknown, duringLoad = false): void {
+    if (error instanceof OathIdError && error.code === 'client_id_required') {
+      this.end('error.flow_missing');
+      return;
+    }
     if (error instanceof FlowExpiredError) {
       this.end('error.flow_expired', error.traceId);
       return;
@@ -420,7 +430,7 @@ export class OathIdFlowElement extends LitElement {
   private conditionalNode(): PasskeyNode | undefined {
     const nodes = (this.flow?.step?.nodes ?? []).filter(isKnownNode) as FlowNode[];
     return nodes.find(
-      (n): n is PasskeyNode => n.type === 'passkey' && n.mediation === 'conditional' && !isCreationOptions(n.options),
+      (n): n is PasskeyNode => n.type === 'passkey' && n.mediation === 'conditional' && passkeyCeremony(n) === 'get',
     );
   }
 
@@ -524,9 +534,27 @@ export class OathIdFlowElement extends LitElement {
     }
     return html`<nav aria-label=${this.t('label.legal_links')}>
       <ul class="oathid-legal">
-        ${links.map((l) => html`<li><a href=${safeRedirect(l.url)!}>${l.label ? this.t(l.label) : l.url}</a></li>`)}
+        ${links.map((l) => {
+          const label = l.label ?? (l.key ? { key: l.key, text: l.text ?? l.url } : undefined);
+          return html`<li><a href=${safeRedirect(l.url)!}>${label ? this.t(label) : l.text ?? l.url}</a></li>`;
+        })}
       </ul>
     </nav>`;
+  }
+
+  /* Each end state gives a next action: start again if a client is known, else go back. */
+  private renderEndActions(): TemplateResult | typeof nothing {
+    if (this.knownClientId()) {
+      return html`<button type="button" class="oathid-button oathid-button-primary" @click=${() => void this.startAgain()}>
+        ${this.t('button.start_again')}
+      </button>`;
+    }
+    if ((globalThis.history?.length ?? 0) > 1) {
+      return html`<button type="button" class="oathid-button oathid-button-primary" @click=${() => globalThis.history.back()}>
+        ${this.t('button.back')}
+      </button>`;
+    }
+    return nothing;
   }
 
   private renderBody(): TemplateResult {
@@ -538,11 +566,7 @@ export class OathIdFlowElement extends LitElement {
         return html`
           ${this.endedText ? html`<p class="oathid-message oathid-message-error" role="alert">${t(this.endedText)}</p>` : nothing}
           ${this.renderBanner()} ${this.renderTrace()}
-          <div class="oathid-actions">
-            <button type="button" class="oathid-button oathid-button-primary" @click=${() => void this.startAgain()}>
-              ${t('button.start_again')}
-            </button>
-          </div>
+          <div class="oathid-actions">${this.renderEndActions()}</div>
         `;
       case 'complete': {
         const target = this.redirectTarget(this.flow?.result ?? null);

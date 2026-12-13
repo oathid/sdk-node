@@ -98,7 +98,7 @@ describe('<oathid-sign-in>', () => {
 
   it('shows the start-again action when the flow expired', async () => {
     const el = document.createElement('oathid-sign-in') as OathIdFlowElement;
-    el.client = fakeClient(async () => flow({ state: 'expired', step: null }));
+    el.client = fakeClient(async () => flow({ state: 'expired', step: null, client_id: 'cli_sample' }));
     el.setAttribute('flow', 'flw_1');
     document.body.append(el);
     await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toBe('This page expired. Start again.'));

@@ -26,7 +26,7 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.flow_expired': 'This page expired. Start again.',
   'error.flow_failed': 'This attempt failed. Start again.',
   'error.flow_not_found': 'This link is not correct, or it expired. Start again.',
-  'error.flow_missing': 'The link has no flow. Start again.',
+  'error.flow_missing': 'The link is not complete. Go back to the app and try again.',
   'error.rate_limited': 'Too many attempts. Wait, then try again.',
   'error.rate_limited.seconds': 'Too many attempts. Wait {seconds} seconds, then try again.',
   'error.network': 'The server is not available. Make sure that you have a network connection, then try again.',

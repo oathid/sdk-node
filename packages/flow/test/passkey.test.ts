@@ -11,6 +11,7 @@ import {
   isConditionalMediationAvailable,
   isCreationOptions,
   parseRequestOptions,
+  passkeyCeremony,
   requestOptionsFromJSON,
   runPasskeyNode,
   toPasskeyError,
@@ -255,6 +256,13 @@ describe('ceremonies', () => {
       },
     });
     await expect(getPasskey(request)).rejects.toMatchObject({ code: 'passkey_cancelled' });
+  });
+
+  it('uses the ceremony member of the node before the form of the options', () => {
+    expect(passkeyCeremony({ type: 'passkey', name: 'p', ceremony: 'create', options: request })).toBe('create');
+    expect(passkeyCeremony({ type: 'passkey', name: 'p', ceremony: 'get', options: creation })).toBe('get');
+    expect(passkeyCeremony({ type: 'passkey', name: 'p', options: creation })).toBe('create');
+    expect(passkeyCeremony({ type: 'passkey', name: 'p', options: request })).toBe('get');
   });
 
   it('runs create or get from a passkey node', async () => {
