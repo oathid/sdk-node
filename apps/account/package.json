@@ -1,0 +1,22 @@
+{
+  "name": "@oathid/account-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The standalone account app of OathId: static files around the OathId web components.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@oathid/elements": "workspace:*",
+    "@oathid/flow": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
