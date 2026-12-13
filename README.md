@@ -86,9 +86,12 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
 
 - **Texts.** Each text on the screen comes from a label key. The English texts are in
   `packages/elements/src/i18n.ts`. For English, the text of the server comes first.
-- **Locale.** The account app sets `lang` and `dir` of the page. The sources are, in
-  sequence: the query parameter `locale`, the `locale` of the flow, and the language of
-  the browser.
+- **Locale.** The server is the authority for the locale of a flow. Thus the UI and the
+  emails use the same language. A new flow sends the query parameter `locale` in the
+  `locale` field of its start request. When a flow loads, the page takes `lang` and `dir`
+  from `flow.locale`. For an existing flow, the page ignores `?locale=`. Before a flow
+  loads, the page uses `?locale=`, else the language of the browser. Only the test-only
+  pseudo-locales stay, because the server does not support them.
 - **Pseudo-locales for tests.** `en-XA` gives accented and longer texts inside `［` and
   `］`. `ar-XB` gives right-to-left texts and `dir="rtl"`. Example:
   `/sign-in?flow=flw_1&locale=en-XA`.

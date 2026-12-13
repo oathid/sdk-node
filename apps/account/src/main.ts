@@ -1,5 +1,5 @@
 import '@oathid/elements';
-import { createTranslator, localeDirection, type FlowChangeDetail } from '@oathid/elements';
+import { createTranslator, isPseudoLocale, localeDirection, type FlowChangeDetail } from '@oathid/elements';
 import { resolveRoute } from './routes.js';
 import '@oathid/theme/base.css';
 import './app.css';
@@ -16,9 +16,11 @@ const params = new URLSearchParams(location.search);
 const main = document.getElementById('main')!;
 
 /*
- * The language and the direction of the page (record 0020): the query parameter `locale`
- * (also for the test-only pseudo-locales en-XA and ar-XB), else the locale of the flow,
- * else the language of the browser.
+ * The language and the direction of the page (record 0020). The server is the authority
+ * for the locale of a flow. Before the flow loads, the page uses the query parameter
+ * `locale`, else the language of the browser. A new flow gets `?locale=` in the `locale`
+ * field of its start request. When the flow loads, the page uses `flow.locale`. Only a
+ * test-only pseudo-locale (en-XA, ar-XB) stays, because the server does not support it.
  */
 const localeParam = params.get('locale');
 function setLocale(locale: string): void {
@@ -39,7 +41,7 @@ function setTitle(key: string): void {
  */
 function keepFlowInUrl(event: Event): void {
   const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
-  if (!localeParam && typeof flow.locale === 'string' && flow.locale) {
+  if (!isPseudoLocale(localeParam ?? undefined) && typeof flow.locale === 'string' && flow.locale) {
     setLocale(flow.locale);
   }
   const url = new URL(location.href);

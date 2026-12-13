@@ -23,7 +23,7 @@ import {
   type PasskeyRequestOptionsJSON,
   type Theme,
 } from '@oathid/flow';
-import { createTranslator, formatNumber, localeDirection, pluralKey, type Translate } from './i18n.js';
+import { createTranslator, formatNumber, isPseudoLocale, localeDirection, pluralKey, type Translate } from './i18n.js';
 import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render.js';
 import { installStyles } from './styles.js';
 import { applyTheme } from '@oathid/theme';
@@ -104,7 +104,9 @@ export class OathIDFlowElement extends LitElement {
   autoStart = false;
   /**
    * The locale that the page wants, for example from the URL. The component sends it in the
-   * start request, and it has priority over the locale of the flow for `lang` and `dir`.
+   * `locale` field of the start request. The server is the authority for the locale of a
+   * flow: the component uses `flow.locale`. Only a test-only pseudo-locale (en-XA, ar-XB)
+   * stays, because the server does not support it.
    */
   locale = '';
   noRedirect = false;
@@ -273,8 +275,13 @@ export class OathIDFlowElement extends LitElement {
 
   private handleFlow(flow: Flow): void {
     this.flow = flow;
-    /* The locale of the flow sets the language and the direction, if the page did not set a locale. */
-    if (!this.locale && typeof flow.locale === 'string' && flow.locale && flow.locale !== this.getAttribute('lang')) {
+    /* The locale of the flow sets the language and the direction (the server is the authority). */
+    if (
+      !isPseudoLocale(this.locale) &&
+      typeof flow.locale === 'string' &&
+      flow.locale &&
+      flow.locale !== this.getAttribute('lang')
+    ) {
       this.setAttribute('lang', flow.locale);
       this.setAttribute('dir', localeDirection(flow.locale));
       this.translator = undefined;

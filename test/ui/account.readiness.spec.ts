@@ -160,7 +160,27 @@ test.describe('the locale of the flow', () => {
     await expect(page.locator('oathid-sign-in')).toHaveAttribute('dir', 'ltr');
   });
 
-  test('the locale of the URL has priority, and the start request sends it', async ({ page }) => {
+  test('a new flow sends ?locale= in the start request, and the page uses the locale of the server', async ({ page }) => {
+    let startBody: Record<string, unknown> = {};
+    await mockFlow(page, { ...signInIdentifier(), locale: 'de' }, undefined, (route) => {
+      startBody = route.request().postDataJSON();
+      return route.fulfill(json({ ...signInIdentifier(), locale: 'de' }, 201));
+    });
+    await page.goto('/sign-in?client_id=cli_sample&locale=fr');
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    expect(startBody.locale).toBe('fr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page.locator('oathid-sign-in')).toHaveAttribute('lang', 'de');
+  });
+
+  test('for an existing flow, the page ignores ?locale= and uses the locale of the flow', async ({ page }) => {
+    await mockFlow(page, { ...signInIdentifier(), locale: 'de' });
+    await page.goto('/sign-in?flow=flw_signin&locale=fr');
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  });
+
+  test('a test-only pseudo-locale stays, also when the server gives a different locale', async ({ page }) => {
     let startBody: Record<string, unknown> = {};
     await mockFlow(page, { ...signInIdentifier(), locale: 'en' }, undefined, (route) => {
       startBody = route.request().postDataJSON();
@@ -168,8 +188,8 @@ test.describe('the locale of the flow', () => {
     });
     await page.goto('/sign-in?client_id=cli_sample&locale=en-XA');
     await expect(page.locator('h1')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
     expect(startBody.locale).toBe('en-XA');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
     await expectAllTextTransformed(page);
   });
 });
