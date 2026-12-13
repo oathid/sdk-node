@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
-import { completed, problem, registration, signInCode, signInIdentifier, verification } from './flow-fixtures';
+import { completed, passkeyEnroll, problem, registration, signInCode, signInIdentifier, verification } from './flow-fixtures';
 
 type Handler = (route: Route) => Promise<void> | void;
 
@@ -71,6 +71,34 @@ test.describe('sign-in screen', () => {
     await expect(code).toHaveAccessibleDescription('The code is not correct.');
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
+  });
+
+  test('in the code step, Enter sends the code and the resend button sends only its action', async ({ page }) => {
+    const bodies: unknown[] = [];
+    await mockApi(page, {
+      get: (route) => route.fulfill(json(signInCode())),
+      submit: (route) => {
+        bodies.push(route.request().postDataJSON());
+        return route.fulfill(json(signInCode()));
+      },
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    const buttons = page.locator('form button[type="submit"]');
+    await expect(buttons.first()).toHaveText('Continue');
+    await expect(buttons.nth(1)).toHaveText('Send a new code');
+    await page.getByLabel('Code').fill('123456');
+    await page.getByLabel('Code').press('Enter');
+    await expect.poll(() => bodies.length).toBe(1);
+    await page.getByRole('button', { name: 'Send a new code' }).click();
+    await expect.poll(() => bodies.length).toBe(2);
+    await page.getByLabel('Code').fill('654321');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect.poll(() => bodies.length).toBe(3);
+    expect(bodies).toEqual([
+      { step: 'code', values: { code: '123456' } },
+      { step: 'code', values: { action: 'resend' } },
+      { step: 'code', values: { code: '654321' } },
+    ]);
   });
 
   test('a rate limit shows a message with the wait time', async ({ page }) => {
@@ -158,6 +186,28 @@ test.describe('sign-in screen', () => {
     const value = await page.locator('oathid-sign-in').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--oathid-color-primary'));
     expect(value).toBe('#0f5132');
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('passkey enrollment step', () => {
+  test('has no axe violations, full keyboard access, and skip sends only its action', async ({ page }) => {
+    let body: unknown;
+    await mockApi(page, {
+      get: (route) => route.fulfill(json(passkeyEnroll())),
+      submit: (route) => {
+        body = route.request().postDataJSON();
+        return route.fulfill(json(completed()));
+      },
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    const add = page.getByRole('button', { name: 'Add a passkey' });
+    await expect(add).toHaveClass(/oathid-button-primary/);
+    await expect(page.locator('form button[type="submit"]')).toHaveCount(1);
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByText('You are signed in.')).toBeVisible();
+    expect(body).toEqual({ step: 'passkey_enroll', values: { action: 'skip' } });
   });
 });
 

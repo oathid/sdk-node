@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FlowClient, type Flow } from '@oathid/flow';
 import '../src/index.js';
-import { collectValues, fieldId, isKnownNode, safeRedirect, type OathIdFlowElement } from '../src/index.js';
+import { collectValues, fieldId, isKnownNode, isSecondaryButton, safeRedirect, type OathIdFlowElement } from '../src/index.js';
 
 const step = {
   name: 'identifier',
@@ -45,6 +45,20 @@ afterEach(() => {
 describe('helpers', () => {
   it('ignores unknown node types', () => {
     expect(step.nodes.filter(isKnownNode).map((n) => n.type)).toEqual(['input', 'input', 'input', 'button']);
+  });
+
+  it('finds secondary buttons by variant, then by value', () => {
+    const button = (value: string, variant?: string) => ({
+      type: 'button' as const,
+      name: 'action',
+      value,
+      ...(variant ? { attributes: { variant } } : {}),
+    });
+    expect(isSecondaryButton(button('resend'))).toBe(true);
+    expect(isSecondaryButton(button('skip'))).toBe(true);
+    expect(isSecondaryButton(button('email_code'))).toBe(false);
+    expect(isSecondaryButton(button('resend', 'primary'))).toBe(false);
+    expect(isSecondaryButton(button('submit', 'secondary'))).toBe(true);
   });
 
   it('makes safe IDs', () => {

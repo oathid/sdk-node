@@ -163,6 +163,7 @@ function renderButton(node: ButtonNode, ctx: RenderContext, primary: boolean): T
     class=${primary ? 'oathid-button oathid-button-primary' : 'oathid-button oathid-button-secondary'}
     name=${node.name}
     value=${node.value}
+    data-secondary=${isSecondaryButton(node) ? 'true' : 'false'}
     aria-disabled=${ctx.busy ? 'true' : 'false'}
   >
     ${label}
@@ -193,27 +194,58 @@ function renderText(node: TextNode, ctx: RenderContext): TemplateResult {
   return html`<p class="oathid-text">${label ? ctx.t(label) : ''}</p>`;
 }
 
+/* Button values of actions that do not send the fields of the step, for example "Send a new code". */
+const SECONDARY_ACTIONS = new Set(['resend', 'skip', 'cancel', 'back']);
+
+/**
+ * Return true if a button is a secondary action. The attribute `variant` of the node
+ * decides first. Else the values `resend`, `skip`, `cancel` and `back` are secondary.
+ */
+export function isSecondaryButton(node: ButtonNode): boolean {
+  const variant = node.attributes?.variant;
+  if (variant === 'secondary') {
+    return true;
+  }
+  if (variant === 'primary') {
+    return false;
+  }
+  return SECONDARY_ACTIONS.has(node.value);
+}
+
 /**
  * Render the nodes of a step. Unknown node types show nothing.
- * The first visible action (a button or a passkey button) is the primary action.
- * If the step has fields but no button, the renderer adds a "Continue" button.
+ * The first action that is not secondary (a button or a passkey button) is the primary action.
+ * If the step has fields but only secondary buttons or no button, the renderer adds a
+ * "Continue" submit button before the other buttons. The Enter key in a field uses the
+ * first submit button, thus Enter sends the fields and not, for example, "resend".
  */
 export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const nodes = step.nodes.filter(isKnownNode);
-  const hasButton = nodes.some((n) => n.type === 'button');
   const hasField = nodes.some((n) => n.type === 'input' && n.input_type !== 'hidden');
+  const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryButton(n as ButtonNode));
+  let needsContinue = hasField && !hasPrimaryButton;
   let primaryUsed = false;
   const takePrimary = () => {
     const primary = !primaryUsed;
     primaryUsed = true;
     return primary;
   };
+  const continueButton = () => {
+    needsContinue = false;
+    return html`<button type="submit" class=${takePrimary() ? 'oathid-button oathid-button-primary' : 'oathid-button oathid-button-secondary'} aria-disabled=${ctx.busy ? 'true' : 'false'}>
+      ${ctx.t('button.continue')}
+    </button>`;
+  };
   const parts = nodes.map((node) => {
     switch (node.type) {
       case 'input':
         return renderInput(node as InputNode, ctx);
-      case 'button':
-        return renderButton(node as ButtonNode, ctx, takePrimary());
+      case 'button': {
+        const button = node as ButtonNode;
+        const before = needsContinue ? continueButton() : nothing;
+        const primary = isSecondaryButton(button) ? false : takePrimary();
+        return html`${before}${renderButton(button, ctx, primary)}`;
+      }
       case 'passkey': {
         const passkey = node as PasskeyNode;
         if (passkey.mediation === 'conditional' && hasField) {
@@ -228,21 +260,18 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
         return nothing;
     }
   });
-  const continueButton =
-    hasField && !hasButton
-      ? html`<button type="submit" class="oathid-button oathid-button-primary" aria-disabled=${ctx.busy ? 'true' : 'false'}>
-          ${ctx.t('button.continue')}
-        </button>`
-      : nothing;
-  /* The primary submit button must be the first submit button, for the Enter key in a field. */
-  return html`${parts}${continueButton}`;
+  return html`${parts}${needsContinue ? continueButton() : nothing}`;
 }
 
 /**
  * Collect the values of a form for a submit.
  * A checkbox gives a boolean. The button that submitted the form gives its name and value.
+ * A secondary button (for example "resend" or "skip") sends only its value and the hidden inputs.
  */
 export function collectValues(step: Step, form: HTMLFormElement, submitter?: HTMLElement | null): Record<string, unknown> {
+  if (submitter instanceof HTMLButtonElement && submitter.name && submitter.dataset.secondary === 'true') {
+    return { ...hiddenValues(step), [submitter.name]: submitter.value };
+  }
   const values: Record<string, unknown> = {};
   for (const node of step.nodes) {
     if (node.type !== 'input' || !node.name) {

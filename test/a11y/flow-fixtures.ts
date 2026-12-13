@@ -43,17 +43,19 @@ export function signInIdentifier(extra: Record<string, unknown> = {}) {
   };
 }
 
+/* The code step of flow.yaml: a text, the code field and a resend button. The server sends no submit button. */
 export function signInCode(withError = false) {
   return {
     id: 'flw_signin',
     type: 'sign_in',
+    mode: 'browser',
     state: 'active',
     csrf_token: 'Y3NyZi1zaWduaW4',
     client_id: 'cli_sample',
     step: {
-      name: 'email_code',
+      name: 'code',
       nodes: [
-        { type: 'text', text: { key: 'text.code_sent', text: 'We sent a code to a...@example.com.' } },
+        { type: 'text', name: 'code_sent', text: { key: 'text.code_sent', text: 'We sent a code to a...@example.com.', type: 'info' } },
         {
           type: 'input',
           name: 'code',
@@ -63,8 +65,7 @@ export function signInCode(withError = false) {
           attributes: { maxlength: '6' },
           messages: withError ? [{ key: 'error.code.invalid', text: 'The code is not correct.', type: 'error' }] : [],
         },
-        { type: 'button', name: 'action', value: 'submit', label: { key: 'button.submit', text: 'Continue' } },
-        { type: 'button', name: 'action', value: 'resend', label: { key: 'button.resend', text: 'Send a new code' } },
+        { type: 'button', name: 'action', value: 'resend', label: { key: 'button.resend', text: 'Send a new code' }, messages: [] },
       ],
       messages: [],
     },
@@ -162,5 +163,39 @@ export function problem(code: string, status: number) {
     status,
     code,
     trace_id: '4bf92f3577b34da6a3ce929d0e0e4736',
+  };
+}
+
+/* The passkey_enroll step of flow.yaml: a text, a passkey node to create a passkey, and a skip button. */
+export function passkeyEnroll() {
+  return {
+    id: 'flw_signin',
+    type: 'sign_in',
+    mode: 'browser',
+    state: 'active',
+    csrf_token: 'Y3NyZi1zaWduaW4',
+    client_id: 'cli_sample',
+    step: {
+      name: 'passkey_enroll',
+      nodes: [
+        { type: 'text', name: 'passkey_offer', text: { key: 'text.passkey_offer', text: 'Sign in faster next time with a passkey.', type: 'info' } },
+        {
+          type: 'passkey',
+          name: 'passkey',
+          ceremony: 'create',
+          mediation: 'optional',
+          options: {
+            rp: { id: 'localhost', name: 'OathId' },
+            user: { id: 'dXNlcg', name: 'ada@example.com', displayName: 'ada@example.com' },
+            challenge: 'ZW5yb2xs',
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          },
+          messages: [],
+        },
+        { type: 'button', name: 'action', value: 'skip', label: { key: 'button.skip', text: 'Not now' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
   };
 }
