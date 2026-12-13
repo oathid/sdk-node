@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newTraceId, parseTraceparent, traceparent } from '../src/index.js';
+import { newTraceId, parseTraceparent, traceparent } from '../src/index';
 
 describe('trace context', () => {
   it('makes trace IDs of 32 hexadecimal characters', () => {

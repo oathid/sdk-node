@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FlowApi } from '../src/index.js';
+import type { FlowApi } from '../src/index';
 import type {
   Flow,
   FlowNode,
@@ -13,7 +13,7 @@ import type {
   Step,
   SubmitValues,
   Theme,
-} from '../src/index.js';
+} from '../src/index';
 
 /*
  * Contract checks. The type checker does these checks (`yarn typecheck`).

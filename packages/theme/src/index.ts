@@ -5,6 +5,6 @@
  * `@oathid/theme/base.css` (the tokens and the base styles).
  * JSON Schema: `@oathid/theme/theme-document.schema.json`.
  */
-export * from './tokens.js';
-export * from './apply.js';
-export type { ThemeDocument } from './generated/theme-document.js';
+export * from './tokens';
+export * from './apply';
+export type { ThemeDocument } from './generated/theme-document';

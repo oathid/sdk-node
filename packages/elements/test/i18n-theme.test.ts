@@ -9,8 +9,8 @@ import {
   localeDirection,
   pluralKey,
   registerTestLocales,
-} from '../src/i18n.js';
-import { applyTheme, defaultTokensCss, themeToCssProperties } from '../src/theme.js';
+} from '../src/i18n';
+import { applyTheme, defaultTokensCss, themeToCssProperties } from '../src/theme';
 
 describe('createTranslator', () => {
   it('uses the server text for English labels', () => {

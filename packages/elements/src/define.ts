@@ -1,10 +1,10 @@
-import { OathIDErrorElement } from './error-element.js';
+import { OathIDErrorElement } from './error-element';
 import {
   OathIDFlowElement,
   OathIDRegistrationElement,
   OathIDSignInElement,
   OathIDVerificationElement,
-} from './flow-element.js';
+} from './flow-element';
 
 /** The tag names of the components. */
 export const ELEMENTS = {

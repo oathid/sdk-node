@@ -10,7 +10,7 @@ import {
   isProblem,
   parseRetryAfter,
   problemToError,
-} from '../src/index.js';
+} from '../src/index';
 
 const problem = (code: string, status: number) => ({
   type: `https://docs.oathid.dev/errors/${code}`,

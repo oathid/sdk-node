@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DARK_TOKENS, DEFAULT_TOKENS, applyTheme, colorMode, defaultTokensCss, themeToCssProperties } from '../src/index.js';
-import type { ThemeDocument } from '../src/index.js';
+import { DARK_TOKENS, DEFAULT_TOKENS, applyTheme, colorMode, defaultTokensCss, themeToCssProperties } from '../src/index';
+import type { ThemeDocument } from '../src/index';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 

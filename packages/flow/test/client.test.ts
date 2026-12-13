@@ -13,7 +13,7 @@ import {
   hasErrors,
   pkceChallenge,
   type Flow,
-} from '../src/index.js';
+} from '../src/index';
 
 const flow = (extra: Partial<Flow> = {}): Flow => ({
   id: 'flw_01JF6R',

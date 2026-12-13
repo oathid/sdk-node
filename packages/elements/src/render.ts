@@ -11,7 +11,7 @@ import {
   type TextNode,
   type UnknownNode,
 } from '@oathid/flow';
-import type { Translate } from './i18n.js';
+import type { Translate } from './i18n';
 
 /** The data that the renderer needs from the component. */
 export interface RenderContext {

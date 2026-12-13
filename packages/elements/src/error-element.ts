@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
-import { DEFAULT_TEXTS, createTranslator } from './i18n.js';
-import { installStyles } from './styles.js';
-import { safeRedirect } from './flow-element.js';
+import { DEFAULT_TEXTS, createTranslator } from './i18n';
+import { installStyles } from './styles';
+import { safeRedirect } from './flow-element';
 
 /**
  * `<oathid-error-screen>`: the error screen.

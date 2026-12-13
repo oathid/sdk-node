@@ -1,6 +1,6 @@
 import '@oathid/elements';
 import { createTranslator, isTestLocale, localeDirection, registerTestLocales, type FlowChangeDetail } from '@oathid/elements';
-import { resolveRoute } from './routes.js';
+import { resolveRoute } from './routes';
 import '@oathid/theme/base.css';
 import './app.css';
 

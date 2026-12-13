@@ -1,7 +1,7 @@
-import { NetworkError, OathIDError, errorFromResponse } from './errors.js';
-import { createPkcePair, type PkcePair } from './pkce.js';
-import { newTraceId, traceparent } from './trace.js';
-import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, StartFlowRequest, SubmitValues, Theme } from './types.js';
+import { NetworkError, OathIDError, errorFromResponse } from './errors';
+import { createPkcePair, type PkcePair } from './pkce';
+import { newTraceId, traceparent } from './trace';
+import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, StartFlowRequest, SubmitValues, Theme } from './types';
 
 export const CSRF_HEADER = 'X-OathID-CSRF';
 export const FLOW_TOKEN_HEADER = 'X-OathID-Flow-Token';

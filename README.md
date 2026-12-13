@@ -75,8 +75,11 @@ Two shorter scripts are for the git hooks. They do not run Playwright, because C
 
 | Script | Contents | Time |
 |---|---|---|
-| `yarn check:fast` | The type check | Approximately 5 seconds |
-| `yarn check:push` | The type check, the unit tests (Vitest), the check of the API types and the license check | Approximately 10 seconds |
+| `yarn check:fast` | The check of the import specifiers, and the type check | Approximately 5 seconds |
+| `yarn check:push` | The two checks of `check:fast`, the unit tests (Vitest), the check of the API types and the license check | Approximately 10 seconds |
+
+`yarn check:imports` fails if a relative import specifier ends in a file extension, for
+example `./types.js` (record 0021). Package specifiers stay as their packages require.
 
 lefthook runs the hooks. `yarn install` installs them: the root `postinstall` script runs
 `scripts/install-hooks.ts`. That script runs `lefthook install` only if the repository

@@ -1,5 +1,5 @@
-import { base64urlToBuffer, bufferToBase64url } from './base64url.js';
-import { PasskeyError } from './errors.js';
+import { base64urlToBuffer, bufferToBase64url } from './base64url';
+import { PasskeyError } from './errors';
 import type {
   AuthenticationResponseJSON,
   PasskeyCreationOptionsJSON,
@@ -7,7 +7,7 @@ import type {
   PasskeyRequestOptionsJSON,
   PasskeyResponseJSON,
   RegistrationResponseJSON,
-} from './types.js';
+} from './types';
 
 /* The static parse functions of WebAuthn Level 3. Old browsers do not have them. */
 interface PublicKeyCredentialStatics {

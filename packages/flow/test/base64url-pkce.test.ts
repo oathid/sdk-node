@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { base64urlToBuffer, bufferToBase64url, createPkcePair, pkceChallenge } from '../src/index.js';
+import { base64urlToBuffer, bufferToBase64url, createPkcePair, pkceChallenge } from '../src/index';
 
 describe('base64url', () => {
   it('encodes without padding and with the URL alphabet', () => {

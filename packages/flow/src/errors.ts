@@ -1,4 +1,4 @@
-import type { FieldError, Problem } from './types.js';
+import type { FieldError, Problem } from './types';
 
 /** The base class of each error of the SDK. `code` is a stable string. */
 export class OathIDError extends Error {

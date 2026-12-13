@@ -17,7 +17,7 @@ import {
   toPasskeyError,
   type PasskeyCreationOptionsJSON,
   type PasskeyRequestOptionsJSON,
-} from '../src/index.js';
+} from '../src/index';
 
 const bytes = (...values: number[]) => new Uint8Array(values).buffer;
 const b64 = (...values: number[]) => bufferToBase64url(new Uint8Array(values));

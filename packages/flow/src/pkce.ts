@@ -1,4 +1,4 @@
-import { bufferToBase64url } from './base64url.js';
+import { bufferToBase64url } from './base64url';
 
 export interface PkcePair {
   /** Keep the verifier in the app. Send it to `/oauth2/token` with the code. */

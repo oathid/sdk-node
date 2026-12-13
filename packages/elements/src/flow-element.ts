@@ -23,9 +23,9 @@ import {
   type PasskeyRequestOptionsJSON,
   type Theme,
 } from '@oathid/flow';
-import { createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n.js';
-import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render.js';
-import { installStyles } from './styles.js';
+import { createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n';
+import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render';
+import { installStyles } from './styles';
 import { applyTheme, colorMode } from '@oathid/theme';
 
 type Status = 'loading' | 'ready' | 'complete' | 'ended';

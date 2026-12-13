@@ -5,12 +5,12 @@
  * Do passkey ceremonies with the JSON forms of WebAuthn Level 3.
  * The SDK contains no UI.
  */
-export * from './types.js';
-export * from './errors.js';
-export * from './base64url.js';
-export * from './pkce.js';
-export * from './passkey.js';
-export * from './client.js';
-export * from './trace.js';
+export * from './types';
+export * from './errors';
+export * from './base64url';
+export * from './pkce';
+export * from './passkey';
+export * from './client';
+export * from './trace';
 /** The types generated from api/openapi/flow.yaml. */
-export type * as FlowApi from './generated/flow-api.js';
+export type * as FlowApi from './generated/flow-api';

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FlowClient, type Flow } from '@oathid/flow';
-import '../src/index.js';
-import { collectValues, fieldId, isKnownNode, isSecondaryButton, safeRedirect, type OathIDFlowElement } from '../src/index.js';
+import '../src/index';
+import { collectValues, fieldId, isKnownNode, isSecondaryButton, safeRedirect, type OathIDFlowElement } from '../src/index';
 
 const step = {
   name: 'identifier',
