@@ -14,7 +14,9 @@ uses the Admin API. The contract is in `docs/reference/api-design.md`.
 
 ## Requirements
 
-- Node.js 22 or a more recent version
+- Node.js 26 or a more recent version. Node.js 26 runs the TypeScript files in `scripts/`
+  directly (type stripping), for example `node scripts/check-licenses.ts`. The workspace
+  has no JavaScript source files (record 0015).
 - No global Yarn and no Corepack: `.yarnrc.yml` points to the Yarn release in
   `.yarn/releases/`. Each `yarn` command in this folder uses that release.
 - Google Chrome or the Chromium of Playwright, for the accessibility tests
@@ -169,7 +171,7 @@ if (hasErrors(flow)) {
 ## Licenses
 
 The dependencies use only the MIT, Apache-2.0, BSD, ISC and 0BSD licenses.
-`scripts/check-licenses.mjs` does a check of each installed package.
+`scripts/check-licenses.ts` does a check of each installed package.
 
 One exception: axe-core uses MPL-2.0. CNCF has an exception for unmodified axe-core as a
 separate component. Thus the tests inject the unchanged `axe.min.js` and call

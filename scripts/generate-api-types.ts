@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /*
  * Generate TypeScript types from the OpenAPI documents of the server.
  *
@@ -9,6 +8,7 @@
  *
  * The script converts the subset of JSON Schema that the documents use. Do not change
  * the output files by hand: change the documents and run the script again.
+ * Node.js 26 runs this file directly (type stripping): `node scripts/generate-api-types.ts`.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -18,7 +18,28 @@ const root = new URL('..', import.meta.url).pathname;
 const inputDir = process.env.OATHID_OPENAPI_DIR ?? join(root, '..', 'api', 'openapi');
 const check = process.argv.includes('--check');
 
-const TARGETS = [
+/* The subset of JSON Schema that the OpenAPI documents use. */
+interface Schema {
+  $ref?: string;
+  type?: string | string[];
+  const?: unknown;
+  enum?: unknown[];
+  allOf?: Schema[];
+  oneOf?: Schema[];
+  anyOf?: Schema[];
+  properties?: Record<string, Schema>;
+  required?: string[];
+  additionalProperties?: boolean | Schema;
+  items?: Schema;
+  description?: string;
+}
+
+interface OpenApiDocument {
+  info?: { title?: string; version?: string };
+  components?: { schemas?: Record<string, Schema> };
+}
+
+const TARGETS: Array<{ input: string; output: string }> = [
   { input: 'flow.yaml', output: 'packages/flow/src/generated/flow-api.ts' },
   { input: 'admin.yaml', output: 'apps/admin/src/api/generated/admin-api.ts' },
 ];
@@ -26,9 +47,9 @@ const TARGETS = [
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 /* The component schemas of the current document. allOf needs them to merge the parts. */
-let components = {};
+let components: Record<string, Schema> = {};
 
-function comment(text, indent) {
+function comment(text: string | undefined, indent: string): string {
   if (!text) {
     return '';
   }
@@ -39,7 +60,7 @@ function comment(text, indent) {
   return `${indent}/**\n${lines.map((l) => `${indent} * ${l}`.trimEnd()).join('\n')}\n${indent} */\n`;
 }
 
-function refName(ref) {
+function refName(ref: string): string {
   const prefix = '#/components/schemas/';
   if (!ref.startsWith(prefix)) {
     throw new Error(`Unsupported $ref: ${ref}`);
@@ -52,13 +73,17 @@ function refName(ref) {
  * `required` list of one part can name a property of a different part, thus the
  * merge applies all `required` lists to all properties.
  */
-function mergeAllOf(schema) {
-  const merged = { type: 'object', properties: {}, required: [] };
+function mergeAllOf(schema: Schema): Schema & { properties: Record<string, Schema>; required: string[] } {
+  const merged: Schema & { properties: Record<string, Schema>; required: string[] } = {
+    type: 'object',
+    properties: {},
+    required: [],
+  };
   if (schema.description) {
     merged.description = schema.description;
   }
-  for (const part of schema.allOf) {
-    let resolved = part.$ref ? components[refName(part.$ref)] : part;
+  for (const part of schema.allOf ?? []) {
+    let resolved: Schema | undefined = part.$ref ? components[refName(part.$ref)] : part;
     if (!resolved) {
       throw new Error(`Unknown $ref: ${part.$ref}`);
     }
@@ -78,15 +103,15 @@ function mergeAllOf(schema) {
   return merged;
 }
 
-function wrap(type) {
+function wrap(type: string): string {
   return /[|&]/.test(type) ? `(${type})` : type;
 }
 
-function objectType(schema, indent) {
+function objectType(schema: Schema, indent: string): string {
   const props = schema.properties ?? {};
   const required = new Set(schema.required ?? []);
   const inner = `${indent}  `;
-  const lines = [];
+  const lines: string[] = [];
   for (const [name, prop] of Object.entries(props)) {
     const key = IDENT.test(name) ? name : JSON.stringify(name);
     const optional = required.has(name) ? '' : '?';
@@ -104,7 +129,7 @@ function objectType(schema, indent) {
   return `{\n${lines.join('\n')}\n${indent}}`;
 }
 
-function scalar(type, schema, indent) {
+function scalar(type: string, schema: Schema, indent: string): string {
   switch (type) {
     case 'string':
       return 'string';
@@ -124,7 +149,7 @@ function scalar(type, schema, indent) {
   }
 }
 
-function toType(schema, indent = '') {
+function toType(schema: Schema | undefined, indent = ''): string {
   if (!schema || typeof schema !== 'object') {
     return 'unknown';
   }
@@ -156,13 +181,13 @@ function toType(schema, indent = '') {
   return 'unknown';
 }
 
-function generate(file, doc) {
+function generate(file: string, doc: OpenApiDocument): string {
   const schemas = doc.components?.schemas ?? {};
   components = schemas;
   const parts = [
     `/*`,
     ` * Generated from api/openapi/${file} (${doc.info?.title ?? ''} ${doc.info?.version ?? ''})`,
-    ` * by scripts/generate-api-types.mjs. Do not change this file by hand.`,
+    ` * by scripts/generate-api-types.ts. Do not change this file by hand.`,
     ` */`,
     '',
   ];
@@ -188,7 +213,7 @@ if (!existsSync(inputDir)) {
 let stale = 0;
 for (const target of TARGETS) {
   const source = join(inputDir, target.input);
-  const doc = parse(readFileSync(source, 'utf8'));
+  const doc = parse(readFileSync(source, 'utf8')) as OpenApiDocument;
   const text = generate(target.input, doc).trimEnd() + '\n';
   const out = join(root, target.output);
   if (check) {

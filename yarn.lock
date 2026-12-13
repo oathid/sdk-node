@@ -287,6 +287,8 @@ __metadata:
   dependenciesMeta:
     esbuild:
       built: false
+    fsevents:
+      built: false
   languageName: unknown
   linkType: soft
 
@@ -847,8 +849,6 @@ __metadata:
 "node-gyp@portal:./scripts/stubs/node-gyp::locator=%40oathid%2Fui-workspace%40workspace%3A.":
   version: 0.0.0-use.local
   resolution: "node-gyp@portal:./scripts/stubs/node-gyp::locator=%40oathid%2Fui-workspace%40workspace%3A."
-  bin:
-    node-gyp: index.js
   languageName: node
   linkType: soft
 

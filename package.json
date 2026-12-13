@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "packageManager": "yarn@4.19.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "workspaces": [
     "packages/*",
@@ -13,15 +13,15 @@
   ],
   "scripts": {
     "build": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run build",
-    "typecheck": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run typecheck && tsc -p tsconfig.json",
-    "generate:api": "node scripts/generate-api-types.mjs",
-    "check:api": "node scripts/generate-api-types.mjs --check",
+    "typecheck": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run typecheck && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
+    "generate:api": "node scripts/generate-api-types.ts",
+    "check:api": "node scripts/generate-api-types.ts --check",
     "check:fast": "yarn typecheck",
     "check:push": "yarn typecheck && yarn test:unit && yarn check:api && yarn licenses",
     "test": "yarn typecheck && yarn check:api && yarn test:unit && yarn test:a11y && yarn licenses",
     "test:unit": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run test",
     "test:a11y": "yarn build && playwright test",
-    "licenses": "node scripts/check-licenses.mjs",
+    "licenses": "node scripts/check-licenses.ts",
     "pack:check": "yarn workspace @oathid/flow build && yarn workspace @oathid/elements build && yarn workspace @oathid/flow pack --dry-run && yarn workspace @oathid/elements pack --dry-run"
   },
   "resolutions": {
@@ -30,6 +30,9 @@
   },
   "dependenciesMeta": {
     "esbuild": {
+      "built": false
+    },
+    "fsevents": {
       "built": false
     }
   },

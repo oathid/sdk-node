@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /*
  * Do a check of the licenses of all installed packages of the workspace.
  *
@@ -6,6 +5,7 @@
  * A package with a different license must be in EXCEPTIONS, with the cause.
  * The script reads each package.json in the node_modules tree (Yarn node-modules linker),
  * and it reads yarn.lock for the forbidden packages.
+ * Node.js 26 runs this file directly (type stripping): `node scripts/check-licenses.ts`.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,7 +16,19 @@ const ALLOWED = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'I
  * CNCF has a blanket exception for unmodified upstream axe-core as a separate component
  * (https://github.com/cncf/foundation/issues/1323). No other exception applies.
  */
-const EXCEPTIONS = {
+interface Exception {
+  license: string;
+  cause: string;
+}
+
+interface PackageManifest {
+  name?: string;
+  version?: string;
+  license?: string | { type?: string };
+  licenses?: Array<string | { type?: string }>;
+}
+
+const EXCEPTIONS: Record<string, Exception> = {
   'axe-core': {
     license: 'MPL-2.0',
     cause: 'CNCF exception for unmodified axe-core as a separate component. Only the tests use it.',
@@ -29,25 +41,25 @@ const EXCEPTIONS = {
  * line has no "@npm:". The wrappers of axe-core bring more MPL-2.0 code. The real node-gyp
  * brings BlueOak-1.0.0 packages: package.json replaces it with scripts/stubs/node-gyp.
  */
-const FORBIDDEN = [/lightningcss(-[\w-]+)?@npm:/, /@axe-core\/[\w-]+@npm:/, /"node-gyp@npm:/];
+const FORBIDDEN: RegExp[] = [/lightningcss(-[\w-]+)?@npm:/, /@axe-core\/[\w-]+@npm:/, /"node-gyp@npm:/];
 
 const root = new URL('..', import.meta.url).pathname;
 
-function licenseOf(pkg) {
+function licenseOf(pkg: PackageManifest): string {
   if (typeof pkg.license === 'string') {
     return pkg.license;
   }
-  if (pkg.license && typeof pkg.license.type === 'string') {
+  if (pkg.license && typeof pkg.license === 'object' && typeof pkg.license.type === 'string') {
     return pkg.license.type;
   }
   if (Array.isArray(pkg.licenses)) {
-    return pkg.licenses.map((l) => (typeof l === 'string' ? l : l.type)).join(' OR ');
+    return pkg.licenses.map((l) => (typeof l === 'string' ? l : (l.type ?? 'UNKNOWN'))).join(' OR ');
   }
   return 'UNKNOWN';
 }
 
 /* Evaluate a simple SPDX expression with OR, AND and parentheses. */
-function permitted(expression) {
+function permitted(expression: string): boolean {
   const text = expression.replace(/[()]/g, ' ').trim();
   return text
     .split(/\s+OR\s+/i)
@@ -55,7 +67,7 @@ function permitted(expression) {
 }
 
 /* Find each package folder in a node_modules folder, also in nested node_modules folders. */
-function walk(modules, out) {
+function walk(modules: string, out: string[]): void {
   if (!existsSync(modules)) {
     return;
   }
@@ -88,7 +100,7 @@ if (found.length) {
   process.exit(1);
 }
 
-const folders = [];
+const folders: string[] = [];
 walk(join(root, 'node_modules'), folders);
 for (const workspace of ['packages', 'apps']) {
   const base = join(root, workspace);
@@ -101,21 +113,21 @@ if (folders.length === 0) {
   process.exit(2);
 }
 
-const seen = new Map();
+const seen = new Map<string, { name: string; license: string }>();
 for (const dir of folders) {
   const file = join(dir, 'package.json');
   if (!existsSync(file)) {
     continue;
   }
-  const pkg = JSON.parse(readFileSync(file, 'utf8'));
+  const pkg = JSON.parse(readFileSync(file, 'utf8')) as PackageManifest;
   if (!pkg.name || !pkg.version || pkg.name.startsWith('@oathid/')) {
     continue;
   }
   seen.set(`${pkg.name}@${pkg.version}`, { name: pkg.name, license: licenseOf(pkg) });
 }
 
-const failures = [];
-const exceptions = [];
+const failures: string[] = [];
+const exceptions: string[] = [];
 for (const [id, { name, license }] of [...seen.entries()].sort()) {
   if (permitted(license)) {
     continue;

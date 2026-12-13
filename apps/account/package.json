@@ -5,6 +5,9 @@
   "description": "The standalone account app of OathId: static files around the OathId web components.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",

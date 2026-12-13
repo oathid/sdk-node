@@ -5,6 +5,9 @@
   "description": "The admin app of OathId: a static React app on the Admin API.",
   "license": "Apache-2.0",
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",

@@ -2,9 +2,6 @@
   "name": "node-gyp",
   "version": "0.0.0-oathid-stub",
   "private": true,
-  "description": "A stub of node-gyp. Yarn adds node-gyp to packages with a binding.gyp file, for example fsevents. No package of this workspace builds native code. The real node-gyp brings packages with the BlueOak-1.0.0 license.",
-  "license": "Apache-2.0",
-  "bin": {
-    "node-gyp": "index.js"
-  }
+  "description": "A stub of node-gyp without code. Yarn adds node-gyp to packages with a binding.gyp file, for example fsevents. No package of this workspace builds native code. See README.md.",
+  "license": "Apache-2.0"
 }

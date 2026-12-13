@@ -12,8 +12,12 @@ points to it with the resolution `"node-gyp": "portal:./scripts/stubs/node-gyp"`
   item for it (examined on 2026-12-13).
 - No package of the workspace builds native code. fsevents ships a prebuilt binary.
 
-The stub has no dependencies. If a tool calls it, it writes an error and stops.
-`scripts/check-licenses.mjs` fails if `yarn.lock` contains the real node-gyp.
+The stub has only `package.json` and this file: no code and no dependencies (record
+0015 permits no JavaScript files, and Node.js does not strip types below
+`node_modules`). Thus a call of node-gyp fails. `package.json` of the workspace also sets
+`"dependenciesMeta": { "fsevents": { "built": false } }`, thus Yarn never starts a build
+of fsevents. `scripts/check-licenses.ts` fails if `yarn.lock` contains the real
+node-gyp.
 
 ## When a package must have a native build
 

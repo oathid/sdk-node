@@ -1,6 +1,6 @@
 /*
  * Generated from api/openapi/flow.yaml (OathId Flow API 0.1.0)
- * by scripts/generate-api-types.mjs. Do not change this file by hand.
+ * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
 /** Problem Details (RFC 9457) with the members `code` and `trace_id`. */
