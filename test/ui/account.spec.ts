@@ -127,6 +127,52 @@ test.describe('sign-in screen', () => {
     await expectNoAxeViolations(page);
   });
 
+  /* The problem of the server for a lock of email codes (code email_code_locked). */
+  const lockedTitle =
+    'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.';
+  const locked = () => ({ ...problem('email_code_locked', 429), title: lockedTitle });
+
+  test('a lock of email codes in the code step offers a passkey sign-in in a new flow', async ({ page }) => {
+    let starts = 0;
+    await mockApi(page, {
+      get: (route) => route.fulfill(json(signInCode())),
+      submit: (route) =>
+        route.fulfill({
+          ...json(locked(), 429, 'application/problem+json'),
+          headers: { 'Retry-After': '900' },
+        }),
+      start: (route) => {
+        starts++;
+        return route.fulfill(json(signInIdentifier(), 201));
+      },
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await page.getByLabel('Code').fill('000000');
+    await page.getByLabel('Code').press('Enter');
+    const message = lockedTitle;
+    await expect(page.getByRole('alert')).toHaveText(message);
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    expect(starts).toBe(1);
+    await expect(page.getByRole('alert')).toHaveText(message);
+    await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toHaveCount(1);
+    await expectNoAxeViolations(page);
+  });
+
+  test('a lock of email codes in the identifier step keeps the passkey sign-in of the step', async ({ page }) => {
+    await mockApi(page, {
+      submit: (route) => route.fulfill(json(locked(), 429, 'application/problem+json')),
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await page.getByLabel('Email address').fill('ada@example.com');
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await expect(page.getByRole('alert')).toContainText('Sign in with a passkey');
+    await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toHaveCount(1);
+    await expectNoAxeViolations(page);
+  });
+
   test('a rate limit shows a message with the wait time', async ({ page }) => {
     await mockApi(page, {
       submit: (route) =>

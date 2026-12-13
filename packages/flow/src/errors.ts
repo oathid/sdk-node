@@ -64,6 +64,17 @@ export class RateLimitedError extends ProblemError {
   }
 }
 
+/**
+ * `429 email_code_locked`: too many incorrect email codes for this email address.
+ * The lock applies only to email codes. A passkey sign-in stays possible.
+ */
+export class EmailCodeLockedError extends RateLimitedError {
+  constructor(problem: Problem, status: number, retryAfter?: number) {
+    super(problem, status, retryAfter);
+    this.name = 'EmailCodeLockedError';
+  }
+}
+
 /** The request did not get a response, for example because the network is down. */
 export class NetworkError extends OathIdError {
   constructor(cause: unknown) {
@@ -129,6 +140,9 @@ export function problemToError(problem: Problem, status: number, headers?: Heade
   }
   if (code === 'flow_expired' || (code === undefined && status === 410)) {
     return new FlowExpiredError(problem, status);
+  }
+  if (code === 'email_code_locked') {
+    return new EmailCodeLockedError(problem, status, parseRetryAfter(headers?.get('Retry-After')));
   }
   if (code === 'rate_limited' || (code === undefined && status === 429)) {
     return new RateLimitedError(problem, status, parseRetryAfter(headers?.get('Retry-After')));

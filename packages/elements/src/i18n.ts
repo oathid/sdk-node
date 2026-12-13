@@ -49,6 +49,8 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.flow_missing': 'The link is not complete. Go back to the app and try again.',
   'error.rate_limited': 'Too many attempts. Wait, then try again.',
   'error.rate_limited.seconds': 'Too many attempts. Wait {seconds} seconds, then try again.',
+  'error.email_code_locked':
+    'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.',
   'error.network': 'The server is not available. Make sure that you have a network connection, then try again.',
   'error.passkey_cancelled': 'The passkey request stopped. Try again, or use a different method.',
   'error.passkey_unsupported': 'This browser cannot use passkeys. Use a different method.',

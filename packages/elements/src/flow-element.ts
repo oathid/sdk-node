@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import {
+  EmailCodeLockedError,
   FlowClient,
   FlowExpiredError,
   NetworkError,
@@ -32,6 +33,8 @@ type Status = 'loading' | 'ready' | 'complete' | 'ended';
 interface Banner {
   text: string;
   traceId?: string;
+  /** A next action next to the message. `passkey` starts a new flow for a passkey sign-in. */
+  action?: 'passkey';
 }
 
 /** The detail of the `oathid-complete` event. */
@@ -231,7 +234,7 @@ export class OathIdFlowElement extends LitElement {
   }
 
   /** Start a new flow of the same type, for example after the flow expired. */
-  async startAgain(): Promise<void> {
+  async startAgain(options: { banner?: Banner } = {}): Promise<void> {
     this.abortConditional();
     this.status = 'loading';
     this.banner = null;
@@ -239,6 +242,9 @@ export class OathIdFlowElement extends LitElement {
       const flow = await this.startFlow();
       this.emit<FlowChangeDetail>('oathid-flow-change', { flow });
       this.handleFlow(flow);
+      if (options.banner) {
+        this.banner = options.banner;
+      }
     } catch (error) {
       this.handleError(error, true);
     }
@@ -331,6 +337,16 @@ export class OathIdFlowElement extends LitElement {
     }
     if (error instanceof StepMismatchError) {
       void this.load();
+      return;
+    }
+    if (error instanceof EmailCodeLockedError) {
+      /* The lock applies only to email codes. Offer the passkey sign-in as the next action. */
+      const offerPasskey = this.passkeySupported && !this.hasPasskeyGet() && !!this.knownClientId();
+      this.banner = {
+        text: this.t({ key: 'error.email_code_locked', text: error.title || this.t('error.email_code_locked') }),
+        ...(error.traceId ? { traceId: error.traceId } : {}),
+        ...(offerPasskey ? { action: 'passkey' as const } : {}),
+      };
       return;
     }
     if (error instanceof RateLimitedError) {
@@ -427,6 +443,13 @@ export class OathIdFlowElement extends LitElement {
     }
   }
 
+  /* Return true if the current step has a passkey sign-in (a passkey node with the ceremony get). */
+  private hasPasskeyGet(): boolean {
+    return ((this.flow?.step?.nodes ?? []).filter(isKnownNode) as FlowNode[]).some(
+      (n) => n.type === 'passkey' && passkeyCeremony(n as PasskeyNode) === 'get',
+    );
+  }
+
   private conditionalNode(): PasskeyNode | undefined {
     const nodes = (this.flow?.step?.nodes ?? []).filter(isKnownNode) as FlowNode[];
     return nodes.find(
@@ -507,10 +530,21 @@ export class OathIdFlowElement extends LitElement {
   }
 
   private renderBanner(): TemplateResult | typeof nothing {
-    if (!this.banner?.text) {
+    const banner = this.banner;
+    if (!banner?.text) {
       return nothing;
     }
-    return html`<p class="oathid-message oathid-message-error" role="alert">${this.banner.text}</p>`;
+    const action =
+      banner.action === 'passkey'
+        ? html`<button
+            type="button"
+            class="oathid-button oathid-button-primary"
+            @click=${() => void this.startAgain({ banner: { text: banner.text } })}
+          >
+            ${this.t('button.passkey')}
+          </button>`
+        : nothing;
+    return html`<p class="oathid-message oathid-message-error" role="alert">${banner.text}</p>${action}`;
   }
 
   private renderTrace(): TemplateResult | typeof nothing {
