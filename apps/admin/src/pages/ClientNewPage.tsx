@@ -194,7 +194,7 @@ export function ClientNewPage({ tenantId }: { tenantId: string }) {
             label="First-party client"
             checked={form.values.first_party}
             onChange={form.set('first_party')}
-            hint="Only a first-party client can start native flows and skip the consent screen."
+            hint="Only a first-party client can start native flows."
             error={form.errors.first_party}
           />
           <FormError error={form.apiError} unmatched={form.unmatched} />

@@ -1,6 +1,6 @@
 /*
  * Generated from api/openapi/admin.yaml (OathId Admin API 0.1.0)
- * by scripts/generate-api-types.mjs. Do not change this file by hand.
+ * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
 /** Problem Details (RFC 9457) with the members `code` and `trace_id`. */
@@ -49,7 +49,11 @@ export type HookConfig = ({
   url: string;
   timeout_ms?: number;
   failure_policy?: "fail_closed" | "fail_open";
-  /** The Standard Webhooks secret, `whsec_` and Base64. If it is not given, OathId makes one. */
+  /**
+   * The Standard Webhooks secret: `whsec_` and 16 to 64 bytes in standard
+   * Base64. It is required when you add a hook. OathId never returns it.
+   * A merge patch without `secret` keeps the stored secret.
+   */
   secret?: string;
 }) | null;
 
@@ -95,7 +99,11 @@ export type TenantList = {
 
 export type ClientFields = {
   name?: string;
-  /** Only a first-party client can start native flows and skip the consent screen. */
+  /**
+   * Only a first-party client can start native flows. Release 0.1 has no
+   * consent screen: the authorize endpoint gives codes to each client of the
+   * tenant without a consent step.
+   */
   first_party?: boolean;
   redirect_uris?: Array<string>;
   post_logout_redirect_uris?: Array<string>;
@@ -115,7 +123,11 @@ export type ClientFields = {
 
 export type ClientCreate = {
   name: string;
-  /** Only a first-party client can start native flows and skip the consent screen. */
+  /**
+   * Only a first-party client can start native flows. Release 0.1 has no
+   * consent screen: the authorize endpoint gives codes to each client of the
+   * tenant without a consent step.
+   */
   first_party?: boolean;
   redirect_uris?: Array<string>;
   post_logout_redirect_uris?: Array<string>;
@@ -139,7 +151,11 @@ export type ClientUpdate = ClientFields;
 
 export type Client = {
   name: string;
-  /** Only a first-party client can start native flows and skip the consent screen. */
+  /**
+   * Only a first-party client can start native flows. Release 0.1 has no
+   * consent screen: the authorize endpoint gives codes to each client of the
+   * tenant without a consent step.
+   */
   first_party: boolean;
   redirect_uris: Array<string>;
   post_logout_redirect_uris?: Array<string>;
@@ -163,7 +179,11 @@ export type Client = {
 
 export type ClientWithSecret = {
   name: string;
-  /** Only a first-party client can start native flows and skip the consent screen. */
+  /**
+   * Only a first-party client can start native flows. Release 0.1 has no
+   * consent screen: the authorize endpoint gives codes to each client of the
+   * tenant without a consent step.
+   */
   first_party: boolean;
   redirect_uris: Array<string>;
   post_logout_redirect_uris?: Array<string>;
