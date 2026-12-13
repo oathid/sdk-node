@@ -1,0 +1,613 @@
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import {
+  FlowClient,
+  FlowExpiredError,
+  NetworkError,
+  PasskeyError,
+  ProblemError,
+  RateLimitedError,
+  StepMismatchError,
+  getPasskey,
+  hasErrors,
+  isConditionalMediationAvailable,
+  isCreationOptions,
+  isPasskeySupported,
+  runPasskeyNode,
+  type Flow,
+  type FlowNode,
+  type FlowResult,
+  type FlowType,
+  type PasskeyNode,
+  type PasskeyRequestOptionsJSON,
+  type Theme,
+} from '@oathid/flow';
+import { createTranslator, type Translate } from './i18n.js';
+import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render.js';
+import { installStyles } from './styles.js';
+import { applyTheme } from './theme.js';
+
+type Status = 'loading' | 'ready' | 'complete' | 'ended';
+
+interface Banner {
+  text: string;
+  traceId?: string;
+}
+
+/** The detail of the `oathid-complete` event. */
+export interface FlowCompleteDetail {
+  flow: Flow;
+  result: FlowResult | null;
+}
+
+/** The detail of the `oathid-flow-start` and `oathid-flow-change` events. */
+export interface FlowChangeDetail {
+  flow: Flow;
+}
+
+let nextId = 0;
+
+/** Return the URL if it is an http or https URL, else undefined. */
+export function safeRedirect(url: string | null | undefined, base?: string): string | undefined {
+  if (!url) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(url, base ?? globalThis.location?.href);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `<oathid-flow>`: the generic flow component.
+ *
+ * It reads a flow from the Flow API and renders the nodes of the current step.
+ * A new flow or a new step needs no new code. It renders into the light DOM.
+ *
+ * Attributes: `flow` (the flow ID), `flow-type`, `base-url`, `client-id`, `return-to`,
+ * `auto-start` (start a flow if `flow` is empty), `no-redirect` and `no-theme`.
+ *
+ * Events: `oathid-flow-start` and `oathid-flow-change` (a new flow ID), `oathid-step`
+ * (a new step), and `oathid-complete` (the flow has a result; cancel the event to stop the redirect).
+ */
+export class OathIdFlowElement extends LitElement {
+  static override properties = {
+    flowId: { type: String, attribute: 'flow' },
+    flowType: { type: String, attribute: 'flow-type' },
+    baseUrl: { type: String, attribute: 'base-url' },
+    clientId: { type: String, attribute: 'client-id' },
+    returnTo: { type: String, attribute: 'return-to' },
+    autoStart: { type: Boolean, attribute: 'auto-start' },
+    noRedirect: { type: Boolean, attribute: 'no-redirect' },
+    noTheme: { type: Boolean, attribute: 'no-theme' },
+    theme: { attribute: false },
+    flow: { attribute: false },
+    status: { state: true },
+    busy: { state: true },
+    banner: { state: true },
+  };
+
+  flowId = '';
+  flowType: FlowType = 'sign_in';
+  baseUrl = '';
+  clientId = '';
+  returnTo = '';
+  autoStart = false;
+  noRedirect = false;
+  noTheme = false;
+  theme: Theme | null = null;
+  flow: Flow | null = null;
+  protected status: Status = 'loading';
+  protected busy = false;
+  protected banner: Banner | null = null;
+
+  private clientInstance: FlowClient | undefined;
+  private readonly idPrefix = `oathid-${++nextId}`;
+  private translator: Translate | undefined;
+  private themeLoadedFor: string | undefined;
+  private conditional: { key: string; controller: AbortController } | undefined;
+  private passkeyBusy = false;
+  private lastStepKey = '';
+  private focusAfterRender: 'step' | 'error' | 'title' | undefined;
+  private endedText = '';
+  private loadSeq = 0;
+  private readonly passkeySupported = isPasskeySupported();
+
+  /** The Flow API client. Set it to use a client with different options. */
+  get client(): FlowClient {
+    if (!this.clientInstance) {
+      this.clientInstance = new FlowClient({ baseUrl: this.baseUrl, mode: 'browser' });
+    }
+    return this.clientInstance;
+  }
+
+  set client(value: FlowClient) {
+    this.clientInstance = value;
+  }
+
+  /* Render into the light DOM. See styles.ts. */
+  protected override createRenderRoot(): HTMLElement {
+    return this;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    installStyles(this.ownerDocument);
+    this.classList.add('oathid-root');
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.abortConditional();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has('theme') || !this.translator) {
+      this.translator = createTranslator({ lang: this.pageLang(), overrides: this.theme?.texts });
+      if (this.theme) {
+        applyTheme(this, this.theme);
+      }
+    }
+    if (changed.has('baseUrl') && changed.get('baseUrl') !== undefined) {
+      this.clientInstance = undefined;
+    }
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    /* An empty flow ID starts a flow in firstUpdated(), if auto-start is set. */
+    if (changed.has('flowId') && this.flowId && this.flow?.id !== this.flowId) {
+      void this.load();
+    }
+    this.applyFocus();
+    void this.armConditional();
+  }
+
+  override firstUpdated(): void {
+    if (!this.flowId && !this.flow) {
+      void this.load();
+    }
+  }
+
+  /** The translate function of the component. */
+  protected get t(): Translate {
+    return this.translator ?? createTranslator({ lang: this.pageLang() });
+  }
+
+  private pageLang(): string {
+    return this.closest('[lang]')?.getAttribute('lang') || this.ownerDocument?.documentElement.lang || 'en';
+  }
+
+  /** Read the flow again from the server. */
+  async reload(): Promise<void> {
+    await this.load();
+  }
+
+  private async load(): Promise<void> {
+    const seq = ++this.loadSeq;
+    this.status = 'loading';
+    this.banner = null;
+    try {
+      let flow: Flow;
+      if (this.flowId) {
+        flow = await this.client.get(this.flowId);
+      } else if (this.autoStart) {
+        flow = await this.startFlow();
+      } else {
+        this.end('error.flow_missing');
+        return;
+      }
+      if (seq === this.loadSeq) {
+        this.handleFlow(flow);
+      }
+    } catch (error) {
+      if (seq === this.loadSeq) {
+        this.handleError(error, true);
+      }
+    }
+  }
+
+  private async startFlow(): Promise<Flow> {
+    const request: { type: FlowType; client_id?: string; return_to?: string } = { type: this.flowType };
+    const clientId = this.flow?.client_id ?? this.clientId;
+    const returnTo = this.flow?.return_to ?? this.returnTo;
+    if (clientId) {
+      request.client_id = clientId;
+    }
+    if (returnTo) {
+      request.return_to = returnTo;
+    }
+    const flow = await this.client.start(request);
+    this.flowId = flow.id;
+    this.flow = flow;
+    this.emit<FlowChangeDetail>('oathid-flow-start', { flow });
+    return flow;
+  }
+
+  /** Start a new flow of the same type, for example after the flow expired. */
+  async startAgain(): Promise<void> {
+    this.abortConditional();
+    this.status = 'loading';
+    this.banner = null;
+    try {
+      const flow = await this.startFlow();
+      this.emit<FlowChangeDetail>('oathid-flow-change', { flow });
+      this.handleFlow(flow);
+    } catch (error) {
+      this.handleError(error, true);
+    }
+  }
+
+  private handleFlow(flow: Flow): void {
+    this.flow = flow;
+    if (flow.id !== this.flowId) {
+      this.flowId = flow.id;
+    }
+    void this.loadTheme(flow);
+    if (flow.state === 'completed' || flow.result) {
+      this.complete(flow);
+      return;
+    }
+    if (flow.state === 'expired') {
+      this.end('error.flow_expired');
+      return;
+    }
+    if (flow.state === 'failed') {
+      this.end('error.flow_failed');
+      return;
+    }
+    if (!flow.step) {
+      this.end('error.unknown');
+      return;
+    }
+    this.status = 'ready';
+    const key = `${flow.id}:${flow.step.name}`;
+    if (key !== this.lastStepKey) {
+      this.lastStepKey = key;
+      this.focusAfterRender = 'step';
+      this.emit('oathid-step', { flow });
+    } else if (hasErrors(flow)) {
+      this.focusAfterRender = 'error';
+    }
+  }
+
+  private async loadTheme(flow: Flow): Promise<void> {
+    if (this.noTheme || this.theme) {
+      return;
+    }
+    const clientId = flow.client_id ?? this.clientId ?? '';
+    if (this.themeLoadedFor === clientId) {
+      return;
+    }
+    this.themeLoadedFor = clientId;
+    try {
+      this.theme = await this.client.theme(clientId || undefined);
+    } catch {
+      /* The theme is optional. The default tokens apply. */
+    }
+  }
+
+  private complete(flow: Flow): void {
+    this.status = 'complete';
+    this.focusAfterRender = 'title';
+    this.abortConditional();
+    const result = flow.result ?? null;
+    const proceed = this.emit<FlowCompleteDetail>('oathid-complete', { flow, result }, true);
+    const target = this.redirectTarget(result);
+    if (proceed && !this.noRedirect && target) {
+      globalThis.location?.assign(target);
+    }
+  }
+
+  private redirectTarget(result: FlowResult | null): string | undefined {
+    if (!result || result.type === 'authorization_code') {
+      return undefined;
+    }
+    return safeRedirect(result.redirect_to as string | undefined);
+  }
+
+  private end(textKey: string, traceId?: string): void {
+    this.abortConditional();
+    this.status = 'ended';
+    this.endedText = textKey;
+    this.banner = traceId ? { text: '', traceId } : null;
+    this.focusAfterRender = 'title';
+  }
+
+  private handleError(error: unknown, duringLoad = false): void {
+    if (error instanceof FlowExpiredError) {
+      this.end('error.flow_expired', error.traceId);
+      return;
+    }
+    if (error instanceof StepMismatchError) {
+      void this.load();
+      return;
+    }
+    if (error instanceof RateLimitedError) {
+      this.banner = {
+        text:
+          error.retryAfter !== undefined
+            ? this.t('error.rate_limited.seconds', { seconds: error.retryAfter })
+            : this.t('error.rate_limited'),
+        ...(error.traceId ? { traceId: error.traceId } : {}),
+      };
+      if (duringLoad) {
+        this.status = 'ended';
+        this.endedText = '';
+      }
+      return;
+    }
+    if (error instanceof NetworkError) {
+      if (duringLoad) {
+        this.end('error.network');
+      } else {
+        this.banner = { text: this.t('error.network') };
+      }
+      return;
+    }
+    if (error instanceof PasskeyError) {
+      if (error.code !== 'passkey_aborted') {
+        this.banner = { text: this.t(`error.${error.code}`) };
+      }
+      return;
+    }
+    if (error instanceof ProblemError) {
+      if (duringLoad || error.status === 404) {
+        this.end(error.status === 404 ? 'error.flow_not_found' : 'error.unknown', error.traceId);
+        return;
+      }
+      this.banner = {
+        text: this.t({ key: `error.${error.code}`, text: error.title || this.t('error.unknown') }),
+        ...(error.traceId ? { traceId: error.traceId } : {}),
+      };
+      return;
+    }
+    if (duringLoad) {
+      this.end('error.unknown');
+    } else {
+      this.banner = { text: this.t('error.unknown') };
+    }
+  }
+
+  /** Send values for the current step. */
+  async submitValues(values: Record<string, unknown>): Promise<void> {
+    const flow = this.flow;
+    if (!flow?.step || this.busy) {
+      return;
+    }
+    this.busy = true;
+    this.banner = null;
+    this.abortConditional();
+    try {
+      const next = await this.client.submit(flow, values);
+      this.handleFlow(next);
+    } catch (error) {
+      this.handleError(error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private onSubmit(event: SubmitEvent): void {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    if (!this.flow?.step || this.busy) {
+      return;
+    }
+    void this.submitValues(collectValues(this.flow.step, form, event.submitter));
+  }
+
+  private async onPasskey(node: PasskeyNode): Promise<void> {
+    if (this.busy || this.passkeyBusy || !this.flow?.step) {
+      return;
+    }
+    this.passkeyBusy = true;
+    this.banner = null;
+    this.abortConditional();
+    const step = this.flow.step;
+    try {
+      const credential = await runPasskeyNode(node);
+      this.passkeyBusy = false;
+      await this.submitValues({ ...hiddenValues(step), [node.name]: credential });
+    } catch (error) {
+      this.handleError(error);
+    } finally {
+      this.passkeyBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  private conditionalNode(): PasskeyNode | undefined {
+    const nodes = (this.flow?.step?.nodes ?? []).filter(isKnownNode) as FlowNode[];
+    return nodes.find(
+      (n): n is PasskeyNode => n.type === 'passkey' && n.mediation === 'conditional' && !isCreationOptions(n.options),
+    );
+  }
+
+  private async armConditional(): Promise<void> {
+    if (this.status !== 'ready' || this.busy || this.passkeyBusy || !this.passkeySupported || !this.flow?.step) {
+      return;
+    }
+    const node = this.conditionalNode();
+    if (!node) {
+      return;
+    }
+    const options = node.options as PasskeyRequestOptionsJSON;
+    const key = `${this.flow.id}:${this.flow.step.name}:${options.challenge}`;
+    if (this.conditional?.key === key) {
+      return;
+    }
+    this.abortConditional();
+    const controller = new AbortController();
+    this.conditional = { key, controller };
+    if (!(await isConditionalMediationAvailable()) || controller.signal.aborted) {
+      return;
+    }
+    const step = this.flow.step;
+    try {
+      const credential = await getPasskey(options, { mediation: 'conditional', signal: controller.signal });
+      if (this.conditional?.controller === controller) {
+        this.conditional = undefined;
+        await this.submitValues({ ...hiddenValues(step), [node.name]: credential });
+      }
+    } catch (error) {
+      if (this.conditional?.controller === controller) {
+        this.conditional = undefined;
+      }
+      const code = (error as PasskeyError).code;
+      if (code !== 'passkey_aborted' && code !== 'passkey_cancelled' && code !== 'passkey_unsupported') {
+        this.handleError(error);
+      }
+    }
+  }
+
+  private abortConditional(): void {
+    if (this.conditional) {
+      const { controller } = this.conditional;
+      this.conditional = undefined;
+      controller.abort();
+    }
+  }
+
+  private applyFocus(): void {
+    const target = this.focusAfterRender;
+    if (!target) {
+      return;
+    }
+    this.focusAfterRender = undefined;
+    let element: HTMLElement | null = null;
+    if (target === 'error') {
+      element = this.querySelector<HTMLElement>('input[aria-invalid="true"]');
+    } else if (target === 'step') {
+      element = this.querySelector<HTMLElement>(
+        'form input:not([type="hidden"]):not([type="checkbox"])',
+      );
+    }
+    element ??= this.querySelector<HTMLElement>('.oathid-title');
+    element?.focus();
+  }
+
+  private emit<T>(type: string, detail: T, cancelable = false): boolean {
+    return this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true, cancelable }));
+  }
+
+  /** The label key of the title. */
+  protected titleKey(): string {
+    return `title.${this.flow?.type ?? this.flowType ?? 'flow'}`;
+  }
+
+  private renderBanner(): TemplateResult | typeof nothing {
+    if (!this.banner?.text) {
+      return nothing;
+    }
+    return html`<p class="oathid-message oathid-message-error" role="alert">${this.banner.text}</p>`;
+  }
+
+  private renderTrace(): TemplateResult | typeof nothing {
+    const traceId = this.banner?.traceId;
+    return traceId ? html`<p class="oathid-trace">${this.t('label.trace_id')}: <span>${traceId}</span></p>` : nothing;
+  }
+
+  private renderLogo(): TemplateResult | typeof nothing {
+    const url = safeRedirect(this.theme?.logo_url ?? undefined);
+    if (!url) {
+      return nothing;
+    }
+    const alt = typeof this.theme?.logo_alt === 'string' ? this.theme.logo_alt : '';
+    return html`<img class="oathid-logo" src=${url} alt=${alt} />`;
+  }
+
+  private renderLegal(): TemplateResult | typeof nothing {
+    const links = (this.theme?.legal_links ?? []).filter((l) => safeRedirect(l.url));
+    if (!links.length) {
+      return nothing;
+    }
+    return html`<nav aria-label=${this.t('label.legal_links')}>
+      <ul class="oathid-legal">
+        ${links.map((l) => html`<li><a href=${safeRedirect(l.url)!}>${l.label ? this.t(l.label) : l.url}</a></li>`)}
+      </ul>
+    </nav>`;
+  }
+
+  private renderBody(): TemplateResult {
+    const t = this.t;
+    switch (this.status) {
+      case 'loading':
+        return html`<p class="oathid-text" role="status">${t('status.loading')}</p>`;
+      case 'ended':
+        return html`
+          ${this.endedText ? html`<p class="oathid-message oathid-message-error" role="alert">${t(this.endedText)}</p>` : nothing}
+          ${this.renderBanner()} ${this.renderTrace()}
+          <div class="oathid-actions">
+            <button type="button" class="oathid-button oathid-button-primary" @click=${() => void this.startAgain()}>
+              ${t('button.start_again')}
+            </button>
+          </div>
+        `;
+      case 'complete': {
+        const target = this.redirectTarget(this.flow?.result ?? null);
+        const sessionDone = this.flow?.result?.type === 'session';
+        return html`
+          <p class="oathid-message oathid-message-success" role="status">
+            ${t(sessionDone ? 'status.complete.session' : 'status.complete.default')}
+            ${target && !this.noRedirect ? html` ${t('status.redirect')}` : nothing}
+          </p>
+          ${target
+            ? html`<div class="oathid-actions">
+                <a class="oathid-button oathid-button-primary" href=${target}>${t('button.continue')}</a>
+              </div>`
+            : nothing}
+        `;
+      }
+      default: {
+        const step = this.flow!.step!;
+        return html`
+          <div class="oathid-messages">${this.renderBanner()} ${renderStepMessages(step.messages, t)}</div>
+          ${this.renderTrace()}
+          <form novalidate data-step=${step.name} aria-busy=${this.busy ? 'true' : 'false'} @submit=${this.onSubmit}>
+            ${renderNodes(step, {
+              idPrefix: this.idPrefix,
+              t,
+              busy: this.busy,
+              passkeySupported: this.passkeySupported,
+              onPasskey: (node) => void this.onPasskey(node),
+            })}
+          </form>
+          <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : ''}</p>
+        `;
+      }
+    }
+  }
+
+  protected override render(): TemplateResult {
+    return html`<div class="oathid-card">
+      ${this.renderLogo()}
+      <h1 class="oathid-title" tabindex="-1">${this.t(this.titleKey())}</h1>
+      ${this.renderBody()} ${this.renderLegal()}
+    </div>`;
+  }
+}
+
+/** `<oathid-sign-in>`: the sign-in screen. The `sign_in` flow also does registration. */
+export class OathIdSignInElement extends OathIdFlowElement {
+  constructor() {
+    super();
+    this.flowType = 'sign_in';
+  }
+}
+
+/** `<oathid-registration>`: the registration screen. */
+export class OathIdRegistrationElement extends OathIdFlowElement {
+  constructor() {
+    super();
+    this.flowType = 'registration';
+  }
+}
+
+/** `<oathid-verification>`: the verification screen for an email address or a phone number. */
+export class OathIdVerificationElement extends OathIdFlowElement {
+  constructor() {
+    super();
+    this.flowType = 'verification';
+  }
+}
