@@ -9,7 +9,7 @@ Status: release 1 (0.1.0 developer preview) is in progress. The repository is pr
 
 ## Workspace
 
-The repository root is a Yarn 4 workspace (record 0016). It contains the web parts of
+The repository root is one Yarn 4 workspace with one `yarn.lock` (records 0016 and 0017). It contains the web parts of
 OathId release 1.
 
 | Folder | Package | Contents |
@@ -26,7 +26,7 @@ Other folders:
 | `openapi/` | A copy of the OpenAPI documents of `oathid/oathid`. `openapi/SOURCE` gives the server commit of the copy. |
 | `scripts/` | TypeScript scripts: the type generator, the copy of the contract, the license check |
 | `test/ui/` | The Playwright tests of the UIs, with axe-core |
-| `test/e2e/`, `examples/sample-web/` | The end-to-end tests and the sample app. They are separate Yarn projects of the delivery stream, not members of the workspace. |
+| `test/e2e/`, `examples/sample-web/` | The end-to-end tests and the sample app of the delivery stream. They are members of the workspace (record 0017), but the root scripts `build`, `typecheck` and `test:unit` do not run in them. |
 
 The UIs use only the public APIs: the account app uses the Flow API, and the admin app
 uses the Admin API. The contract is the copy of the OpenAPI documents in `openapi/`.
