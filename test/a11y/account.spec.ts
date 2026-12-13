@@ -237,3 +237,23 @@ test.describe('error screen', () => {
     await expect(page.getByLabel('Email address')).toBeVisible();
   });
 });
+
+test.describe('small screens', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  for (const [path, fixture] of [
+    ['/sign-in?flow=flw_signin', signInIdentifier()],
+    ['/registration?flow=flw_reg', registration()],
+    ['/verification?flow=flw_ver', verification()],
+  ] as const) {
+    test(`${path.split('?')[0]} has no horizontal scroll at 320 px and no axe violations`, async ({ page }) => {
+      await mockApi(page, { get: (route) => route.fulfill(json(fixture)) });
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.locator('form')).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      await expectNoAxeViolations(page);
+    });
+  }
+});
