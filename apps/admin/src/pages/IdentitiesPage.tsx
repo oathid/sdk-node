@@ -23,6 +23,7 @@ export function IdentitiesPage({ tenantId }: { tenantId: string }) {
       cell: (i) => <a href={routeHref({ name: 'identity', tenantId, identityId: i.id })}>{identityLabel(i)}</a>,
     },
     { header: 'State', cell: (i) => formatValue(i.state) },
+    { header: 'Lock', cell: (i) => (i.lock ? `Locked until ${formatTime(i.lock.until)}` : 'Not locked') },
     { header: 'ID', cell: (i) => <code>{i.id}</code> },
     { header: 'Created', cell: (i) => <time dateTime={i.created_at}>{formatTime(i.created_at)}</time> },
     { header: 'Updated', cell: (i) => <time dateTime={i.updated_at}>{formatTime(i.updated_at)}</time> },

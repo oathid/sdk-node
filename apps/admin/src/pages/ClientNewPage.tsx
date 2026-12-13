@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import { api } from '../api/client';
-import type { ClientCreated, ClientType } from '../api/types';
+import type { ClientCreate, ClientWithSecret } from '../api/types';
 import { PageHeading, Properties, usePageTitle } from '../components/common';
 import { FormError } from '../components/FormError';
 import { CheckboxField, SelectField, TextAreaField, TextField } from '../components/fields';
 import { useCreateForm } from '../components/useCreateForm';
+import { authMethodLabel } from '../format';
 import { routeHref } from '../router';
+
+// The form offers two methods. private_key_jwt needs a JWKS, so the form leaves it out.
+type AuthMethod = 'none' | 'client_secret_basic';
 
 interface Values {
   name: string;
-  type: ClientType;
+  token_endpoint_auth_method: AuthMethod;
   redirect_uris: string;
+  allowed_origins: string;
   first_party: boolean;
 }
 
@@ -28,6 +33,28 @@ function invalidUri(value: string): boolean {
   } catch {
     return true;
   }
+}
+
+// An origin is a scheme, a host and an optional port, with no path.
+function invalidOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.origin === 'null' || url.origin !== value.replace(/\/$/, '');
+  } catch {
+    return true;
+  }
+}
+
+function toRequest(v: Values): ClientCreate {
+  const body: ClientCreate = {
+    name: v.name.trim(),
+    token_endpoint_auth_method: v.token_endpoint_auth_method,
+    redirect_uris: splitLines(v.redirect_uris),
+    first_party: v.first_party,
+  };
+  const origins = splitLines(v.allowed_origins);
+  if (origins.length) body.allowed_origins = origins;
+  return body;
 }
 
 function SecretPanel({ secret }: { secret: string }) {
@@ -60,27 +87,34 @@ function SecretPanel({ secret }: { secret: string }) {
 
 export function ClientNewPage({ tenantId }: { tenantId: string }) {
   usePageTitle('Create a client');
-  const form = useCreateForm<Values, ClientCreated>({
-    initial: { name: '', type: 'confidential', redirect_uris: '', first_party: false },
-    fields: ['name', 'type', 'redirect_uris', 'first_party'],
+  const form = useCreateForm<Values, ClientWithSecret>({
+    initial: {
+      name: '',
+      token_endpoint_auth_method: 'client_secret_basic',
+      redirect_uris: '',
+      allowed_origins: '',
+      first_party: false,
+    },
+    fields: ['name', 'token_endpoint_auth_method', 'redirect_uris', 'allowed_origins', 'first_party'],
     validate: (v) => {
-      const bad = splitLines(v.redirect_uris).find(invalidUri);
+      const badUri = splitLines(v.redirect_uris).find(invalidUri);
+      const badOrigin = splitLines(v.allowed_origins).find(invalidOrigin);
       return {
         ...(v.name.trim() === '' ? { name: 'Type a name.' } : {}),
-        ...(splitLines(v.redirect_uris).length === 0
-          ? { redirect_uris: 'Type one or more redirect URIs.' }
-          : bad
-            ? { redirect_uris: `This URI is not valid: ${bad}` }
-            : {}),
+        ...(badUri ? { redirect_uris: `This URI is not valid: ${badUri}` } : {}),
+        ...(badOrigin
+          ? { allowed_origins: `This origin is not valid: ${badOrigin}. Type a scheme, a host and an optional port only.` }
+          : {}),
       };
     },
-    pointers: { name: 'name', type: 'type', redirect_uris: 'redirect_uris', first_party: 'first_party' },
-    submit: (v, key) =>
-      api.createClient(
-        tenantId,
-        { name: v.name.trim(), type: v.type, redirect_uris: splitLines(v.redirect_uris), first_party: v.first_party },
-        key,
-      ),
+    pointers: {
+      name: 'name',
+      token_endpoint_auth_method: 'token_endpoint_auth_method',
+      redirect_uris: 'redirect_uris',
+      allowed_origins: 'allowed_origins',
+      first_party: 'first_party',
+    },
+    submit: (v, key) => api.createClient(tenantId, toRequest(v), key),
   });
   const created = form.result;
 
@@ -97,6 +131,7 @@ export function ClientNewPage({ tenantId }: { tenantId: string }) {
               ['Client ID', <code key="id">{created.id}</code>],
               ['Name', created.name ?? '—'],
               ['Type', created.type ?? '—'],
+              ['Client authentication', authMethodLabel(created.token_endpoint_auth_method)],
             ]}
           />
           {typeof created.client_secret === 'string' && created.client_secret && (
@@ -126,32 +161,40 @@ export function ClientNewPage({ tenantId }: { tenantId: string }) {
             autoComplete="off"
           />
           <SelectField
-            id="type"
-            label="Type"
-            value={form.values.type}
-            onChange={(value) => form.set('type')(value === 'public' ? 'public' : 'confidential')}
+            id="token_endpoint_auth_method"
+            label="Client authentication"
+            value={form.values.token_endpoint_auth_method}
+            onChange={(value) => form.set('token_endpoint_auth_method')(value === 'none' ? 'none' : 'client_secret_basic')}
             options={[
-              { value: 'confidential', label: 'Confidential (server application with a secret)' },
-              { value: 'public', label: 'Public (browser or mobile application, no secret)' },
+              { value: 'client_secret_basic', label: 'Client secret: confidential client' },
+              { value: 'none', label: 'None: public client with PKCE' },
             ]}
             required
-            error={form.errors.type}
+            hint="With a client secret, the API shows the secret one time after you create the client."
+            error={form.errors.token_endpoint_auth_method}
           />
           <TextAreaField
             id="redirect_uris"
             label="Redirect URIs"
             value={form.values.redirect_uris}
             onChange={form.set('redirect_uris')}
-            required
             hint="Type one URI on each line."
             error={form.errors.redirect_uris}
+          />
+          <TextAreaField
+            id="allowed_origins"
+            label="Allowed origins"
+            value={form.values.allowed_origins}
+            onChange={form.set('allowed_origins')}
+            hint="Type one origin on each line, for example https://app.example.com. The origins control CORS and the return_to of browser flows."
+            error={form.errors.allowed_origins}
           />
           <CheckboxField
             id="first_party"
             label="First-party client"
             checked={form.values.first_party}
             onChange={form.set('first_party')}
-            hint="Select this if your organization owns the application."
+            hint="Only a first-party client can start native flows and skip the consent screen."
             error={form.errors.first_party}
           />
           <FormError error={form.apiError} unmatched={form.unmatched} />

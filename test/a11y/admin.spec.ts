@@ -8,120 +8,210 @@ const API_KEY = 'oak_test_4f8a2c1e9b7d6a5f';
 const STORAGE_KEY = 'oathid.admin.apiKey';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// The fixtures follow the schemas of api/openapi/admin.yaml (draft 0.1.0).
+// Some fixtures have one field that is not in the schema, to test the "Other fields" view.
+
+const settings = {
+  access_token_ttl_seconds: 900,
+  refresh_token_ttl_seconds: 2592000,
+  session_ttl_seconds: 2592000,
+  flow_ttl_seconds: 900,
+  code_ttl_seconds: 600,
+  email_from: 'Acme <no-reply@acme.example.com>',
+  webauthn: { rp_id: 'id.acme.example.com', rp_name: 'Acme', origins: ['https://id.acme.example.com'] },
+  hooks: { before_registration: null, after_registration: null, before_token: null },
+};
+
 const tenants = [
   {
-    id: 'ten_acme01',
+    id: 'ten_01JACME',
     slug: 'acme',
     name: 'Acme Corp',
-    issuer: 'https://id.example.com/acme',
+    domain: 'id.acme.example.com',
+    issuer: 'https://id.acme.example.com',
+    ui_url: 'https://login.acme.example.com',
+    settings,
     created_at: '2026-11-01T09:00:00Z',
+    updated_at: '2026-11-20T09:00:00Z',
     region: 'eu-west-1',
   },
   {
-    id: 'ten_globex02',
+    id: 'ten_01JGLOBEX',
     slug: 'globex',
     name: 'Globex',
-    issuer: 'https://id.example.com/globex',
+    domain: null,
+    issuer: 'https://id.example.com/t/globex',
+    ui_url: 'https://id.example.com/t/globex',
+    settings,
     created_at: '2026-11-15T14:30:00Z',
+    updated_at: '2026-11-15T14:30:00Z',
   },
 ];
 
+const clientDefaults = {
+  post_logout_redirect_uris: [] as string[],
+  allowed_origins: [] as string[],
+  grant_types: ['authorization_code', 'refresh_token'],
+  scopes: ['openid', 'profile', 'email', 'offline_access'],
+  jwks: null,
+  id_token_signed_response_alg: 'RS256',
+  theme_id: null,
+};
+
 const clients = [
   {
+    ...clientDefaults,
     id: 'cli_web01',
     name: 'Acme web shop',
     type: 'confidential',
-    redirect_uris: ['https://shop.example.com/callback', 'https://shop.example.com/silent'],
-    grant_types: ['authorization_code', 'refresh_token'],
+    token_endpoint_auth_method: 'client_secret_basic',
     first_party: true,
+    redirect_uris: ['https://shop.example.com/callback', 'https://shop.example.com/silent'],
+    post_logout_redirect_uris: ['https://shop.example.com/signed-out'],
+    allowed_origins: ['https://shop.example.com'],
     created_at: '2026-11-02T10:00:00Z',
-    token_lifetime_seconds: 900,
+    updated_at: '2026-11-02T10:00:00Z',
+    software_statement: 'future-field',
   },
   {
+    ...clientDefaults,
     id: 'cli_spa02',
     name: 'Acme mobile app',
     type: 'public',
-    redirect_uris: ['com.example.app:/callback'],
-    grant_types: ['authorization_code'],
+    token_endpoint_auth_method: 'none',
     first_party: true,
+    redirect_uris: ['com.example.app:/callback'],
     created_at: '2026-11-03T11:00:00Z',
+    updated_at: '2026-11-03T11:00:00Z',
   },
   {
+    ...clientDefaults,
     id: 'cli_partner03',
     name: 'Partner portal',
     type: 'confidential',
+    token_endpoint_auth_method: 'client_secret_basic',
+    first_party: false,
     redirect_uris: ['https://partner.example.org/cb'],
     grant_types: ['authorization_code'],
-    first_party: false,
     created_at: '2026-11-04T12:00:00Z',
+    updated_at: '2026-11-04T12:00:00Z',
   },
 ];
 
 const identities = [
   {
-    id: 'idn_ada01',
+    id: 'idn_01JADA',
+    schema_id: 'sch_default',
     state: 'active',
     traits: { email: 'ada@example.com', name: 'Ada Lovelace' },
+    identifiers: [{ type: 'email', value: 'ada@example.com', verified: true, verified_at: '2026-11-05T08:10:00Z' }],
+    lock: null,
     created_at: '2026-11-05T08:00:00Z',
     updated_at: '2026-12-01T08:00:00Z',
     metadata_public: { plan: 'pro' },
   },
   {
-    id: 'idn_alan02',
-    state: 'inactive',
+    id: 'idn_01JALAN',
+    schema_id: 'sch_default',
+    state: 'active',
     traits: { email: 'alan@example.com' },
+    identifiers: [{ type: 'email', value: 'alan@example.com', verified: false, verified_at: null }],
+    lock: { cause: 'code_guessing', until: '2026-12-13T12:00:00Z' },
     created_at: '2026-11-06T08:00:00Z',
-    updated_at: '2026-11-06T08:00:00Z',
+    updated_at: '2026-12-13T11:00:00Z',
   },
 ];
 
 const credentials = [
   {
-    id: 'crd_pw01',
-    type: 'password',
-    identifiers: ['ada@example.com'],
+    id: 'crd_01JPK1',
+    type: 'passkey',
+    name: 'MacBook Touch ID',
+    aaguid: 'adce0002-35bc-c60a-648b-0b25f1f05503',
+    transports: ['internal', 'hybrid'],
+    backed_up: true,
     created_at: '2026-11-05T08:00:00Z',
-    updated_at: '2026-11-05T08:00:00Z',
+    last_used_at: '2026-12-01T08:00:00Z',
   },
   {
-    id: 'crd_pk02',
+    id: 'crd_01JPK2',
     type: 'passkey',
-    identifiers: ['ada@example.com'],
+    name: null,
+    aaguid: null,
+    transports: ['usb'],
+    backed_up: false,
     created_at: '2026-11-20T08:00:00Z',
-    updated_at: '2026-11-20T08:00:00Z',
+    last_used_at: null,
+  },
+];
+
+const sessions = [
+  {
+    id: 'ses_01JS1',
+    identity_id: 'idn_01JADA',
+    amr: ['webauthn'],
+    acr: 'aal2',
+    authenticated_at: '2026-12-01T08:00:00Z',
+    expires_at: '2099-12-31T08:00:00Z',
+    revoked_at: null,
+    revoke_cause: null,
+    ip_address: '203.0.113.7',
+    user_agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Safari/605.1.15',
+    created_at: '2026-12-01T08:00:00Z',
+  },
+  {
+    id: 'ses_01JS2',
+    identity_id: 'idn_01JADA',
+    amr: ['otp'],
+    acr: 'aal1',
+    authenticated_at: '2026-11-20T08:00:00Z',
+    expires_at: '2099-12-20T08:00:00Z',
+    revoked_at: '2026-11-21T08:00:00Z',
+    revoke_cause: 'refresh_token_reuse',
+    ip_address: null,
+    user_agent: null,
+    created_at: '2026-11-20T08:00:00Z',
   },
 ];
 
 const auditEvents = [
   {
-    id: 'evt_0001',
+    id: 'aud_01JE1',
     time: '2026-12-01T09:00:00Z',
     action: 'client.created',
-    actor: { type: 'api_key', id: 'oak_admin01' },
+    actor: { type: 'api_key', id: 'key_01JF6Y' },
     target: { type: 'client', id: 'cli_web01' },
-    outcome: 'success',
-    data: { name: 'Acme web shop' },
+    cause_codes: [],
+    details: { name: 'Acme web shop' },
+    ip_address: '198.51.100.4',
+    trace_id: 'trc_01JE1',
   },
   {
-    id: 'evt_0002',
+    id: 'aud_01JE2',
     time: '2026-12-01T09:05:00Z',
-    action: 'identity.signed_in',
-    actor: { type: 'identity', id: 'idn_ada01' },
-    target: { type: 'session', id: 'ses_01' },
-    outcome: 'success',
+    action: 'identity.created',
+    actor: { type: 'system', id: null },
+    target: { type: 'identity', id: 'idn_01JADA' },
+    cause_codes: [],
+    details: {},
+    ip_address: null,
+    trace_id: null,
   },
   {
-    id: 'evt_0003',
+    id: 'aud_01JE3',
     time: '2026-12-01T09:06:00Z',
-    action: 'identity.sign_in_failed',
-    actor: 'idn_alan02',
-    target: 'idn_alan02',
-    outcome: 'failure',
+    action: 'risk.decision',
+    actor: { type: 'anonymous', id: null },
+    target: { type: 'identity', id: 'idn_01JALAN' },
+    cause_codes: ['code_guessing', 'velocity_ip'],
+    details: { decision: 'lock' },
+    ip_address: '203.0.113.99',
+    trace_id: 'trc_01JE3',
   },
 ];
 
 function problem(status: number, title: string, code: string, extra: Record<string, unknown> = {}) {
-  return { type: 'about:blank', title, status, code, trace_id: `trc_${code}_7f3a`, ...extra };
+  return { type: `https://docs.oathid.dev/errors/${code}`, title, status, code, trace_id: `trc_${code}_7f3a`, ...extra };
 }
 
 interface Recorded {
@@ -184,18 +274,47 @@ async function mockApi(page: Page, overrides: Override[] = []): Promise<Recorded
 
     if (method === 'POST') {
       const body = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
-      if (parts.length === 1) return fulfill(route, 201, { id: 'ten_new03', created_at: '2026-12-13T10:00:00Z', ...body });
-      if (collection === 'clients') {
+      const now = '2026-12-13T10:00:00Z';
+      if (parts.length === 1) {
+        const domain = typeof body.domain === 'string' ? body.domain : null;
+        const issuer = typeof body.issuer === 'string' ? body.issuer : `https://${domain}`;
         return fulfill(route, 201, {
-          id: 'cli_new04',
-          created_at: '2026-12-13T10:00:00Z',
-          grant_types: ['authorization_code'],
+          id: 'ten_01JNEW',
+          domain,
+          issuer,
+          ui_url: typeof body.ui_url === 'string' ? body.ui_url : issuer,
+          settings,
+          created_at: now,
+          updated_at: now,
           ...body,
-          client_secret: 'ocs_s3cr3t_9d8c7b6a5f4e3d2c',
+        });
+      }
+      if (collection === 'clients') {
+        const secret = body.token_endpoint_auth_method === 'client_secret_basic';
+        return fulfill(route, 201, {
+          ...clientDefaults,
+          id: 'cli_new04',
+          type: secret ? 'confidential' : 'public',
+          first_party: false,
+          redirect_uris: [],
+          created_at: now,
+          updated_at: now,
+          ...body,
+          ...(secret ? { client_secret: 'ocs_s3cr3t_9d8c7b6a5f4e3d2c' } : {}),
         });
       }
       if (collection === 'identities') {
-        return fulfill(route, 201, { id: 'idn_new03', state: 'active', created_at: '2026-12-13T10:00:00Z', ...body });
+        const traits = (body.traits ?? {}) as Record<string, unknown>;
+        return fulfill(route, 201, {
+          id: 'idn_01JNEW',
+          schema_id: 'sch_default',
+          state: 'active',
+          traits,
+          identifiers: [{ type: 'email', value: String(traits.email), verified: false, verified_at: null }],
+          lock: null,
+          created_at: now,
+          updated_at: now,
+        });
       }
     }
 
@@ -218,8 +337,7 @@ async function mockApi(page: Page, overrides: Override[] = []): Promise<Recorded
         return identity ? fulfill(route, 200, identity) : fulfill(route, 404, problem(404, 'The identity does not exist.', 'not_found'));
       }
       if (collection === 'identities' && sub === 'credentials') return fulfill(route, 200, { data: credentials, next_cursor: null });
-      // The sessions list is not in the API yet. The page must tolerate the 404.
-      if (collection === 'identities' && sub === 'sessions') return fulfill(route, 404, problem(404, 'Not found.', 'not_found'));
+      if (collection === 'identities' && sub === 'sessions') return fulfill(route, 200, { data: sessions, next_cursor: null });
       if (collection === 'audit-events') {
         const action = url.searchParams.get('action');
         const found = action ? auditEvents.filter((e) => e.action === action) : auditEvents;
@@ -350,11 +468,14 @@ test.describe('signed in', () => {
 
   test('tenant read page', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01');
+    await page.goto('/#/tenants/ten_01JACME');
     await expect(h1(page, 'Acme Corp')).toBeVisible();
-    await expect(page.getByText('https://id.example.com/acme')).toBeVisible();
+    await expect(page.getByText('https://id.acme.example.com', { exact: true })).toBeVisible();
+    await expect(page.getByText('https://login.acme.example.com')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.locator('pre.json').first()).toContainText('access_token_ttl_seconds');
     await expect(page.getByRole('heading', { name: 'Other fields' })).toBeVisible();
-    await expect(page.locator('pre.json')).toContainText('eu-west-1');
+    await expect(page.locator('pre.json').last()).toContainText('eu-west-1');
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav.getByRole('link', { name: 'Clients' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
@@ -364,7 +485,7 @@ test.describe('signed in', () => {
 
   test('clients list with load more', async ({ page }) => {
     const requests = await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/clients');
+    await page.goto('/#/tenants/ten_01JACME/clients');
     await expect(h1(page, 'Clients')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Acme web shop' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Partner portal' })).toHaveCount(0);
@@ -375,25 +496,31 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Load more clients' }).click();
     await expect(page.getByRole('link', { name: 'Partner portal' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Load more clients' })).toHaveCount(0);
-    expect(requests.some((r) => r.path === '/tenants/ten_acme01/clients' && r.query.get('cursor') === '2')).toBe(true);
+    expect(requests.some((r) => r.path === '/tenants/ten_01JACME/clients' && r.query.get('cursor') === '2')).toBe(true);
     await expectNoAxeViolations(page);
   });
 
   test('client read page', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/clients/cli_web01');
+    await page.goto('/#/tenants/ten_01JACME/clients/cli_web01');
     await expect(h1(page, 'Acme web shop')).toBeVisible();
     await expect(page.getByText('https://shop.example.com/callback')).toBeVisible();
-    await expect(page.locator('pre.json')).toContainText('token_lifetime_seconds');
+    await expect(page.getByText('Client secret (HTTP Basic)')).toBeVisible();
+    await expect(page.getByText('https://shop.example.com/signed-out')).toBeVisible();
+    await expect(page.getByText('https://shop.example.com', { exact: true })).toBeVisible();
+    await expect(page.getByText('offline_access')).toBeVisible();
+    await expect(page.getByText('refresh_token', { exact: true })).toBeVisible();
+    await expect(page.locator('pre.json')).toContainText('software_statement');
     await expectNoAxeViolations(page);
   });
 
   test('identities list with search', async ({ page }) => {
     const requests = await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/identities');
+    await page.goto('/#/tenants/ten_01JACME/identities');
     await expect(h1(page, 'Identities')).toBeVisible();
     await expect(page.getByRole('link', { name: 'ada@example.com' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'alan@example.com' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Locked until 2026-12-13 12:00:00 UTC' })).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByLabel('Identifier').fill('alan@example.com');
@@ -404,13 +531,24 @@ test.describe('signed in', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('identity read page tolerates a missing sessions list', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/identities/idn_ada01');
+  test('identity read page', async ({ page }) => {
+    const requests = await mockApi(page);
+    await page.goto('/#/tenants/ten_01JACME/identities/idn_01JADA');
     await expect(h1(page, 'ada@example.com')).toBeVisible();
+    await expect(page.getByText('Not locked')).toBeVisible();
+    await expect(page.getByText('sch_default')).toBeVisible();
+    const identifiersTable = page.getByRole('table', { name: 'Identifiers' });
+    await expect(identifiersTable.getByRole('cell', { name: 'ada@example.com' })).toBeVisible();
+    await expect(identifiersTable.getByRole('cell', { name: 'Yes' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Credentials' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'passkey' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Sessions' })).toHaveCount(0);
+    await expect(page.getByRole('cell', { name: 'MacBook Touch ID' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'internal, hybrid' })).toBeVisible();
+    const sessionsTable = page.getByRole('table', { name: 'Sessions' });
+    await expect(sessionsTable.getByRole('cell', { name: 'Active' })).toBeVisible();
+    await expect(sessionsTable.getByRole('cell', { name: 'Revoked (refresh_token_reuse)' })).toBeVisible();
+    await expect(sessionsTable.getByRole('cell', { name: '203.0.113.7' })).toBeVisible();
+    const sessionsRequest = requests.find((r) => r.path.endsWith('/sessions'));
+    expect(sessionsRequest?.query.get('active')).toBe('false');
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.locator('pre.json').first()).toContainText('Ada Lovelace');
     await expect(page.getByRole('heading', { name: 'Other fields' })).toBeVisible();
@@ -418,18 +556,33 @@ test.describe('signed in', () => {
     await expectKeyboardFocusVisible(page);
   });
 
+  test('identity read page shows a lock and tolerates a missing sessions list', async ({ page }) => {
+    await mockApi(page, [{ path: /\/sessions$/, status: 404, body: problem(404, 'Not found.', 'not_found') }]);
+    await page.goto('/#/tenants/ten_01JACME/identities/idn_01JALAN');
+    await expect(h1(page, 'alan@example.com')).toBeVisible();
+    await expect(page.getByText('Locked until 2026-12-13 12:00:00 UTC. Cause: code_guessing.')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Credentials' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sessions' })).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
   test('audit events list with filters', async ({ page }) => {
     const requests = await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/audit-events');
+    await page.goto('/#/tenants/ten_01JACME/audit-events');
     await expect(h1(page, 'Audit events')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Audit events' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'identity.sign_in_failed' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'risk.decision' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'code_guessing velocity_ip' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'api_key key_01JF6Y' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'system', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'aud_01JE3' })).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByLabel('Action').fill('client.created');
     await page.getByLabel('Since (UTC)').fill('2026-12-01T08:00');
     await page.getByRole('button', { name: 'Apply filters' }).click();
-    await expect(page.getByRole('cell', { name: 'identity.sign_in_failed' })).toHaveCount(0);
+    await expect(page.getByRole('cell', { name: 'risk.decision' })).toHaveCount(0);
     await expect(page.getByRole('cell', { name: 'client.created' })).toBeVisible();
     const filtered = requests.find((r) => r.query.get('action') === 'client.created');
     expect(filtered?.query.get('since')).toBe('2026-12-01T08:00:00.000Z');
@@ -455,7 +608,7 @@ test.describe('signed in', () => {
 
   test('a 404 read page shows an error', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/clients/cli_missing');
+    await page.goto('/#/tenants/ten_01JACME/clients/cli_missing');
     await expect(page.getByRole('alert')).toContainText('The client does not exist.');
     await expectNoAxeViolations(page);
   });
@@ -464,7 +617,7 @@ test.describe('signed in', () => {
     await mockApi(page, [
       { path: /\/clients$/, status: 401, body: problem(401, 'The API key is revoked.', 'unauthenticated') },
     ]);
-    await page.goto('/#/tenants/ten_acme01/clients');
+    await page.goto('/#/tenants/ten_01JACME/clients');
     await expect(h1(page, 'Sign in')).toBeVisible();
     await expect(page).toHaveURL(/#\/sign-in$/);
     await expect(page.getByRole('status')).toContainText('Sign in again.');
@@ -508,8 +661,18 @@ test.describe('create forms', () => {
     await expect(slug).toHaveAttribute('aria-describedby', /slug-error/);
     await expect(slug).toBeFocused();
     await expect(page.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
+    // The document requires an issuer when the tenant has no domain.
+    await expect(page.getByLabel('Issuer URL')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Domain')).not.toHaveAttribute('aria-invalid', 'true');
     expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
     await expectNoAxeViolations(page);
+
+    await page.getByLabel('Slug').fill('Not_A_Slug');
+    await page.getByLabel('UI URL').fill('login.example.com');
+    await page.getByRole('button', { name: 'Create tenant' }).click();
+    await expect(page.getByText('Use 2 to 63 lowercase letters, digits and hyphens. Start with a letter or a digit.')).toBeVisible();
+    await expect(page.getByLabel('UI URL')).toHaveAttribute('aria-invalid', 'true');
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
   });
 
   test('create tenant sends an Idempotency-Key and shows the result', async ({ page }) => {
@@ -517,16 +680,36 @@ test.describe('create forms', () => {
     await page.goto('/#/tenants/new');
     await page.getByLabel('Slug').fill('initech');
     await page.getByLabel('Name').fill('Initech');
+    await page.getByLabel('Domain').fill('id.initech.example.com');
     await page.getByRole('button', { name: 'Create tenant' }).click();
     await expect(page.getByRole('heading', { name: 'The tenant is created.' })).toBeFocused();
-    await expect(page.getByRole('link', { name: 'Open the tenant' })).toHaveAttribute('href', '#/tenants/ten_new03');
+    await expect(page.getByRole('link', { name: 'Open the tenant' })).toHaveAttribute('href', '#/tenants/ten_01JNEW');
+    await expect(page.getByText('https://id.initech.example.com')).toBeVisible();
 
     const post = requests.find((r) => r.method === 'POST');
     expect(post?.path).toBe('/tenants');
     expect(post?.headers['idempotency-key']).toMatch(UUID);
     expect(post?.headers['authorization']).toBe(`Bearer ${API_KEY}`);
-    expect(post?.body).toEqual({ slug: 'initech', name: 'Initech' });
+    expect(post?.body).toEqual({ slug: 'initech', name: 'Initech', domain: 'id.initech.example.com' });
     await expectNoAxeViolations(page);
+  });
+
+  test('create tenant without a domain sends the issuer and the UI URL', async ({ page }) => {
+    const requests = await mockApi(page);
+    await page.goto('/#/tenants/new');
+    await page.getByLabel('Slug').fill('hooli');
+    await page.getByLabel('Name').fill('Hooli');
+    await page.getByLabel('Issuer URL').fill('https://id.example.com/t/hooli');
+    await page.getByLabel('UI URL').fill('https://login.example.com/hooli');
+    await page.getByRole('button', { name: 'Create tenant' }).click();
+    await expect(page.getByRole('heading', { name: 'The tenant is created.' })).toBeFocused();
+    const post = requests.find((r) => r.method === 'POST');
+    expect(post?.body).toEqual({
+      slug: 'hooli',
+      name: 'Hooli',
+      issuer: 'https://id.example.com/t/hooli',
+      ui_url: 'https://login.example.com/hooli',
+    });
   });
 
   test('create tenant maps problem pointers to fields, with one key per attempt', async ({ page }) => {
@@ -534,22 +717,23 @@ test.describe('create forms', () => {
       {
         method: 'POST',
         path: /^\/tenants$/,
-        status: 422,
-        body: problem(422, 'The request has validation errors.', 'validation_failed', {
-          errors: [{ pointer: '/slug', code: 'conflict' }],
+        status: 400,
+        body: problem(400, 'The request is not valid.', 'validation_failed', {
+          errors: [{ pointer: '/slug', code: 'reserved', detail: 'This slug is reserved.' }],
         }),
       },
     ]);
     await page.goto('/#/tenants/new');
-    await page.getByLabel('Slug').fill('acme');
-    await page.getByLabel('Name').fill('Acme again');
+    await page.getByLabel('Slug').fill('admin');
+    await page.getByLabel('Name').fill('Admin');
+    await page.getByLabel('Domain').fill('admin.example.com');
     await page.getByRole('button', { name: 'Create tenant' }).click();
     const slug = page.getByLabel('Slug');
     await expect(slug).toHaveAttribute('aria-invalid', 'true');
     await expect(slug).toBeFocused();
-    await expect(page.getByText('This value is already in use.')).toBeVisible();
+    await expect(page.getByText('This slug is reserved. (reserved)')).toBeVisible();
     const alert = page.getByRole('alert');
-    await expect(alert).toContainText('The request has validation errors.');
+    await expect(alert).toContainText('The request is not valid.');
     await expect(alert).toContainText('validation_failed');
     await expect(alert).toContainText('trc_validation_failed_7f3a');
     await expect(page.getByLabel('Name')).not.toHaveAttribute('aria-invalid', 'true');
@@ -563,16 +747,18 @@ test.describe('create forms', () => {
     expect(keys[0]).not.toBe(keys[1]);
   });
 
-  test('create client shows the secret one time', async ({ page }) => {
+  test('create client with a client secret shows the secret one time', async ({ page }) => {
     const requests = await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/clients/new');
+    await page.goto('/#/tenants/ten_01JACME/clients/new');
     await expect(h1(page, 'Create a client')).toBeVisible();
+    await expect(page.getByLabel('Type')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
 
     await page.getByLabel('Name').fill('Billing service');
-    await page.getByLabel('Type').selectOption('public');
+    await expect(page.getByLabel('Client authentication')).toHaveValue('client_secret_basic');
     await page.getByLabel('Redirect URIs').fill('https://billing.example.com/cb\n\nhttps://billing.example.com/cb2\n');
+    await page.getByLabel('Allowed origins').fill('https://billing.example.com\nhttp://localhost:3000\n');
     await page.getByLabel('First-party client').check();
     await page.getByRole('button', { name: 'Create client' }).click();
     await expect(page.getByRole('heading', { name: 'The client is created.' })).toBeFocused();
@@ -580,42 +766,91 @@ test.describe('create forms', () => {
     await expect(page.getByText('Copy the client secret now.')).toBeVisible();
 
     const post = requests.find((r) => r.method === 'POST');
-    expect(post?.path).toBe('/tenants/ten_acme01/clients');
+    expect(post?.path).toBe('/tenants/ten_01JACME/clients');
     expect(post?.headers['idempotency-key']).toMatch(UUID);
     expect(post?.body).toEqual({
       name: 'Billing service',
-      type: 'public',
+      token_endpoint_auth_method: 'client_secret_basic',
       redirect_uris: ['https://billing.example.com/cb', 'https://billing.example.com/cb2'],
+      allowed_origins: ['https://billing.example.com', 'http://localhost:3000'],
       first_party: true,
+    });
+    expect(post?.body).not.toHaveProperty('type');
+    await expectNoAxeViolations(page);
+  });
+
+  test('create public client sends the method none and gets no secret', async ({ page }) => {
+    const requests = await mockApi(page);
+    await page.goto('/#/tenants/ten_01JACME/clients/new');
+    await page.getByLabel('Name').fill('Single-page app');
+    await page.getByLabel('Client authentication').selectOption('none');
+    await page.getByLabel('Redirect URIs').fill('https://spa.example.com/cb');
+    await page.getByRole('button', { name: 'Create client' }).click();
+    await expect(page.getByRole('heading', { name: 'The client is created.' })).toBeFocused();
+    await expect(page.getByText('Copy the client secret now.')).toHaveCount(0);
+    await expect(page.getByText('None (public client with PKCE)')).toBeVisible();
+    const post = requests.find((r) => r.method === 'POST');
+    expect(post?.body).toEqual({
+      name: 'Single-page app',
+      token_endpoint_auth_method: 'none',
+      redirect_uris: ['https://spa.example.com/cb'],
+      first_party: false,
     });
     await expectNoAxeViolations(page);
   });
 
-  test('create client validates the redirect URIs', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/clients/new');
+  test('create client validates the redirect URIs and the origins', async ({ page }) => {
+    const requests = await mockApi(page);
+    await page.goto('/#/tenants/ten_01JACME/clients/new');
     await page.getByLabel('Name').fill('Bad client');
     await page.getByLabel('Redirect URIs').fill('not a uri');
+    await page.getByLabel('Allowed origins').fill('https://app.example.com/path');
     await page.getByRole('button', { name: 'Create client' }).click();
     const uris = page.getByLabel('Redirect URIs');
     await expect(uris).toHaveAttribute('aria-invalid', 'true');
     await expect(uris).toBeFocused();
+    await expect(page.getByLabel('Allowed origins')).toHaveAttribute('aria-invalid', 'true');
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0);
     await expectNoAxeViolations(page);
   });
 
   test('create identity sends the email as a trait', async ({ page }) => {
     const requests = await mockApi(page);
-    await page.goto('/#/tenants/ten_acme01/identities/new');
+    await page.goto('/#/tenants/ten_01JACME/identities/new');
     await expect(h1(page, 'Create an identity')).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByLabel('Email address').fill('grace@example.com');
     await page.getByRole('button', { name: 'Create identity' }).click();
     await expect(page.getByRole('heading', { name: 'The identity is created.' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Open the identity' })).toHaveAttribute(
+      'href',
+      '#/tenants/ten_01JACME/identities/idn_01JNEW',
+    );
     const post = requests.find((r) => r.method === 'POST');
-    expect(post?.path).toBe('/tenants/ten_acme01/identities');
+    expect(post?.path).toBe('/tenants/ten_01JACME/identities');
     expect(post?.headers['idempotency-key']).toMatch(UUID);
     expect(post?.body).toEqual({ traits: { email: 'grace@example.com' } });
+    await expectNoAxeViolations(page);
+  });
+
+  test('create identity maps 409 identifier_taken to the email field', async ({ page }) => {
+    await mockApi(page, [
+      {
+        method: 'POST',
+        path: /\/identities$/,
+        status: 409,
+        body: problem(409, 'The identifier is taken.', 'identifier_taken'),
+      },
+    ]);
+    await page.goto('/#/tenants/ten_01JACME/identities/new');
+    await page.getByLabel('Email address').fill('ada@example.com');
+    await page.getByRole('button', { name: 'Create identity' }).click();
+    const email = page.getByLabel('Email address');
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    await expect(email).toBeFocused();
+    await expect(page.getByText('Another identity has this email address.')).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('identifier_taken');
     await expectNoAxeViolations(page);
   });
 
@@ -624,18 +859,18 @@ test.describe('create forms', () => {
       {
         method: 'POST',
         path: /\/identities$/,
-        status: 422,
-        body: problem(422, 'The request has validation errors.', 'validation_failed', {
-          errors: [{ pointer: '/traits/email', code: 'conflict' }],
+        status: 400,
+        body: problem(400, 'The request is not valid.', 'validation_failed', {
+          errors: [{ pointer: '/traits/email', code: 'format', detail: 'The value is not an email address.' }],
         }),
       },
     ]);
-    await page.goto('/#/tenants/ten_acme01/identities/new');
-    await page.getByLabel('Email address').fill('ada@example.com');
+    await page.goto('/#/tenants/ten_01JACME/identities/new');
+    await page.getByLabel('Email address').fill('ada@example');
     await page.getByRole('button', { name: 'Create identity' }).click();
     const email = page.getByLabel('Email address');
     await expect(email).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByText('This value is already in use.')).toBeVisible();
+    await expect(page.getByText('The value is not an email address. (format)')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

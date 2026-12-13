@@ -178,8 +178,8 @@ export function CheckboxField({ id, label, checked, onChange, hint, error }: Che
   );
 }
 
-/** Change a validation error code to a short sentence. */
-export function fieldErrorText(code: string): string {
+/** Change a validation error code to a short sentence. Use the detail of the API for other codes. */
+export function fieldErrorText(code: string, detail?: string): string {
   switch (code) {
     case 'required':
     case 'missing':
@@ -188,13 +188,14 @@ export function fieldErrorText(code: string): string {
     case 'duplicate':
     case 'already_exists':
     case 'taken':
+    case 'identifier_taken':
       return 'This value is already in use.';
     case 'too_long':
       return 'The value is too long.';
     case 'too_short':
       return 'The value is too short.';
     default:
-      return `The value is not valid (${code}).`;
+      return detail ? `${detail} (${code})` : `The value is not valid (${code}).`;
   }
 }
 

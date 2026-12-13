@@ -10,6 +10,8 @@ interface CreateFormOptions<V, R> {
   /** Map JSON Pointer paths (without the first slash) to field ids. */
   pointers: Record<string, keyof V & string>;
   submit: (values: V, idempotencyKey: string) => Promise<R>;
+  /** Map a problem code without pointers, for example "identifier_taken", to a field and a text. */
+  problemFields?: Record<string, { field: keyof V & string; text: string }>;
 }
 
 export interface CreateForm<V, R> {
@@ -26,7 +28,7 @@ export interface CreateForm<V, R> {
 
 /** The state of a create form: values, errors, the submit and the result. */
 export function useCreateForm<V, R>(options: CreateFormOptions<V, R>): CreateForm<V, R> {
-  const { initial, fields, validate, pointers, submit } = options;
+  const { initial, fields, validate, pointers, submit, problemFields } = options;
   const [values, setValues] = useState<V>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof V & string, string>>>({});
   const [apiError, setApiError] = useState<AdminApiError | null>(null);
@@ -73,10 +75,12 @@ export function useCreateForm<V, R>(options: CreateFormOptions<V, R>): CreateFor
         const rest: string[] = [];
         for (const fieldError of error.fieldErrors) {
           const field = fieldOfPointer(fieldError.pointer, pointers);
-          const text = fieldErrorText(fieldError.code);
+          const text = fieldErrorText(fieldError.code, typeof fieldError.detail === 'string' ? fieldError.detail : undefined);
           if (field && !mapped[field]) mapped[field] = text;
           else if (!field) rest.push(`${fieldError.pointer || '/'}: ${text}`);
         }
+        const byCode = error.code ? problemFields?.[error.code] : undefined;
+        if (byCode && !mapped[byCode.field]) mapped[byCode.field] = byCode.text;
         setErrors(mapped as Partial<Record<keyof V & string, string>>);
         setUnmatched(rest);
         setApiError(error);

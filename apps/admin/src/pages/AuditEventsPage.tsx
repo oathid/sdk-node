@@ -29,7 +29,22 @@ const columns: Column<AuditEvent>[] = [
   { header: 'Action', cell: (e) => <code>{formatValue(e.action)}</code> },
   { header: 'Actor', cell: (e) => <span className="break">{formatValue(e.actor)}</span> },
   { header: 'Target', cell: (e) => <span className="break">{formatValue(e.target)}</span> },
-  { header: 'Outcome', cell: (e) => formatValue(e.outcome) },
+  {
+    header: 'Cause codes',
+    cell: (e) =>
+      Array.isArray(e.cause_codes) && e.cause_codes.length > 0 ? (
+        <ul className="plain-list">
+          {e.cause_codes.map((code) => (
+            <li key={code}>
+              <code>{code}</code>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        '—'
+      ),
+  },
+  { header: 'IP address', cell: (e) => formatValue(e.ip_address) },
   { header: 'ID', cell: (e) => <code>{e.id}</code> },
 ];
 
@@ -81,9 +96,9 @@ export function AuditEventsPage({ tenantId }: { tenantId: string }) {
       <PageHeading>Audit events</PageHeading>
       <p className="lead">Audit events record the changes and sign-in activity in this tenant.</p>
       <form className="filters filters-grid" onSubmit={apply} noValidate role="search" aria-label="Filter audit events">
-        <TextField id="actor" label="Actor" value={draft.actor} onChange={set('actor')} hint="For example, an identity ID." />
-        <TextField id="target" label="Target" value={draft.target} onChange={set('target')} hint="For example, a client ID." />
-        <TextField id="action" label="Action" value={draft.action} onChange={set('action')} hint="For example, client.created." />
+        <TextField id="actor" label="Actor" value={draft.actor} onChange={set('actor')} hint="The ID of the actor, for example an identity ID or an API key ID." />
+        <TextField id="target" label="Target" value={draft.target} onChange={set('target')} hint="The ID of the target resource." />
+        <TextField id="action" label="Action" value={draft.action} onChange={set('action')} hint="For example, identity.created." />
         <TextField id="since" label="Since (UTC)" type="datetime-local" value={draft.since} onChange={set('since')} />
         <TextField id="until" label="Until (UTC)" type="datetime-local" value={draft.until} onChange={set('until')} />
         <div className="form-actions">

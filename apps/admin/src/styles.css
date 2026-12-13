@@ -415,6 +415,11 @@ input[type='checkbox'] {
   white-space: nowrap;
 }
 
+/* Keep IDs and codes in one piece in tables. Long text in other cells wraps. */
+.data-table code {
+  overflow-wrap: normal;
+}
+
 .data-table td a {
   display: inline-block;
   min-height: 1.5rem;

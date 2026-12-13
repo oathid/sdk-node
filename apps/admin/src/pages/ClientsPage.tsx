@@ -3,7 +3,7 @@ import { usePagedList } from '../api/hooks';
 import type { Client } from '../api/types';
 import { ButtonLink, PageHeading, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
-import { formatBoolean, formatTime, formatValue } from '../format';
+import { authMethodLabel, formatBoolean, formatTime, formatValue } from '../format';
 import { routeHref } from '../router';
 
 export function ClientsPage({ tenantId }: { tenantId: string }) {
@@ -18,6 +18,7 @@ export function ClientsPage({ tenantId }: { tenantId: string }) {
       cell: (c) => <a href={routeHref({ name: 'client', tenantId, clientId: c.id })}>{c.name || c.id}</a>,
     },
     { header: 'Type', cell: (c) => formatValue(c.type) },
+    { header: 'Authentication', cell: (c) => authMethodLabel(c.token_endpoint_auth_method) },
     { header: 'First party', cell: (c) => formatBoolean(c.first_party) },
     { header: 'ID', cell: (c) => <code>{c.id}</code> },
     { header: 'Created', cell: (c) => <time dateTime={c.created_at}>{formatTime(c.created_at)}</time> },

@@ -3,7 +3,7 @@ import type {
   AuditEvent,
   Client,
   ClientCreate,
-  ClientCreated,
+  ClientWithSecret,
   Credential,
   Identity,
   IdentityCreate,
@@ -167,7 +167,7 @@ export const api = {
   getClient: (tenantId: string, clientId: string, signal?: AbortSignal) =>
     apiRequest<Client>(`/tenants/${seg(tenantId)}/clients/${seg(clientId)}`, { signal }),
   createClient: (tenantId: string, body: ClientCreate, idempotencyKey: string) =>
-    apiRequest<ClientCreated>(`/tenants/${seg(tenantId)}/clients`, { method: 'POST', body, idempotencyKey }),
+    apiRequest<ClientWithSecret>(`/tenants/${seg(tenantId)}/clients`, { method: 'POST', body, idempotencyKey }),
 
   listIdentities: (tenantId: string, query: ListQuery, signal?: AbortSignal) =>
     apiRequest<ListResponse<Identity>>(`/tenants/${seg(tenantId)}/identities`, { query, signal }),
@@ -176,15 +176,16 @@ export const api = {
   createIdentity: (tenantId: string, body: IdentityCreate, idempotencyKey: string) =>
     apiRequest<Identity>(`/tenants/${seg(tenantId)}/identities`, { method: 'POST', body, idempotencyKey }),
   listCredentials: (tenantId: string, identityId: string, signal?: AbortSignal) =>
-    apiRequest<ListResponse<Credential> | Credential[]>(
+    apiRequest<ListResponse<Credential>>(
       `/tenants/${seg(tenantId)}/identities/${seg(identityId)}/credentials`,
       { signal },
     ),
+  // The API returns only active sessions by default. The read page shows all, with a status.
   listSessions: (tenantId: string, identityId: string, signal?: AbortSignal) =>
-    apiRequest<ListResponse<Session> | Session[]>(
-      `/tenants/${seg(tenantId)}/identities/${seg(identityId)}/sessions`,
-      { signal },
-    ),
+    apiRequest<ListResponse<Session>>(`/tenants/${seg(tenantId)}/identities/${seg(identityId)}/sessions`, {
+      query: { limit: PAGE_SIZE, active: 'false' },
+      signal,
+    }),
 
   listAuditEvents: (tenantId: string, query: ListQuery, signal?: AbortSignal) =>
     apiRequest<ListResponse<AuditEvent>>(`/tenants/${seg(tenantId)}/audit-events`, { query, signal }),

@@ -21,6 +21,8 @@ export function IdentityNewPage({ tenantId }: { tenantId: string }) {
           ? { email: 'Type a valid email address, for example name@example.com.' }
           : {},
     pointers: { 'traits/email': 'email', traits: 'email' },
+    // The API sends 409 identifier_taken when another identity has this email address.
+    problemFields: { identifier_taken: { field: 'email', text: 'Another identity has this email address.' } },
     submit: (v, key) => api.createIdentity(tenantId, { traits: { email: v.email.trim() } }, key),
   });
   const created = form.result;
