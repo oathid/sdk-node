@@ -1,6 +1,6 @@
 {
   "name": "@oathid/flow",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "The TypeScript flow SDK of OathId: flows, passkeys, PKCE and typed errors. It contains no UI.",
   "license": "Apache-2.0",
   "repository": {

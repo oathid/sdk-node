@@ -89,6 +89,21 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
 the file list of each package (`yarn pack --dry-run`). The apps and the workspace root
 are private.
 
+## Versions
+
+The version comes only from the git tag (record 0018). Each member of the workspace has
+`"version": "0.0.0"` in git. The release workflow sets the version of the tag in all
+members at build time, for example:
+
+```bash
+yarn release:version 0.1.0
+```
+
+At pack time, Yarn replaces each `workspace:*` reference with that version. The build of
+each app reads `OATHID_VERSION`, else the version of its `package.json`. The admin app
+shows the version in its header. The account app puts it in the attribute
+`data-oathid-version` of the `html` element.
+
 ## API types
 
 `oathid/oathid` is the source of the OpenAPI documents. This repository keeps a copy in

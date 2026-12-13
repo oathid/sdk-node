@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -26,6 +26,11 @@ function routeCopies(): Plugin {
   };
 }
 
+/* The release version: OATHID_VERSION, else the version of package.json (record 0018). */
+const version =
+  process.env.OATHID_VERSION ??
+  (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
 /* In development, the API paths go to the server. The default is the Compose proxy. */
 const api = process.env.OATHID_API_URL ?? 'http://localhost:8000';
 const proxy = Object.fromEntries(
@@ -34,6 +39,7 @@ const proxy = Object.fromEntries(
 
 export default defineConfig({
   base: '/',
+  define: { 'import.meta.env.VITE_OATHID_VERSION': JSON.stringify(version) },
   plugins: [routeCopies()],
   build: {
     outDir: 'dist',

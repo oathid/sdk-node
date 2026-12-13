@@ -140,6 +140,13 @@ code {
   font-size: 1.125rem;
 }
 
+.brand .version {
+  margin-left: 0.5rem;
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
 .main-nav {
   grid-area: nav;
   padding: 1rem;

@@ -8,6 +8,9 @@ import './app.css';
  * and puts the matching component into the page. The components use only the Flow API.
  */
 
+/* The release version, for support. It is not visible on the screen. */
+document.documentElement.dataset.oathidVersion = import.meta.env.VITE_OATHID_VERSION as string;
+
 const params = new URLSearchParams(location.search);
 const main = document.getElementById('main')!;
 const t = createTranslator({ lang: document.documentElement.lang });

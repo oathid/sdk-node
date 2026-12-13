@@ -21,7 +21,9 @@ export function Layout({ route, signedIn, onSignOut, children }: LayoutProps) {
         Skip to main content
       </a>
       <header className="site-header">
-        <span className="brand">OathId Admin</span>
+        <span className="brand">
+          OathId Admin <span className="version">Version {import.meta.env.VITE_OATHID_VERSION as string}</span>
+        </span>
         {signedIn && (
           <button type="button" className="button button-secondary" onClick={onSignOut}>
             Sign out

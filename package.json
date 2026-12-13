@@ -26,7 +26,8 @@
     "test:unit": "yarn workspaces foreach --all --topological --include 'packages/*' --include 'apps/*' run test",
     "test:a11y": "yarn build && playwright test",
     "licenses": "node scripts/check-licenses.ts",
-    "pack:check": "yarn workspace @oathid/flow build && yarn workspace @oathid/elements build && yarn workspace @oathid/flow pack --dry-run && yarn workspace @oathid/elements pack --dry-run"
+    "pack:check": "yarn workspace @oathid/flow build && yarn workspace @oathid/elements build && yarn workspace @oathid/flow pack --dry-run && yarn workspace @oathid/elements pack --dry-run",
+    "release:version": "node scripts/release-version.ts"
   },
   "resolutions": {
     "vite": "7.3.8",
