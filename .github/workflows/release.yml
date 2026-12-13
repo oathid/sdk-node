@@ -1,0 +1,129 @@
+# Release of oathid/sdk-node (records 0018 and 0019). CI calls this workflow
+# after all jobs pass on a push to main. The workflow:
+#   1. Gives the next version and the release notes from the Conventional
+#      Commits since the last tag (.github/scripts/next-release.ts). No
+#      releasable commit: no release.
+#   2. Pushes the tag vX.Y.Z. A tag that GITHUB_TOKEN pushes starts no other
+#      workflow, thus this run does all the release work.
+#   3. Sets the version of the packages (yarn release:version), builds them
+#      and packs @oathid/flow, @oathid/elements and @oathid/theme as .tgz.
+#   4. Builds and pushes the multi-arch UI image ghcr.io/oathid/ui:<version>.
+#   5. Makes the GitHub release with the notes and the .tgz files. A 0.x
+#      release is a prerelease.
+#   6. Publishes the three packages to npm only if the repository variable
+#      NPM_PUBLISH is "true" and the secret NPM_TOKEN exists.
+# Nothing is committed to main: the tag is the version.
+
+name: Release
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  OATHID_SKIP_HOOKS: "1"
+  PACKAGES: "@oathid/flow @oathid/elements @oathid/theme"
+
+jobs:
+  release:
+    name: Tag, build and publish
+    runs-on: ubuntu-24.04
+    env:
+      NPM_ENABLED: ${{ vars.NPM_PUBLISH == 'true' && secrets.NPM_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # The job pushes the release tag with GITHUB_TOKEN.
+          persist-credentials: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Next version and release notes
+        id: version
+        run: |
+          version=$(node .github/scripts/next-release.ts version)
+          if [ -z "$version" ]; then
+            echo "::notice::No feat, fix, perf or breaking change since the last tag. No release."
+          else
+            echo "Next version: $version"
+            node .github/scripts/next-release.ts notes > "$RUNNER_TEMP/release-notes.md"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "number=${version#v}" >> "$GITHUB_OUTPUT"
+      - name: Push the tag
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "OathId SDK for Node.js $VERSION"
+          git push origin "refs/tags/$VERSION"
+      - name: Set the version, build and pack the packages
+        if: steps.version.outputs.version != ''
+        env:
+          NUMBER: ${{ steps.version.outputs.number }}
+        run: |
+          .github/scripts/hooks/yarn.sh install --immutable
+          .github/scripts/hooks/yarn.sh release:version "$NUMBER"
+          .github/scripts/hooks/yarn.sh build
+          mkdir -p "$RUNNER_TEMP/packages"
+          for pkg in $PACKAGES; do
+            file="$RUNNER_TEMP/packages/$(echo "$pkg" | tr -d '@' | tr '/' '-')-$NUMBER.tgz"
+            .github/scripts/hooks/yarn.sh workspace "$pkg" pack --out "$file"
+          done
+          ls -l "$RUNNER_TEMP/packages"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.version.outputs.version != ''
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.version.outputs.version != ''
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the UI image
+        if: steps.version.outputs.version != ''
+        env:
+          NUMBER: ${{ steps.version.outputs.number }}
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            -f deploy/ui.Dockerfile --build-arg "VERSION=$NUMBER" \
+            -t "ghcr.io/oathid/ui:$NUMBER" -t ghcr.io/oathid/ui:latest \
+            --push .
+      - name: Make the GitHub release
+        if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in v0.*) prerelease="--prerelease" ;; esac
+          # shellcheck disable=SC2086 # $prerelease is empty or one flag.
+          gh release create "$VERSION" $prerelease \
+            --title "OathId SDK for Node.js $VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            "$RUNNER_TEMP"/packages/*.tgz
+      - name: Publish to npm (off by default)
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "$NPM_ENABLED" != true ]; then
+            echo "::notice::npm publish is off: the variable NPM_PUBLISH is not \"true\", or the secret NPM_TOKEN is not set."
+            exit 0
+          fi
+          tag=latest
+          case "$VERSION" in v0.* | *-*) tag=next ;; esac
+          for pkg in $PACKAGES; do
+            .github/scripts/hooks/yarn.sh workspace "$pkg" npm publish --access public --tag "$tag"
+          done

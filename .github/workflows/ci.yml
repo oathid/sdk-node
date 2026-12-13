@@ -1,0 +1,216 @@
+# CI of oathid/sdk-node (records 0012, 0015, 0016 and 0017). One Yarn
+# workspace at the root, Node.js 26, TypeScript only. All actions have a
+# pinned commit SHA. After all jobs pass on a push to main, the release job
+# makes the next version (record 0018).
+#
+# The e2e jobs pull the private server image ghcr.io/oathid/oathid. The
+# owner must give this repository read access to that package.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  OATHID_SKIP_HOOKS: "1"
+
+jobs:
+  commits:
+    name: Commit messages, DCO and tracked files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conventional Commits and DCO sign-off of each commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/hooks/check-commit-range.sh "$BASE_SHA" "$HEAD_SHA"
+      - name: No JavaScript files (except the Yarn release)
+        run: .github/scripts/hooks/no-js-files.sh
+      - name: No design documents
+        run: git ls-files -z | xargs -0 .github/scripts/hooks/no-design-docs.sh
+
+  workflows:
+    name: Workflow lint (actionlint)
+    needs: commits
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  build:
+    name: Build, test and pack
+    needs: commits
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: .github/scripts/hooks/yarn.sh install --immutable
+      - name: Build
+        run: .github/scripts/hooks/yarn.sh build
+      - name: Install Chromium for the accessibility tests
+        run: .github/scripts/hooks/yarn.sh playwright install --with-deps chromium
+      - name: Test (type check, API types, unit tests, axe-core, licenses)
+        run: .github/scripts/hooks/yarn.sh test
+      - name: Package contents (yarn pack --dry-run)
+        run: .github/scripts/hooks/yarn.sh pack:check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: ui-test-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  licenses:
+    name: License scan (CNCF allowlist)
+    needs: commits
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: .github/scripts/hooks/yarn.sh install --immutable
+      - name: Scan the npm dependencies against .github/license-policy.json
+        run: node .github/scripts/license-scan.ts npm .
+
+  e2e:
+    name: E2E gates on the test stack
+    needs: commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    env:
+      # One run ID for all gate steps, thus the suites use the same test persons.
+      OATHID_E2E_RUN_ID: ci${{ github.run_id }}x${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start the test stack
+        id: stack
+        run: docker compose -f deploy/compose.yaml up --build --detach --wait --wait-timeout 300
+      - name: Install the test tools
+        run: |
+          .github/scripts/hooks/yarn.sh install --immutable
+          .github/scripts/hooks/yarn.sh playwright install --with-deps chromium
+      - name: "Gate: quickstart (passkey and email code through the sample app)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:quickstart
+      - name: "Gate: a standard OIDC client library signs in"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:oidc
+      - name: "Gate: axe-core, WCAG 2.2 AA on each screen of the account app"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:a11y
+      - name: "Gate: attack simulator"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:attacks
+      - name: Collect the logs of the stack
+        if: ${{ !cancelled() }}
+        run: docker compose -f deploy/compose.yaml logs --no-color --timestamps > compose.log 2>&1 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-report
+          path: |
+            test/e2e/playwright-report/
+            test/e2e/test-results/
+            compose.log
+          retention-days: 14
+      - name: Stop the stack
+        if: ${{ always() }}
+        run: docker compose -f deploy/compose.yaml down --volumes
+
+  load:
+    name: "Gate: load test of the flow steps"
+    needs: commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Install vegeta
+        run: go install github.com/tsenart/vegeta/v12@v12.13.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start the test stack
+        run: docker compose -f deploy/compose.yaml up --build --detach --wait --wait-timeout 300
+      - name: Run the load test
+        env:
+          LOAD_ENV: ci-ubuntu-24.04
+          LOAD_RISK_POLICY_FILE: load/risk-policy-load.json
+        run: |
+          .github/scripts/hooks/yarn.sh install --immutable
+          .github/scripts/hooks/yarn.sh workspace @oathid/e2e load --mode=auto
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: load-result
+          path: |
+            test/e2e/load/out/result.json
+            test/e2e/baseline.json
+          retention-days: 30
+      - name: Stop the stack
+        if: ${{ always() }}
+        run: docker compose -f deploy/compose.yaml down --volumes
+
+  release:
+    name: Release the next version
+    needs: [workflows, build, licenses, e2e, load]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release.yml
+    secrets: inherit
