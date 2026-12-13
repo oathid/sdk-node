@@ -246,6 +246,16 @@ test.describe('sign-in screen', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('in the light mode, the color tokens of the built-in theme apply with no axe violations', async ({ page }) => {
+    await mockApi(page, {
+      theme: (route) =>
+        route.fulfill(json({ id: 'default', tokens: { 'color-primary': '#0b5fff', 'color-background': '#ffffff', 'color-text': '#111827', radius: '8px' } })),
+    });
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect.poll(() => page.locator('oathid-sign-in').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--oathid-color-primary'))).toBe('#0b5fff');
+    await expectNoAxeViolations(page);
+  });
+
   test('the theme tokens become CSS custom properties', async ({ page }) => {
     await mockApi(page, {
       theme: (route) =>
@@ -401,6 +411,27 @@ test.describe('dark mode', () => {
       await expectNoAxeViolations(page);
     });
   }
+
+  test('the light color tokens of the built-in theme of the server do not apply in the dark mode', async ({ page }) => {
+    /* The built-in theme of the server (release 0.1) has light colors only. */
+    const builtin = {
+      id: 'default',
+      name: 'Default',
+      tokens: { 'color-primary': '#0b5fff', 'color-background': '#ffffff', 'color-text': '#111827', 'font-family': 'system-ui, sans-serif', radius: '8px' },
+      legal_links: [],
+      languages: ['en'],
+      texts: {},
+    };
+    for (const fixture of [signInIdentifier(), signInCode(true), registration(), verification()]) {
+      await page.unrouteAll();
+      await mockApi(page, { get: (route) => route.fulfill(json(fixture)), theme: (route) => route.fulfill(json(builtin)) });
+      await page.goto('/sign-in?flow=flw_signin');
+      await expect(page.locator('form')).toBeVisible();
+      await expect.poll(() => page.locator('oathid-sign-in').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--oathid-radius'))).toBe('8px');
+      expect(await page.locator('oathid-sign-in').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--oathid-color-text'))).toBe('');
+      await expectNoAxeViolations(page);
+    }
+  });
 
   test('the error screen has no axe violations and full keyboard access', async ({ page }) => {
     await page.goto('/error?code=flow_expired&trace_id=4bf92f3577b34da6a3ce929d0e0e4736');

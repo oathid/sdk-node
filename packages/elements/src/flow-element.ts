@@ -26,7 +26,7 @@ import {
 import { createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n.js';
 import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render.js';
 import { installStyles } from './styles.js';
-import { applyTheme } from '@oathid/theme';
+import { applyTheme, colorMode } from '@oathid/theme';
 
 type Status = 'loading' | 'ready' | 'complete' | 'ended';
 
@@ -156,18 +156,29 @@ export class OathIDFlowElement extends LitElement {
     super.connectedCallback();
     installStyles(this.ownerDocument);
     this.classList.add('oathid-root');
+    this.darkQuery = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+    this.darkQuery?.addEventListener('change', this.onSchemeChange);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.abortConditional();
+    this.darkQuery?.removeEventListener('change', this.onSchemeChange);
   }
+
+  /* The color tokens of a theme apply only in the light mode. Apply them again when the mode changes. */
+  private darkQuery: MediaQueryList | undefined;
+  private readonly onSchemeChange = (): void => {
+    if (this.theme) {
+      applyTheme(this.theme, this, { mode: colorMode(this) });
+    }
+  };
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('theme') || !this.translator) {
       this.translator = createTranslator({ lang: this.pageLang(), overrides: this.theme?.texts });
       if (this.theme) {
-        applyTheme(this.theme, this);
+        applyTheme(this.theme, this, { mode: colorMode(this) });
       }
     }
     if (changed.has('baseUrl') && changed.get('baseUrl') !== undefined) {

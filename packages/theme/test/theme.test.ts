@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DARK_TOKENS, DEFAULT_TOKENS, applyTheme, defaultTokensCss, themeToCssProperties } from '../src/index.js';
+import { DARK_TOKENS, DEFAULT_TOKENS, applyTheme, colorMode, defaultTokensCss, themeToCssProperties } from '../src/index.js';
 import type { ThemeDocument } from '../src/index.js';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -17,6 +17,26 @@ describe('applyTheme', () => {
     const el = document.createElement('div');
     applyTheme({ tokens: { 'color-text': '#000000' } }, el);
     expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#000000');
+  });
+
+  it('applies only the tokens that are not colors in the dark mode, and removes the color tokens', () => {
+    const el = document.createElement('div');
+    const theme = { tokens: { 'color-text': '#111827', 'color-primary': '#0b5fff', radius: '8px' } };
+    applyTheme(theme, el, { mode: 'light' });
+    expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#111827');
+    expect(applyTheme(theme, el, { mode: 'dark' })).toEqual(['--oathid-radius']);
+    expect(el.style.getPropertyValue('--oathid-color-text')).toBe('');
+    expect(el.style.getPropertyValue('--oathid-radius')).toBe('8px');
+  });
+
+  it('reads the color mode from data-oathid-theme', () => {
+    const outer = document.createElement('div');
+    outer.setAttribute('data-oathid-theme', 'dark');
+    const inner = document.createElement('span');
+    outer.append(inner);
+    expect(colorMode(inner)).toBe('dark');
+    outer.setAttribute('data-oathid-theme', 'light');
+    expect(colorMode(inner)).toBe('light');
   });
 
   it('does nothing without a theme', () => {

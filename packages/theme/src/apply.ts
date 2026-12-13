@@ -59,6 +59,18 @@ export function themeToCssProperties(theme: ThemeInput | null | undefined): Reco
   return out;
 }
 
+export interface ApplyThemeOptions {
+  /**
+   * The color mode of the target. A theme document of release 0.1 has one set of colors,
+   * for the light mode. In the dark mode, the color tokens of the theme do not apply,
+   * thus the dark tokens of OathID keep the contrast of WCAG 2.2 level AA. The other
+   * tokens, for example the fonts and the radius, apply in the two modes.
+   */
+  mode?: 'light' | 'dark';
+}
+
+const COLOR = /^--oathid-color-/;
+
 /**
  * Apply the tokens of a theme as CSS custom properties.
  * The default target is the document root. Returns the names of the properties that it set.
@@ -66,13 +78,32 @@ export function themeToCssProperties(theme: ThemeInput | null | undefined): Reco
 export function applyTheme(
   theme: ThemeInput | null | undefined,
   target: HTMLElement | undefined = globalThis.document?.documentElement,
+  options: ApplyThemeOptions = {},
 ): string[] {
   if (!target) {
     return [];
   }
   const properties = themeToCssProperties(theme);
+  const set: string[] = [];
   for (const [name, value] of Object.entries(properties)) {
+    if (options.mode === 'dark' && COLOR.test(name)) {
+      target.style.removeProperty(name);
+      continue;
+    }
     target.style.setProperty(name, value);
+    set.push(name);
   }
-  return Object.keys(properties);
+  return set;
+}
+
+/**
+ * Return the color mode of an element: the attribute data-oathid-theme of the element or of
+ * a parent, else the color scheme of the system.
+ */
+export function colorMode(element?: Element | null): 'light' | 'dark' {
+  const chosen = element?.closest('[data-oathid-theme]')?.getAttribute('data-oathid-theme');
+  if (chosen === 'light' || chosen === 'dark') {
+    return chosen;
+  }
+  return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
