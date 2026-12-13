@@ -1,10 +1,12 @@
-# Release of oathid/sdk-node (records 0018 and 0019). CI calls this workflow
-# after all jobs pass on a push to main. The workflow:
-#   1. Gives the next version and the release notes from the Conventional
-#      Commits since the last tag (.github/scripts/next-release.ts). No
-#      releasable commit: no release.
-#   2. Pushes the tag vX.Y.Z. A tag that GITHUB_TOKEN pushes starts no other
-#      workflow, thus this run does all the release work.
+# Release of oathid/sdk-node (records 0018, 0019 and 0022). CI calls this
+# workflow after all jobs pass on a push to main. The workflow:
+#   1. Gives the next version from the Conventional Commits since the last tag
+#      (.github/scripts/next-release.ts). No releasable commit: no release.
+#   2. Moves the unreleased entries of CHANGELOG.md to the new version, commits
+#      "docs(changelog): release x.y.z", tags that commit and pushes the commit
+#      and the tag vX.Y.Z in one atomic push. A push with GITHUB_TOKEN starts
+#      no other workflow, thus this run does all the release work. The section
+#      of the version in CHANGELOG.md is the text of the release.
 #   3. Sets the version of the packages (yarn release:version), builds them
 #      and packs @oathid/flow, @oathid/elements and @oathid/theme as .tgz.
 #   4. Builds and pushes the multi-arch UI image ghcr.io/oathid/ui:<version>.
@@ -55,19 +57,24 @@ jobs:
             echo "::notice::No feat, fix, perf or breaking change since the last tag. No release."
           else
             echo "Next version: $version"
-            node .github/scripts/next-release.ts notes > "$RUNNER_TEMP/release-notes.md"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "number=${version#v}" >> "$GITHUB_OUTPUT"
-      - name: Push the tag
+      - name: Release the changelog, tag and push (record 0022)
         if: steps.version.outputs.version != ''
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          NUMBER: ${{ steps.version.outputs.number }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/release/changelog.sh release "$NUMBER" "$(date -u +%F)"
+          scripts/release/changelog.sh notes "$NUMBER" > "$RUNNER_TEMP/release-notes.md"
+          git add CHANGELOG.md
+          git commit -s -m "docs(changelog): release $NUMBER"
           git tag -a "$VERSION" -m "OathID SDK for Node.js $VERSION"
-          git push origin "refs/tags/$VERSION"
+          # One atomic push: if main moved, nothing is pushed and the release stops.
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$VERSION"
       - name: Set the version, build and pack the packages
         if: steps.version.outputs.version != ''
         env:

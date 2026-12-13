@@ -27,3 +27,5 @@ pre-push:
       run: .github/scripts/hooks/yarn.sh check:push
     - name: license scan
       run: node .github/scripts/license-scan.ts npm .
+    - name: changelog entries (record 0022)
+      run: scripts/release/changelog.sh check origin/main HEAD
