@@ -28,20 +28,25 @@ export function forbiddenSpecifiers(text: string): Array<{ line: number; specifi
   return out;
 }
 
-/* The test cases. Each "bad" text must give one finding, each "good" text none. */
+/*
+ * The test cases. Each "bad" text must give one finding, each "good" text none. The script
+ * builds the forbidden extensions at run time, thus this file holds no forbidden specifier,
+ * and the scan examines it like each other file.
+ */
+const ext = (name: string): string => `.${name}`;
 const CASES: Array<[string, number]> = [
-  ["import { a } from './a.js';", 1],
-  ["export * from '../b.ts';", 1],
-  ['import "./side.mjs";', 1],
-  ["const m = await import('./lazy.tsx');", 1],
-  ["export { c } from './c.cts';", 1],
+  ["import { a } from './a" + ext('js') + "';", 1],
+  ["export * from '../b" + ext('ts') + "';", 1],
+  ['import "./side' + ext('mjs') + '";', 1],
+  ["const m = await import('./lazy" + ext('tsx') + "');", 1],
+  ["export { c } from './c" + ext('cts') + "';", 1],
+  ["import { y } from '#scripts/lib/util" + ext('ts') + "';", 1],
   ["import { a } from './a';", 0],
   ["import { readFileSync } from 'node:fs';", 0],
   ["import { FlowClient } from '@oathid/flow';", 0],
   ["import data from './data.json' with { type: 'json' };", 0],
   ["import { x } from '#scripts/lib/util';", 0],
-  ["import { y } from '#scripts/lib/util.ts';", 1],
-  ["import { ifDefined } from 'lit/directives/if-defined.js';", 0],
+  ["import { ifDefined } from 'lit/directives/if-defined" + ext('js') + "';", 0],
 ];
 for (const [text, expected] of CASES) {
   const found = forbiddenSpecifiers(text).length;
@@ -51,11 +56,9 @@ for (const [text, expected] of CASES) {
   }
 }
 
-/* This file holds forbidden specifiers in its test cases, thus the scan skips it. */
-const SELF = 'scripts/check-import-specifiers.ts';
 const files = execFileSync('git', ['ls-files', '*.ts', '*.tsx'], { cwd: root, encoding: 'utf8' })
   .split('\n')
-  .filter((file) => file && file !== SELF);
+  .filter(Boolean);
 const failures: string[] = [];
 for (const file of files) {
   for (const { line, specifier } of forbiddenSpecifiers(readFileSync(join(root, file), 'utf8'))) {
