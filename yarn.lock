@@ -253,6 +253,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@oathid/e2e@workspace:test/e2e":
+  version: 0.0.0-use.local
+  resolution: "@oathid/e2e@workspace:test/e2e"
+  dependencies:
+    "@playwright/test": "npm:1.66.0"
+    "@types/node": "npm:24.19.5"
+    axe-core: "npm:4.14.1"
+    openid-client: "npm:6.9.1"
+    typescript: "npm:5.9.3"
+  languageName: unknown
+  linkType: soft
+
 "@oathid/elements@workspace:*, @oathid/elements@workspace:packages/elements":
   version: 0.0.0-use.local
   resolution: "@oathid/elements@workspace:packages/elements"
@@ -275,6 +287,17 @@ __metadata:
     typescript: "npm:5.9.3"
     vite: "npm:7.3.8"
     vitest: "npm:5.1.2"
+  languageName: unknown
+  linkType: soft
+
+"@oathid/sample-web@workspace:examples/sample-web":
+  version: 0.0.0-use.local
+  resolution: "@oathid/sample-web@workspace:examples/sample-web"
+  dependencies:
+    "@types/node": "npm:24.19.5"
+    esbuild: "npm:0.28.2"
+    oidc-client-ts: "npm:3.5.0"
+    typescript: "npm:5.9.3"
   languageName: unknown
   linkType: soft
 
@@ -683,7 +706,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"esbuild@npm:^0.27.0 || ^0.28.0":
+"esbuild@npm:0.28.2, esbuild@npm:^0.27.0 || ^0.28.0":
   version: 0.28.2
   resolution: "esbuild@npm:0.28.2"
   dependencies:
@@ -831,6 +854,20 @@ __metadata:
     whatwg-mimetype: "npm:^3.0.0"
     ws: "npm:^8.21.0"
   checksum: 10c0/9368af9739a5ba07776a116368d13d6b2690de81a6525096a1fec36e4cd1270b569151d021e2a56fb314fba73674572de562f1364090b01df6c68e9843b002e8
+  languageName: node
+  linkType: hard
+
+"jose@npm:^6.2.18":
+  version: 6.3.1
+  resolution: "jose@npm:6.3.1"
+  checksum: 10c0/3d5389b9de826b1ec2a51677ba41b986f2c034ee5505c39290ba8d5f925c46cd23e563c1fee39891b129060aeea99102ffabb0ad37ab3510d48cdd28479c15df
+  languageName: node
+  linkType: hard
+
+"jwt-decode@npm:^4.0.0":
+  version: 4.0.0
+  resolution: "jwt-decode@npm:4.0.0"
+  checksum: 10c0/de75bbf89220746c388cf6a7b71e56080437b77d2edb29bae1c2155048b02c6b8c59a3e5e8d6ccdfd54f0b8bda25226e491a4f1b55ac5f8da04cfbadec4e546c
   languageName: node
   linkType: hard
 
@@ -1010,10 +1047,36 @@ __metadata:
   languageName: node
   linkType: soft
 
+"oauth4webapi@npm:^3.8.9":
+  version: 3.8.9
+  resolution: "oauth4webapi@npm:3.8.9"
+  checksum: 10c0/04567cc375142acfc25fafbbf78b4cb1e5145185cb603d5694c5085f9fabb18474438fedd93531b04d5561ab1153a7a582b3f2767329724a09c5f10fc9c846a1
+  languageName: node
+  linkType: hard
+
 "obug@npm:^3.0.0":
   version: 3.0.0
   resolution: "obug@npm:3.0.0"
   checksum: 10c0/985625b70ea05a39956da94f406040a0c7d27b1699a14af87b1ea75cba915b5957b75c4acdaccaefa2a86eaf40fc968bc00f6c28755a91496fc91a92b1513b38
+  languageName: node
+  linkType: hard
+
+"oidc-client-ts@npm:3.5.0":
+  version: 3.5.0
+  resolution: "oidc-client-ts@npm:3.5.0"
+  dependencies:
+    jwt-decode: "npm:^4.0.0"
+  checksum: 10c0/93cbb62adbfeee4bf705199a94e5790217f211b85dd988827e555481d4e605a5263292b740f29765ac01528b99486f57bbd96679ffca53d7ef76d8f7f7c9f979
+  languageName: node
+  linkType: hard
+
+"openid-client@npm:6.9.1":
+  version: 6.9.1
+  resolution: "openid-client@npm:6.9.1"
+  dependencies:
+    jose: "npm:^6.2.18"
+    oauth4webapi: "npm:^3.8.9"
+  checksum: 10c0/9a3c90e9368420b345b06572432090267decae11b8253b07c4e4364b57f1165f49ea97040e5e498e0a1f90ab3b1173ea924b51e8d67fbc4083039f049ae7a3f0
   languageName: node
   linkType: hard
 
