@@ -361,7 +361,7 @@ test.describe('signed out', () => {
     await mockApi(page);
     await page.goto('/#/sign-in');
     await expect(h1(page, 'Sign in')).toBeVisible();
-    await expect(page).toHaveTitle('Sign in - OathId Admin');
+    await expect(page).toHaveTitle('Sign in - OathID Admin');
     const input = page.getByLabel('API key');
     await expect(input).toHaveAttribute('type', 'password');
     await expect(input).toHaveAttribute('autocomplete', 'off');
@@ -441,7 +441,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: 'Globex' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Tenants' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Tenants', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(page).toHaveTitle('Tenants - OathId Admin');
+    await expect(page).toHaveTitle('Tenants - OathID Admin');
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
   });
@@ -452,7 +452,7 @@ test.describe('signed in', () => {
     await page.getByRole('link', { name: 'Acme Corp' }).click();
     await expect(h1(page, 'Acme Corp')).toBeVisible();
     await expect(page.locator('main h1')).toBeFocused();
-    await expect(page).toHaveTitle('Tenant Acme Corp - OathId Admin');
+    await expect(page).toHaveTitle('Tenant Acme Corp - OathID Admin');
   });
 
   test('skip link moves the focus to main', async ({ page }) => {
@@ -995,4 +995,14 @@ test.describe('pseudo-locales', () => {
     await page.setContent('<!DOCTYPE html><html lang="en"><body><div style="width: 5000px">Wide</div></body></html>');
     await expect(expectNoHorizontalOverflow(page)).rejects.toThrow();
   });
+});
+
+test('the admin header shows the OathID lockup, and the page has the favicons', async ({ page }) => {
+  await page.goto('/#/sign-in');
+  const logo = page.getByRole('img', { name: 'OathID' });
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1000);
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png');
+  expect((await page.request.get('/favicon-32.png')).status()).toBe(200);
 });

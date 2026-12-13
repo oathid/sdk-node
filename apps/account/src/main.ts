@@ -59,6 +59,9 @@ if (route.kind === 'redirect') {
 } else if (route.kind === 'error') {
   const known = location.pathname.replace(/\/+$/, '') === '/error';
   const element = document.createElement('oathid-error-screen');
+  element.setAttribute('logo', '/oathid-lockup.png');
+  element.setAttribute('logo-dark', '/oathid-lockup-reverse.png');
+  element.setAttribute('logo-alt', 'OathID');
   element.setAttribute('code', params.get('code') ?? params.get('error') ?? (known ? '' : 'page_not_found'));
   const traceId = params.get('trace_id');
   if (traceId) {
@@ -85,6 +88,10 @@ if (route.kind === 'redirect') {
     element.setAttribute('return-to', returnTo);
   }
   element.setAttribute('auto-start', '');
+  /* The OathID lockup. The logo of the theme of the tenant replaces it. */
+  element.setAttribute('logo', '/oathid-lockup.png');
+  element.setAttribute('logo-dark', '/oathid-lockup-reverse.png');
+  element.setAttribute('logo-alt', 'OathID');
   if (localeParam) {
     element.setAttribute('locale', localeParam);
   }

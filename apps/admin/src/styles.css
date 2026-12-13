@@ -1,4 +1,4 @@
-/* OathId Admin. Plain CSS. WCAG 2.2 AA: text 4.5:1, non-text 3:1, targets 24 px or more. */
+/* OathID Admin. Plain CSS. WCAG 2.2 AA: text 4.5:1, non-text 3:1, targets 24 px or more. */
 
 /*
  * The colors and fonts come from the design tokens of @oathid/theme (record 0019).
@@ -142,6 +142,18 @@ code {
 .brand {
   font-weight: 700;
   font-size: 1.125rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.brand-logo {
+  display: block;
+  block-size: 1.75rem;
+  inline-size: auto;
 }
 
 .brand .version {

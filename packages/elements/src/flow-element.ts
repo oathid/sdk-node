@@ -86,6 +86,9 @@ export class OathIDFlowElement extends LitElement {
     locale: { type: String },
     noRedirect: { type: Boolean, attribute: 'no-redirect' },
     noTheme: { type: Boolean, attribute: 'no-theme' },
+    logo: { type: String },
+    logoDark: { type: String, attribute: 'logo-dark' },
+    logoAlt: { type: String, attribute: 'logo-alt' },
     theme: { attribute: false },
     flow: { attribute: false },
     status: { state: true },
@@ -106,6 +109,12 @@ export class OathIDFlowElement extends LitElement {
   locale = '';
   noRedirect = false;
   noTheme = false;
+  /** The default logo. The logo of the theme of the tenant replaces it. */
+  logo = '';
+  /** The default logo for the dark mode. */
+  logoDark = '';
+  /** The alt text of the default logo, for example the product name. */
+  logoAlt = '';
   theme: Theme | null = null;
   flow: Flow | null = null;
   protected status: Status = 'loading';
@@ -574,11 +583,19 @@ export class OathIDFlowElement extends LitElement {
 
   private renderLogo(): TemplateResult | typeof nothing {
     const url = safeRedirect(this.theme?.logo_url ?? undefined);
-    if (!url) {
+    if (url) {
+      const alt = typeof this.theme?.logo_alt === 'string' ? this.theme.logo_alt : (this.theme?.name ?? '');
+      return html`<img class="oathid-logo" src=${url} alt=${alt} />`;
+    }
+    const logo = this.logo ? safeRedirect(this.logo) : undefined;
+    if (!logo) {
       return nothing;
     }
-    const alt = typeof this.theme?.logo_alt === 'string' ? this.theme.logo_alt : '';
-    return html`<img class="oathid-logo" src=${url} alt=${alt} />`;
+    const dark = this.logoDark ? safeRedirect(this.logoDark) : undefined;
+    return html`<picture>
+      ${dark ? html`<source srcset=${dark} media="(prefers-color-scheme: dark)" />` : nothing}
+      <img class="oathid-logo" src=${logo} alt=${this.logoAlt} width="1000" height="256" />
+    </picture>`;
   }
 
   private renderLegal(): TemplateResult | typeof nothing {

@@ -17,12 +17,19 @@ export class OathIDErrorElement extends LitElement {
     traceId: { type: String, attribute: 'trace-id' },
     description: { type: String },
     retryHref: { type: String, attribute: 'retry-href' },
+    logo: { type: String },
+    logoDark: { type: String, attribute: 'logo-dark' },
+    logoAlt: { type: String, attribute: 'logo-alt' },
   };
 
   code = '';
   traceId = '';
   description = '';
   retryHref = '/sign-in';
+  /** The logo, its version for the dark mode, and its alt text. */
+  logo = '';
+  logoDark = '';
+  logoAlt = '';
 
   protected override createRenderRoot(): HTMLElement {
     return this;
@@ -53,7 +60,15 @@ export class OathIDErrorElement extends LitElement {
     const t = createTranslator({ lang });
     const retry = safeRedirect(this.retryHref) ?? '/sign-in';
     const canGoBack = (globalThis.history?.length ?? 0) > 1;
+    const logo = this.logo ? safeRedirect(this.logo) : undefined;
+    const dark = this.logoDark ? safeRedirect(this.logoDark) : undefined;
     return html`<div class="oathid-card">
+      ${logo
+        ? html`<picture>
+            ${dark ? html`<source srcset=${dark} media="(prefers-color-scheme: dark)" />` : nothing}
+            <img class="oathid-logo" src=${logo} alt=${this.logoAlt} width="1000" height="256" />
+          </picture>`
+        : nothing}
       <h1 class="oathid-title" tabindex="-1">${t('title.error')}</h1>
       <p class="oathid-message oathid-message-error" role="alert">${this.message()}</p>
       <p class="oathid-text">${t('error.page.description')}</p>

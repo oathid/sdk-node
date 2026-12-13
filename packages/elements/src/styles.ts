@@ -31,7 +31,8 @@ export const STYLES = `
   border: 1px solid ${v('color-border-subtle')};
   border-radius: calc(${v('radius')} * 2);
 }
-.oathid-root .oathid-logo { display: block; max-block-size: 3rem; max-inline-size: 12rem; margin-block: 0 1.5rem; margin-inline: 0; }
+.oathid-root .oathid-logo { display: block; block-size: 2.5rem; inline-size: auto; max-inline-size: 12rem; object-fit: contain; object-position: left; margin-block: 0 1.5rem; margin-inline: 0; }
+.oathid-root[dir="rtl"] .oathid-logo, [dir="rtl"] .oathid-root .oathid-logo { object-position: right; }
 .oathid-root .oathid-title { margin-block: 0 1.5rem; margin-inline: 0; font-size: 1.5rem; line-height: 1.25; font-weight: 650; }
 .oathid-root .oathid-title:focus { outline: none; }
 .oathid-root .oathid-title:focus-visible { outline: 3px solid ${v('color-focus')}; outline-offset: 2px; }

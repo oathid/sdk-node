@@ -17,6 +17,8 @@ errors. The components use only the Flow API, through `@oathid/flow`.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client sets CSS custom properties with the prefix `--oathid-`.
+- The attributes `logo`, `logo-dark` and `logo-alt` give a default logo. The logo of the
+  theme of the tenant replaces it.
 - Each text comes from a label key, with the English default text.
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to
   stop the redirect.

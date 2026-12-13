@@ -117,6 +117,39 @@ test.describe('the error screen gives a reference for support', () => {
   });
 });
 
+test.describe('the logo', () => {
+  test('the screens show the OathID lockup, and the dark mode uses the reverse lockup', async ({ page }) => {
+    await mockFlow(page, signInIdentifier());
+    await page.goto('/sign-in?flow=flw_signin');
+    const logo = page.getByRole('img', { name: 'OathID' });
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('src', /\/oathid-lockup\.png$/);
+    await expect(page.locator('picture source')).toHaveAttribute('srcset', /\/oathid-lockup-reverse\.png$/);
+    expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1000);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(() => logo.evaluate((img) => (img as HTMLImageElement).currentSrc)).toContain('/oathid-lockup-reverse.png');
+  });
+
+  test('the logo of the theme of the tenant replaces the lockup', async ({ page }) => {
+    await mockFlow(page, signInIdentifier());
+    await page.unroute('**/v1/theme**');
+    await page.route('**/v1/theme**', (route) =>
+      route.fulfill(json({ id: 't1', name: 'Acme', tokens: {}, logo_url: 'http://localhost:4173/favicon-32.png' })),
+    );
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect(page.getByRole('img', { name: 'Acme' })).toHaveAttribute('src', 'http://localhost:4173/favicon-32.png');
+    await expect(page.getByRole('img', { name: 'OathID' })).toHaveCount(0);
+  });
+
+  test('the page has the favicons', async ({ page }) => {
+    await page.goto('/error?code=x');
+    await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg');
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png');
+    expect((await page.request.get('/apple-touch-icon.png')).status()).toBe(200);
+    await expect(page.getByRole('img', { name: 'OathID' })).toBeVisible();
+  });
+});
+
 test.describe('the locale of the flow', () => {
   test('sets lang and dir of the page and of the screen', async ({ page }) => {
     await mockFlow(page, { ...signInIdentifier(), locale: 'de' });

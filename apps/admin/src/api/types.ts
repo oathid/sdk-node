@@ -172,7 +172,7 @@ export interface ProblemFieldError {
   [extra: string]: unknown;
 }
 
-/** RFC 9457 Problem Details, with the OathId members code and trace_id. */
+/** RFC 9457 Problem Details, with the OathID members code and trace_id. */
 export interface ProblemDetails {
   type?: string;
   title?: string;

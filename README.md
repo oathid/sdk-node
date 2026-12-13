@@ -251,6 +251,10 @@ if (hasErrors(flow)) {
   theme can replace the text of each key.
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to
   stop the redirect.
+- The attributes `logo`, `logo-dark` and `logo-alt` give a default logo. The account app
+  shows the OathID lockup, and the reverse lockup in the dark mode. The logo of the
+  theme of the tenant replaces it. The two apps have the OathID favicons. The logo files
+  come from the brand folder of the owner.
 
 ## Licenses
 

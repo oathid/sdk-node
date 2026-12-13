@@ -7,8 +7,9 @@ export type MessageValues = Record<string, string | number>;
 /** The English texts. Keep them exactly as they are: the tests depend on them. */
 const en: Record<string, string> = {
   // App frame
-  'app.name': 'OathId Admin',
-  'app.pageTitle': '{title} - OathId Admin',
+  'app.name': 'OathID Admin',
+  'app.area': 'Admin',
+  'app.pageTitle': '{title} - OathID Admin',
   'app.skipLink': 'Skip to main content',
   'app.version': 'Version {version}',
   'app.signOut': 'Sign out',
