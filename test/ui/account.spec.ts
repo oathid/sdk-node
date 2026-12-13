@@ -333,3 +333,38 @@ test.describe('small screens', () => {
     });
   }
 });
+
+test.describe('dark mode', () => {
+  test.use({ colorScheme: 'dark' });
+
+  for (const [path, fixture] of [
+    ['/sign-in?flow=flw_signin', signInIdentifier()],
+    ['/sign-in?flow=flw_signin', signInCode(true)],
+    ['/sign-in?flow=flw_signin', passkeyEnroll()],
+    ['/registration?flow=flw_reg', registration()],
+    ['/verification?flow=flw_ver', verification()],
+    ['/sign-in?flow=flw_signin', completed()],
+  ] as const) {
+    test(`${path.split('?')[0]} step ${(fixture.step as { name?: string } | null)?.name ?? fixture.state} has no axe violations`, async ({ page }) => {
+      await mockApi(page, { get: (route) => route.fulfill(json(fixture)) });
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.locator('.oathid-card')).toBeVisible();
+      const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      expect(background).toBe('rgb(17, 24, 39)');
+      await expectNoAxeViolations(page);
+    });
+  }
+
+  test('the error screen has no axe violations and full keyboard access', async ({ page }) => {
+    await page.goto('/error?code=flow_expired&trace_id=4bf92f3577b34da6a3ce929d0e0e4736');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+});
+
+test('the account app gives its version in the html element', async ({ page }) => {
+  await page.goto('/error?code=x');
+  await expect(page.locator('html')).toHaveAttribute('data-oathid-version', /^\d+\.\d+\.\d+/);
+});

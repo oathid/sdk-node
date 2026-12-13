@@ -49,6 +49,7 @@
   },
   "dependencies": {
     "@oathid/flow": "workspace:*",
+    "@oathid/theme": "workspace:*",
     "lit": "3.3.3"
   },
   "devDependencies": {

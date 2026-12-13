@@ -25,7 +25,7 @@ import {
 import { createTranslator, type Translate } from './i18n.js';
 import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render.js';
 import { installStyles } from './styles.js';
-import { applyTheme } from './theme.js';
+import { applyTheme } from '@oathid/theme';
 
 type Status = 'loading' | 'ready' | 'complete' | 'ended';
 
@@ -147,7 +147,7 @@ export class OathIdFlowElement extends LitElement {
     if (changed.has('theme') || !this.translator) {
       this.translator = createTranslator({ lang: this.pageLang(), overrides: this.theme?.texts });
       if (this.theme) {
-        applyTheme(this, this.theme);
+        applyTheme(this.theme, this);
       }
     }
     if (changed.has('baseUrl') && changed.get('baseUrl') !== undefined) {

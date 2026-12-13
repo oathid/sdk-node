@@ -214,23 +214,90 @@ if (!existsSync(inputDir)) {
   process.exit(2);
 }
 
-let stale = 0;
+/* The theme document of flow.yaml gives the type and the JSON Schema of @oathid/theme. */
+const THEME_TYPE = 'packages/theme/src/generated/theme-document.ts';
+const THEME_SCHEMA = 'packages/theme/src/generated/theme-document.schema.json';
+
+/* Convert an OpenAPI schema to JSON Schema 2020-12: inline each $ref, and `example` becomes `examples`. */
+function toJsonSchema(schema: Schema): Record<string, unknown> {
+  if (schema.$ref) {
+    const target = components[refName(schema.$ref)];
+    if (!target) {
+      throw new Error(`Unknown $ref: ${schema.$ref}`);
+    }
+    return toJsonSchema(target);
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema as Record<string, unknown>)) {
+    if (key === 'example') {
+      out.examples = [value];
+    } else if (key === 'properties' && value && typeof value === 'object') {
+      out.properties = Object.fromEntries(
+        Object.entries(value as Record<string, Schema>).map(([name, child]) => [name, toJsonSchema(child)]),
+      );
+    } else if ((key === 'items' || key === 'additionalProperties') && value && typeof value === 'object') {
+      out[key] = toJsonSchema(value as Schema);
+    } else if ((key === 'allOf' || key === 'oneOf' || key === 'anyOf') && Array.isArray(value)) {
+      out[key] = (value as Schema[]).map(toJsonSchema);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function themeOutputs(doc: OpenApiDocument): Array<{ output: string; text: string }> {
+  components = doc.components?.schemas ?? {};
+  const theme = components.ThemeDocument;
+  if (!theme) {
+    throw new Error('flow.yaml has no schema ThemeDocument.');
+  }
+  const header = [
+    '/*',
+    ` * Generated from the schema ThemeDocument of openapi/flow.yaml (server commit ${sourceCommit() ?? 'unknown'})`,
+    ' * by scripts/generate-api-types.ts. Do not change this file by hand.',
+    ' */',
+    '',
+  ].join('\n');
+  const type = `${header}${comment(theme.description ?? 'The theme document of a client or a tenant.', '')}export type ThemeDocument = ${toType(theme)};\n`;
+  const schema = {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    title: 'OathId theme document',
+    description: 'The theme document of a client or a tenant. Generated from the schema ThemeDocument of openapi/flow.yaml.',
+    ...toJsonSchema(theme),
+  };
+  return [
+    { output: THEME_TYPE, text: type },
+    { output: THEME_SCHEMA, text: `${JSON.stringify(schema, null, 2)}\n` },
+  ];
+}
+
+const outputs: Array<{ output: string; text: string; source: string }> = [];
 for (const target of TARGETS) {
   const source = join(inputDir, target.input);
   const doc = parse(readFileSync(source, 'utf8')) as OpenApiDocument;
-  const text = generate(target.input, doc).trimEnd() + '\n';
-  const out = join(root, target.output);
+  outputs.push({ output: target.output, text: generate(target.input, doc).trimEnd() + '\n', source });
+  if (target.input === 'flow.yaml') {
+    for (const extra of themeOutputs(doc)) {
+      outputs.push({ ...extra, source });
+    }
+  }
+}
+
+let stale = 0;
+for (const { output, text, source } of outputs) {
+  const out = join(root, output);
   if (check) {
     const current = existsSync(out) ? readFileSync(out, 'utf8') : '';
     if (current !== text) {
-      console.error(`${target.output} is not current. Run "yarn generate:api".`);
+      console.error(`${output} is not current. Run "yarn generate:api".`);
       stale++;
     }
     continue;
   }
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, text);
-  console.log(`Wrote ${target.output} from ${relative(root, source)}.`);
+  console.log(`Wrote ${output} from ${relative(root, source)}.`);
 }
 if (stale) {
   process.exit(1);

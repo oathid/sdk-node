@@ -1,0 +1,64 @@
+/*
+ * The base CSS of the first-party UI of OathId (@oathid/theme): typography, spacing,
+ * focus rings and colors for light and dark modes. It uses only the design tokens.
+ */
+@import './tokens.css';
+
+:root {
+  color-scheme: light dark;
+}
+
+[data-oathid-theme='light'] {
+  color-scheme: light;
+}
+
+[data-oathid-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--oathid-color-background);
+  color: var(--oathid-color-text);
+  font-family: var(--oathid-font-family);
+  font-size: var(--oathid-font-size);
+  line-height: var(--oathid-line-height);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0 0 var(--oathid-space-4);
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0 0 var(--oathid-space-4);
+}
+
+a {
+  color: var(--oathid-color-primary);
+  text-underline-offset: 0.15em;
+}
+
+code,
+pre {
+  font-family: var(--oathid-font-family-mono);
+}
+
+:focus-visible {
+  outline: 3px solid var(--oathid-color-focus);
+  outline-offset: 2px;
+}

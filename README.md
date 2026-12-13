@@ -16,6 +16,7 @@ OathId release 1.
 |---|---|---|
 | `packages/flow` | `@oathid/flow` | The TypeScript flow SDK. It starts, reads, submits and cancels flows. It does the passkey ceremonies and PKCE. It contains no UI. |
 | `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification and error screens. |
+| `packages/theme` | `@oathid/theme` | The design tokens for light and dark modes, the base CSS, the theme document type and its JSON Schema, and `applyTheme()` (record 0019). |
 | `apps/account` | `@oathid/account-app` | The standalone account app. It is static files around the web components. |
 | `apps/admin` | `@oathid/admin-app` | The admin app. It is a static React app on the Admin API. |
 
@@ -83,11 +84,11 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
 
 ## Packages for npm
 
-`@oathid/flow` and `@oathid/elements` have the configuration for a publish to the npm organization
-`oathid`, but the project does not publish them at this time. Each package ships only
-`dist/`, `README.md` and `LICENSE`. `yarn pack:check` builds the two packages and shows
-the file list of each package (`yarn pack --dry-run`). The apps and the workspace root
-are private.
+`@oathid/theme`, `@oathid/flow` and `@oathid/elements` have the configuration for a
+publish to the npm organization `oathid`, but the project does not publish them at this
+time. Each package ships only `dist/`, `README.md` and `LICENSE`. `yarn pack:check` builds
+the three packages and shows the file list of each package (`yarn pack --dry-run`). The
+apps and the workspace root are private.
 
 ## Versions
 
@@ -219,7 +220,9 @@ if (hasErrors(flow)) {
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client (`GET /v1/theme`) sets CSS custom properties with the prefix
-  `--oathid-`, for example `--oathid-color-primary`.
+  `--oathid-`, for example `--oathid-color-primary`. The tokens and `applyTheme()` are in
+  `@oathid/theme`. The account app loads `@oathid/theme/base.css`, thus it follows the
+  light or dark mode of the system. The admin app uses the light mode only.
 - Each text comes from a label key. The English default text is in `src/i18n.ts`. The
   theme can replace the text of each key.
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to

@@ -1,4 +1,4 @@
-import { DEFAULT_TOKENS } from './theme.js';
+import { DEFAULT_TOKENS } from '@oathid/theme';
 
 /*
  * The components render into the light DOM. Thus browser autofill, password managers
@@ -27,7 +27,7 @@ export const STYLES = `
   margin: 0 auto;
   padding: 2rem;
   background: ${v('color-surface')};
-  border: 1px solid #d1d5db;
+  border: 1px solid ${v('color-border-subtle')};
   border-radius: calc(${v('radius')} * 2);
 }
 .oathid-root .oathid-logo { display: block; max-height: 3rem; max-width: 12rem; margin: 0 0 1.5rem; }
@@ -79,8 +79,8 @@ export const STYLES = `
 .oathid-root .oathid-messages:empty, .oathid-root .oathid-field-messages:empty { display: none; }
 .oathid-root .oathid-messages { display: flex; flex-direction: column; gap: 0.5rem; margin: 0 0 1rem; }
 .oathid-root .oathid-message { margin: 0; padding: 0.75rem 1rem; border-radius: ${v('radius')}; border: 1px solid ${v('color-border')}; }
-.oathid-root .oathid-message-error { color: ${v('color-error')}; border-color: ${v('color-error')}; background: #fef2f2; }
-.oathid-root .oathid-message-success { color: #166534; border-color: #166534; background: #f0fdf4; }
+.oathid-root .oathid-message-error { color: ${v('color-error')}; border-color: ${v('color-error')}; background: ${v('color-error-surface')}; }
+.oathid-root .oathid-message-success { color: ${v('color-success')}; border-color: ${v('color-success')}; background: ${v('color-success-surface')}; }
 .oathid-root .oathid-field-messages { margin: 0; padding: 0; list-style: none; color: ${v('color-error')}; font-size: 0.9375rem; }
 .oathid-root .oathid-field-messages .oathid-message-info { color: ${v('color-muted')}; }
 .oathid-root .oathid-divider { display: flex; align-items: center; gap: 0.75rem; color: ${v('color-muted')}; }

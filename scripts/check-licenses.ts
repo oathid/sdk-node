@@ -128,6 +128,19 @@ for (const dir of folders) {
 
 const failures: string[] = [];
 const exceptions: string[] = [];
+
+/* The publishable packages of this repository use Apache-2.0. */
+const own = join(root, 'packages');
+for (const name of existsSync(own) ? readdirSync(own) : []) {
+  const file = join(own, name, 'package.json');
+  if (!existsSync(file)) {
+    continue;
+  }
+  const pkg = JSON.parse(readFileSync(file, 'utf8')) as PackageManifest;
+  if (licenseOf(pkg) !== 'Apache-2.0') {
+    failures.push(`${pkg.name ?? name} (packages/${name}): ${licenseOf(pkg)}, but the packages of OathId use Apache-2.0`);
+  }
+}
 for (const [id, { name, license }] of [...seen.entries()].sort()) {
   if (permitted(license)) {
     continue;

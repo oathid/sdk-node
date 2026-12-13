@@ -71,9 +71,9 @@ describe('theme tokens', () => {
 
   it('applies the tokens to an element', () => {
     const el = document.createElement('div');
-    expect(applyTheme(el, { tokens: { 'color.primary': '#123456' } })).toEqual(['--oathid-color-primary']);
+    expect(applyTheme({ tokens: { 'color.primary': '#123456' } }, el)).toEqual(['--oathid-color-primary']);
     expect(el.style.getPropertyValue('--oathid-color-primary')).toBe('#123456');
-    expect(applyTheme(el, null)).toEqual([]);
+    expect(applyTheme(null, el)).toEqual([]);
   });
 
   it('gives the default tokens as CSS', () => {

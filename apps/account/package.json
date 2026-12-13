@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "@oathid/elements": "workspace:*",
-    "@oathid/flow": "workspace:*"
+    "@oathid/flow": "workspace:*",
+    "@oathid/theme": "workspace:*"
   },
   "devDependencies": {
     "typescript": "5.9.3",

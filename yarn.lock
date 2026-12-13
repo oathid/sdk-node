@@ -233,6 +233,7 @@ __metadata:
   dependencies:
     "@oathid/elements": "workspace:*"
     "@oathid/flow": "workspace:*"
+    "@oathid/theme": "workspace:*"
     typescript: "npm:5.9.3"
     vite: "npm:7.3.8"
   languageName: unknown
@@ -242,6 +243,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@oathid/admin-app@workspace:apps/admin"
   dependencies:
+    "@oathid/theme": "workspace:*"
     "@types/react": "npm:19.3.3"
     "@types/react-dom": "npm:19.3.0"
     react: "npm:19.3.1"
@@ -256,6 +258,7 @@ __metadata:
   resolution: "@oathid/elements@workspace:packages/elements"
   dependencies:
     "@oathid/flow": "workspace:*"
+    "@oathid/theme": "workspace:*"
     happy-dom: "npm:21.0.4"
     lit: "npm:3.3.3"
     typescript: "npm:5.9.3"
@@ -269,6 +272,17 @@ __metadata:
   resolution: "@oathid/flow@workspace:packages/flow"
   dependencies:
     "@types/node": "npm:24.19.5"
+    typescript: "npm:5.9.3"
+    vite: "npm:7.3.8"
+    vitest: "npm:5.1.2"
+  languageName: unknown
+  linkType: soft
+
+"@oathid/theme@workspace:*, @oathid/theme@workspace:packages/theme":
+  version: 0.0.0-use.local
+  resolution: "@oathid/theme@workspace:packages/theme"
+  dependencies:
+    happy-dom: "npm:21.0.4"
     typescript: "npm:5.9.3"
     vite: "npm:7.3.8"
     vitest: "npm:5.1.2"

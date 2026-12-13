@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OathId theme document",
+  "description": "The theme document of a client or a tenant. Generated from the schema ThemeDocument of openapi/flow.yaml.",
+  "type": "object",
+  "required": [
+    "id",
+    "tokens"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The theme ID, or `default` for the built-in theme."
+    },
+    "name": {
+      "type": "string"
+    },
+    "tokens": {
+      "type": "object",
+      "description": "Design tokens. The UI applies each token as the CSS custom property `--oathid-{name}`.",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "examples": [
+        {
+          "color-primary": "#0b5fff",
+          "font-family": "Inter, system-ui, sans-serif",
+          "radius": "8px"
+        }
+      ]
+    },
+    "logo_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri"
+    },
+    "legal_links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "url"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "examples": [
+              "link.privacy"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "examples": [
+        [
+          "en"
+        ]
+      ]
+    },
+    "texts": {
+      "type": "object",
+      "description": "Text overrides, by language and then by label or message key.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

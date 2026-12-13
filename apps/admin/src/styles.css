@@ -1,23 +1,27 @@
 /* OathId Admin. Plain CSS. WCAG 2.2 AA: text 4.5:1, non-text 3:1, targets 24 px or more. */
 
+/*
+ * The colors and fonts come from the design tokens of @oathid/theme (record 0019).
+ * The admin app uses the light mode only in release 0.1 (data-oathid-theme="light").
+ */
 :root {
-  --color-text: #1f2328;
-  --color-muted: #545d68;
-  --color-bg: #ffffff;
-  --color-surface: #f6f8fa;
-  --color-border: #d0d7de;
-  --color-control-border: #6e7781;
-  --color-link: #0a58ca;
-  --color-primary: #0a58ca;
-  --color-primary-hover: #084298;
-  --color-focus: #0a58ca;
-  --color-error: #b42318;
-  --color-error-bg: #fef3f2;
-  --color-success-bg: #ecfdf3;
-  --color-success-border: #067647;
+  --color-text: var(--oathid-color-text);
+  --color-muted: var(--oathid-color-muted);
+  --color-bg: var(--oathid-color-surface);
+  --color-surface: var(--oathid-color-background);
+  --color-border: var(--oathid-color-border-subtle);
+  --color-control-border: var(--oathid-color-border);
+  --color-link: var(--oathid-color-primary);
+  --color-primary: var(--oathid-color-primary);
+  --color-primary-hover: #1e3a8a;
+  --color-focus: var(--oathid-color-focus);
+  --color-error: var(--oathid-color-error);
+  --color-error-bg: var(--oathid-color-error-surface);
+  --color-success-bg: var(--oathid-color-success-surface);
+  --color-success-border: var(--oathid-color-success);
   --color-notice-bg: #eff6ff;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-sans: var(--oathid-font-family);
+  --font-mono: var(--oathid-font-family-mono);
   color-scheme: light;
 }
 

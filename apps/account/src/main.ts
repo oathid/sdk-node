@@ -1,6 +1,7 @@
 import '@oathid/elements';
 import { createTranslator, type FlowChangeDetail } from '@oathid/elements';
 import { resolveRoute } from './routes.js';
+import '@oathid/theme/base.css';
 import './app.css';
 
 /*
