@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { setUnauthorizedHandler } from './api/client';
+import { clearApiKey, getApiKey, getSignInMessage, setApiKey } from './auth';
+import { Layout } from './components/Layout';
+import { AuditEventsPage } from './pages/AuditEventsPage';
+import { ClientNewPage } from './pages/ClientNewPage';
+import { ClientPage } from './pages/ClientPage';
+import { ClientsPage } from './pages/ClientsPage';
+import { IdentitiesPage } from './pages/IdentitiesPage';
+import { IdentityNewPage } from './pages/IdentityNewPage';
+import { IdentityPage } from './pages/IdentityPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { SignInPage } from './pages/SignInPage';
+import { TenantNewPage } from './pages/TenantNewPage';
+import { TenantPage } from './pages/TenantPage';
+import { TenantsPage } from './pages/TenantsPage';
+import { navigate, parseHash, replaceUrl, routeHref, useHash, type Route } from './router';
+
+const SESSION_ENDED = 'The API key is not valid now. Sign in again.';
+const SIGNED_OUT = 'You are signed out.';
+
+function Page({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'tenants':
+      return <TenantsPage />;
+    case 'tenant-new':
+      return <TenantNewPage />;
+    case 'tenant':
+      return <TenantPage tenantId={route.tenantId} />;
+    case 'clients':
+      return <ClientsPage tenantId={route.tenantId} />;
+    case 'client-new':
+      return <ClientNewPage tenantId={route.tenantId} />;
+    case 'client':
+      return <ClientPage tenantId={route.tenantId} clientId={route.clientId} />;
+    case 'identities':
+      return <IdentitiesPage tenantId={route.tenantId} />;
+    case 'identity-new':
+      return <IdentityNewPage tenantId={route.tenantId} />;
+    case 'identity':
+      return <IdentityPage tenantId={route.tenantId} identityId={route.identityId} />;
+    case 'audit-events':
+      return <AuditEventsPage tenantId={route.tenantId} />;
+    default:
+      return <NotFoundPage />;
+  }
+}
+
+export function App() {
+  const hash = useHash();
+  const [apiKey, setKey] = useState<string | null>(() => getApiKey());
+  const [message, setMessage] = useState<string | null>(() => getSignInMessage());
+
+  // Without a key, show the sign-in page. With a key, do not show it.
+  const requested = parseHash(hash);
+  const route: Route =
+    !apiKey && requested.name !== 'sign-in'
+      ? { name: 'sign-in' }
+      : apiKey && requested.name === 'sign-in'
+        ? { name: 'tenants' }
+        : requested;
+  const href = routeHref(route);
+
+  useEffect(() => {
+    if (route.name !== 'not-found') replaceUrl(route);
+    // The href identifies the route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [href]);
+
+  const signOut = useCallback((text: string) => {
+    clearApiKey(text);
+    setKey(null);
+    setMessage(text);
+    navigate({ name: 'sign-in' });
+  }, []);
+
+  // On 401, go back to the sign-in page with a message.
+  useEffect(() => {
+    setUnauthorizedHandler(() => signOut(SESSION_ENDED));
+    return () => setUnauthorizedHandler(null);
+  }, [signOut]);
+
+  // When the route changes, move the focus to the h1. Then screen readers announce the page.
+  // Do not move the focus on the first load. Compare with the last route, so StrictMode does not move it.
+  const lastHref = useRef(href);
+  useEffect(() => {
+    if (lastHref.current === href) return;
+    lastHref.current = href;
+    const heading = document.querySelector<HTMLElement>('main h1');
+    (heading ?? document.getElementById('main'))?.focus();
+  }, [href]);
+
+  function signedIn(key: string): void {
+    setApiKey(key);
+    setKey(key);
+    setMessage(null);
+    navigate({ name: 'tenants' });
+  }
+
+  return (
+    <Layout route={route} signedIn={apiKey !== null} onSignOut={() => signOut(SIGNED_OUT)}>
+      {route.name === 'sign-in' ? (
+        <SignInPage message={message} onSignedIn={signedIn} />
+      ) : (
+        <Page key={href} route={route} />
+      )}
+    </Layout>
+  );
+}

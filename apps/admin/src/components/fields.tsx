@@ -1,0 +1,215 @@
+import type { ReactNode, Ref } from 'react';
+
+interface FieldShellProps {
+  id: string;
+  label: string;
+  required?: boolean | undefined;
+  hint?: string | undefined;
+  error?: string | undefined;
+  children: ReactNode;
+}
+
+/** The ids that describe a field: the hint and the error. */
+export function describedBy(id: string, hint?: string, error?: string): string | undefined {
+  const ids = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+}
+
+function RequiredMark({ required }: { required?: boolean | undefined }) {
+  return required ? <span className="required"> (required)</span> : null;
+}
+
+function FieldShell({ id, label, required, hint, error, children }: FieldShellProps) {
+  return (
+    <div className={error ? 'field field-invalid' : 'field'}>
+      <label htmlFor={id}>
+        {label}
+        <RequiredMark required={required} />
+      </label>
+      {hint && (
+        <p id={`${id}-hint`} className="hint">
+          {hint}
+        </p>
+      )}
+      {children}
+      {error && (
+        <p id={`${id}-error`} className="field-error">
+          <span className="visually-hidden">Error: </span>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface TextFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: 'text' | 'email' | 'password' | 'datetime-local' | 'search';
+  required?: boolean;
+  hint?: string;
+  error?: string | undefined;
+  autoComplete?: string;
+  spellCheck?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+}
+
+export function TextField(props: TextFieldProps) {
+  const { id, label, value, onChange, type = 'text', required, hint, error, autoComplete, spellCheck, inputRef } = props;
+  return (
+    <FieldShell id={id} label={label} required={required} hint={hint} error={error}>
+      <input
+        ref={inputRef}
+        id={id}
+        name={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        autoComplete={autoComplete}
+        spellCheck={spellCheck}
+      />
+    </FieldShell>
+  );
+}
+
+interface TextAreaFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+  hint?: string;
+  error?: string | undefined;
+  rows?: number;
+}
+
+export function TextAreaField({ id, label, value, onChange, required, hint, error, rows = 4 }: TextAreaFieldProps) {
+  return (
+    <FieldShell id={id} label={label} required={required} hint={hint} error={error}>
+      <textarea
+        id={id}
+        name={id}
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        spellCheck={false}
+      />
+    </FieldShell>
+  );
+}
+
+interface SelectFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+  required?: boolean;
+  hint?: string;
+  error?: string | undefined;
+}
+
+export function SelectField({ id, label, value, onChange, options, required, hint, error }: SelectFieldProps) {
+  return (
+    <FieldShell id={id} label={label} required={required} hint={hint} error={error}>
+      <select
+        id={id}
+        name={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </FieldShell>
+  );
+}
+
+interface CheckboxFieldProps {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  hint?: string;
+  error?: string | undefined;
+}
+
+export function CheckboxField({ id, label, checked, onChange, hint, error }: CheckboxFieldProps) {
+  return (
+    <div className={error ? 'field field-checkbox field-invalid' : 'field field-checkbox'}>
+      <input
+        id={id}
+        name={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+      />
+      <div>
+        <label htmlFor={id}>{label}</label>
+        {hint && (
+          <p id={`${id}-hint`} className="hint">
+            {hint}
+          </p>
+        )}
+        {error && (
+          <p id={`${id}-error`} className="field-error">
+            <span className="visually-hidden">Error: </span>
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Change a validation error code to a short sentence. */
+export function fieldErrorText(code: string): string {
+  switch (code) {
+    case 'required':
+    case 'missing':
+      return 'Type a value.';
+    case 'conflict':
+    case 'duplicate':
+    case 'already_exists':
+    case 'taken':
+      return 'This value is already in use.';
+    case 'too_long':
+      return 'The value is too long.';
+    case 'too_short':
+      return 'The value is too short.';
+    default:
+      return `The value is not valid (${code}).`;
+  }
+}
+
+/**
+ * Find the form field of a JSON Pointer, for example "/name" or "/traits/email".
+ * The map has pointer paths without the first slash.
+ */
+export function fieldOfPointer(pointer: string, map: Record<string, string>): string | undefined {
+  const parts = pointer
+    .split('/')
+    .slice(1)
+    .map((p) => p.replace(/~1/g, '/').replace(/~0/g, '~'));
+  for (let n = parts.length; n > 0; n--) {
+    const field = map[parts.slice(0, n).join('/')];
+    if (field) return field;
+  }
+  return undefined;
+}
