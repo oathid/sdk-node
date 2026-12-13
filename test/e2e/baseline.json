@@ -1,4 +1,46 @@
 {
   "description": "p95 latency of each flow step of the Flow API, measured with vegeta against the Compose stack. test/e2e/load/run.ts writes this file. Compare results only in the same environment.",
-  "environments": {}
+  "environments": {
+    "local-darwin-arm64": {
+      "recorded_at": "2026-12-13T21:48:29.060Z",
+      "tool": "github.com/tsenart/vegeta/v12@v12.13.0",
+      "rate_per_second": 20,
+      "duration_seconds": 15,
+      "steps": {
+        "start_flow": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "201": 300
+          },
+          "p50_ms": 3.91,
+          "p95_ms": 6.48,
+          "p99_ms": 8.54,
+          "max_ms": 17.56
+        },
+        "read_flow": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "200": 300
+          },
+          "p50_ms": 2.89,
+          "p95_ms": 5.24,
+          "p99_ms": 10.68,
+          "max_ms": 11.78
+        },
+        "submit_identifier": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "200": 300
+          },
+          "p50_ms": 9.13,
+          "p95_ms": 19.14,
+          "p99_ms": 31.71,
+          "max_ms": 42.04
+        }
+      }
+    }
+  }
 }
