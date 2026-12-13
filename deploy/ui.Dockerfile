@@ -15,12 +15,13 @@ FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS build
 WORKDIR /src
 COPY . .
 # .yarnrc.yml gives the Yarn release (yarnPath). No global Yarn is necessary.
+# "yarn build" builds each workspace member in the sequence of its
+# dependencies: the packages before the apps.
 ENV OATHID_SKIP_HOOKS=1
 RUN --mount=type=cache,target=/root/.yarn/berry/cache \
     yarn_js="$(sed -n 's/^yarnPath:[[:space:]]*//p' .yarnrc.yml)" \
  && node "$yarn_js" install --immutable \
- && node "$yarn_js" workspace @oathid/account-app build \
- && node "$yarn_js" workspace @oathid/admin-app build
+ && node "$yarn_js" build
 
 FROM caddy:${CADDY_VERSION}-alpine
 ARG VERSION=dev
