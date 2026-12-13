@@ -38,6 +38,7 @@ export default defineConfig({
     { name: 'quickstart', testMatch: /quickstart\.spec\.ts/ },
     { name: 'oidc-client', testMatch: /oidc-client\.spec\.ts/ },
     { name: 'a11y', testMatch: /a11y\.spec\.ts/ },
+    { name: 'trace', testMatch: /trace\.spec\.ts/ },
     { name: 'attacks', testMatch: /attacks\.spec\.ts/ },
   ],
 });

@@ -71,7 +71,7 @@ jobs:
         run: .github/scripts/hooks/yarn.sh build
       - name: Install Chromium for the accessibility tests
         run: .github/scripts/hooks/yarn.sh playwright install --with-deps chromium
-      - name: Test (type check, API types, unit tests, axe-core, licenses)
+      - name: "Test: imports, types, API types, unit tests, bundle, axe-core, pseudo-locales, forced colors, keyboard, licenses"
         run: .github/scripts/hooks/yarn.sh test
       - name: Package contents (yarn pack --dry-run)
         run: .github/scripts/hooks/yarn.sh pack:check
@@ -139,6 +139,9 @@ jobs:
       - name: "Gate: axe-core, WCAG 2.2 AA on each screen of the account app"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:a11y
+      - name: "Gate: the traceparent of the UI gets to the server log"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:trace
       - name: "Gate: attack simulator"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:attacks
