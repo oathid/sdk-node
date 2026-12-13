@@ -1,0 +1,12 @@
+# BuildKit reads this file because its name is the name of the Dockerfile
+# plus ".dockerignore". The context is the root of the repository.
+**/node_modules/
+**/dist/
+**/.turbo/
+**/test-results/
+**/playwright-report/
+.git/
+.yarn/*
+!.yarn/releases/
+.docs/
+.claude/

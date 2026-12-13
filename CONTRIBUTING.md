@@ -1,0 +1,119 @@
+# Contributing to the OathID SDK for Node.js
+
+Thank you for your contribution. This page gives the rules for code, commits,
+documentation and pull requests in the repository `oathid/sdk-node`.
+
+All persons in the project obey the [code of conduct](CODE_OF_CONDUCT.md). To report a
+security problem, do not open an issue. Read [SECURITY.md](SECURITY.md).
+
+## Repositories
+
+This repository holds all Node.js code of OathID. This code includes the TypeScript
+flow SDK, the web components, the theme package, the first-party UIs, the sample app
+and the end-to-end gates. The server and the OpenAPI documents are in the repository `oathid/oathid`.
+`openapi/` holds a copy of the OpenAPI documents. A change of the API must have two
+commits: the OpenAPI documents in `oathid/oathid`, then the copy and the generated
+types here.
+
+## Design documents
+
+The design documents of the project are never tracked in git. These documents include
+the architecture, the API design, the roadmap and the decision records. The
+maintainers keep them outside the repositories. Do not add a design document to a
+commit. The `.gitignore` file excludes the `.docs/` folder, and the `pre-commit` hook
+stops a commit that contains it.
+
+## Development environment
+
+1. Install Node.js 26 LTS or a newer version (`.nvmrc` gives the version). No global
+   Yarn and no Corepack are necessary: `.yarnrc.yml` points to the Yarn release in
+   `.yarn/releases/`.
+2. Install the workspace. The install also installs the git hooks:
+
+   ```bash
+   node .yarn/releases/yarn-4.19.0.cjs install
+   ```
+
+3. Optional: install [gitleaks](https://github.com/gitleaks/gitleaks). The pre-commit
+   hook then scans the staged changes for secrets.
+
+| Command | Function |
+|---|---|
+| `yarn build` | Builds all workspace members |
+| `yarn test` | Type check, API types, unit tests, axe-core tests and license check |
+| `yarn pack:check` | Shows the files of each npm package |
+| `yarn workspace @oathid/e2e e2e` | The end-to-end gates, see `test/e2e/README.md` |
+
+## TypeScript only
+
+All code is TypeScript. The repository contains no `.js`, `.mjs` or `.cjs` file. The
+one exception is the Yarn release in `.yarn/releases/`. Node.js 26 runs TypeScript
+files directly (`node file.ts`). Thus use only erasable syntax, relative imports with
+the `.ts` extension, and `import type` for types.
+
+## Git hooks
+
+lefthook runs these hooks (`lefthook.yml`):
+
+| Hook | Checks |
+|---|---|
+| `pre-commit` | No design documents, no JavaScript files, the type check, secret scan |
+| `commit-msg` | Conventional Commits and the DCO sign-off |
+| `pre-push` | `yarn check:push` and the license scan |
+
+CI runs the same checks again, because a person can skip a hook.
+
+## Developer Certificate of Origin (DCO)
+
+Each commit must have a DCO sign-off. With the sign-off, you certify that you have the
+right to submit the change with the license of the project. The full text is at
+[developercertificate.org](https://developercertificate.org/). The project does not use
+a contributor license agreement (CLA).
+
+```bash
+git commit -s -m "feat(flow): add the verification flow"
+```
+
+## Commit messages
+
+Commit messages obey [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
+The types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+`ci`, `chore` and `revert`. A breaking change has `!` after the type, or a
+`BREAKING CHANGE:` footer.
+
+## Releases
+
+Each push to `main` starts a release after CI passes. The next version comes from the
+Conventional Commits since the last tag:
+
+| Commits | Before 1.0 | From 1.0 |
+|---|---|---|
+| A breaking change | Next minor version | Next major version |
+| `feat` | Next minor version | Next minor version |
+| `fix` or `perf` | Next patch version | Next patch version |
+| Other types | No release | No release |
+
+The release workflow pushes the tag, packs the npm packages and pushes the image
+`ghcr.io/oathid/ui`. Then it makes the GitHub release with the changelog and the
+package files. A 0.x release is a prerelease. The npm publish is off until the maintainers turn
+it on. Do not commit version changes: the tag is the version.
+
+## Documentation and prose
+
+Write all prose in ASD-STE100 Simplified Technical English (STE). This includes the
+documentation, the comments in code, the commit messages and the pull request
+descriptions. Use short
+sentences, the active voice and one word for one meaning.
+
+## Dependencies
+
+The project uses only dependencies with a license on the
+[CNCF allowlist](https://github.com/cncf/foundation/blob/main/policies-guidance/allowed-third-party-license-policy.md).
+The project rule is stricter: Apache-2.0, MIT, BSD or ISC. CI scans the licenses
+against [`.github/license-policy.json`](.github/license-policy.json). If a dependency
+has a different license, a maintainer must approve an exception with a cause.
+
+## License
+
+The OathID SDK for Node.js uses the [Apache License 2.0](LICENSE). Each contribution
+uses the same license.
