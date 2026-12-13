@@ -1,10 +1,10 @@
 /*
  * Generate TypeScript types from the OpenAPI documents of the server.
  *
- * Input: the folder in OATHID_OPENAPI_DIR, or ../api/openapi (the folder of the server
- * stream in the repository). Output: one file of types for each document.
+ * Input: the copy of the contract in openapi/ (record 0016). `yarn sync:api` updates the
+ * copy from an oathid/oathid checkout. OATHID_OPENAPI_DIR sets a different folder.
+ * Output: one file of types for each document.
  * With --check, the script makes the types in memory and compares them with the files.
- * If the input folder does not exist, --check stops with no error.
  *
  * The script converts the subset of JSON Schema that the documents use. Do not change
  * the output files by hand: change the documents and run the script again.
@@ -15,7 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { parse } from 'yaml';
 
 const root = new URL('..', import.meta.url).pathname;
-const inputDir = process.env.OATHID_OPENAPI_DIR ?? join(root, '..', 'api', 'openapi');
+const inputDir = process.env.OATHID_OPENAPI_DIR ?? join(root, 'openapi');
 const check = process.argv.includes('--check');
 
 /* The subset of JSON Schema that the OpenAPI documents use. */
@@ -181,12 +181,21 @@ function toType(schema: Schema | undefined, indent = ''): string {
   return 'unknown';
 }
 
+/* The server commit of the copy, from openapi/SOURCE, for the header of the output. */
+function sourceCommit(): string | undefined {
+  const file = join(inputDir, 'SOURCE');
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  return /^commit:\s*(\S+)/m.exec(readFileSync(file, 'utf8'))?.[1];
+}
+
 function generate(file: string, doc: OpenApiDocument): string {
   const schemas = doc.components?.schemas ?? {};
   components = schemas;
   const parts = [
     `/*`,
-    ` * Generated from api/openapi/${file} (${doc.info?.title ?? ''} ${doc.info?.version ?? ''})`,
+    ` * Generated from openapi/${file} (${doc.info?.title ?? ''} ${doc.info?.version ?? ''}, server commit ${sourceCommit() ?? 'unknown'})`,
     ` * by scripts/generate-api-types.ts. Do not change this file by hand.`,
     ` */`,
     '',
@@ -201,12 +210,7 @@ function generate(file: string, doc: OpenApiDocument): string {
 }
 
 if (!existsSync(inputDir)) {
-  const message = `No OpenAPI folder at ${inputDir}. Set OATHID_OPENAPI_DIR.`;
-  if (check) {
-    console.log(`${message} The check of the generated types is skipped.`);
-    process.exit(0);
-  }
-  console.error(message);
+  console.error(`No OpenAPI folder at ${inputDir}. Run "yarn sync:api".`);
   process.exit(2);
 }
 
@@ -219,7 +223,7 @@ for (const target of TARGETS) {
   if (check) {
     const current = existsSync(out) ? readFileSync(out, 'utf8') : '';
     if (current !== text) {
-      console.error(`${target.output} is not current. Run "yarn generate:api" in ui/.`);
+      console.error(`${target.output} is not current. Run "yarn generate:api".`);
       stale++;
     }
     continue;

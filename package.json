@@ -16,6 +16,7 @@
     "typecheck": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run typecheck && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "generate:api": "node scripts/generate-api-types.ts",
     "check:api": "node scripts/generate-api-types.ts --check",
+    "sync:api": "node scripts/sync-api.ts",
     "check:fast": "yarn typecheck",
     "check:push": "yarn typecheck && yarn test:unit && yarn check:api && yarn licenses",
     "test": "yarn typecheck && yarn check:api && yarn test:unit && yarn test:a11y && yarn licenses",
