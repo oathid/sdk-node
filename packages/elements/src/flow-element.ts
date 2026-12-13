@@ -586,7 +586,7 @@ export class OathIdFlowElement extends LitElement {
       default: {
         const step = this.flow!.step!;
         return html`
-          <div class="oathid-messages">${this.renderBanner()} ${renderStepMessages(step.messages, t)}</div>
+          <div class="oathid-messages">${this.renderBanner()}${renderStepMessages(step.messages, t)}</div>
           ${this.renderTrace()}
           <form novalidate data-step=${step.name} aria-busy=${this.busy ? 'true' : 'false'} @submit=${this.onSubmit}>
             ${renderNodes(step, {
