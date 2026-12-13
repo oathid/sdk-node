@@ -15,7 +15,7 @@ import type {
 } from './types';
 
 /*
- * Contract checks. The type checker does these checks (`pnpm typecheck`).
+ * Contract checks. The type checker does these checks (`yarn typecheck`).
  * Each server object of admin.yaml that the app reads must be a correct value of the app type.
  * Each request body that the app sends must be a correct request of admin.yaml.
  * If admin.yaml changes in a way that the app does not accept, the type check fails.

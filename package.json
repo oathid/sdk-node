@@ -3,19 +3,34 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.17.0",
+  "packageManager": "yarn@4.19.0",
   "engines": {
     "node": ">=22"
   },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "build": "pnpm -r run build",
-    "typecheck": "pnpm -r run typecheck && tsc -p tsconfig.json",
+    "build": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run build",
+    "typecheck": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run typecheck && tsc -p tsconfig.json",
     "generate:api": "node scripts/generate-api-types.mjs",
     "check:api": "node scripts/generate-api-types.mjs --check",
-    "test": "pnpm run typecheck && pnpm run check:api && pnpm run test:unit && pnpm run test:a11y && pnpm run licenses",
-    "test:unit": "pnpm -r run test",
-    "test:a11y": "pnpm run build && playwright test",
+    "check:fast": "yarn typecheck",
+    "check:push": "yarn typecheck && yarn test:unit && yarn check:api && yarn licenses",
+    "test": "yarn typecheck && yarn check:api && yarn test:unit && yarn test:a11y && yarn licenses",
+    "test:unit": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run test",
+    "test:a11y": "yarn build && playwright test",
     "licenses": "node scripts/check-licenses.mjs"
+  },
+  "resolutions": {
+    "vite": "7.3.8",
+    "node-gyp": "portal:./scripts/stubs/node-gyp"
+  },
+  "dependenciesMeta": {
+    "esbuild": {
+      "built": false
+    }
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

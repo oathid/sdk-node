@@ -16,7 +16,7 @@ import type {
 } from '../src/index.js';
 
 /*
- * Contract checks. The type checker does these checks (`pnpm typecheck`).
+ * Contract checks. The type checker does these checks (`yarn typecheck`).
  * Each server object of flow.yaml must be a correct value of the SDK type.
  * Each request of the SDK must be a correct request of flow.yaml.
  * If the OpenAPI document changes in a way that the SDK does not accept, the type check fails.

@@ -21,12 +21,12 @@ const apps = (process.env.OATHID_A11Y_APPS ?? 'account,admin').split(',').map((a
 
 const servers = {
   account: {
-    command: 'pnpm --filter @oathid/account-app exec vite preview --port 4173 --strictPort',
+    command: 'yarn workspace @oathid/account-app vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
   },
   admin: {
-    command: 'pnpm --filter @oathid/admin-app exec vite preview --port 4174 --strictPort',
+    command: 'yarn workspace @oathid/admin-app vite preview --port 4174 --strictPort',
     url: 'http://localhost:4174',
     reuseExistingServer: !process.env.CI,
   },

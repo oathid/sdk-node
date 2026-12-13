@@ -4,10 +4,10 @@
  *
  * The permitted licenses are MIT, Apache-2.0, BSD, ISC and 0BSD.
  * A package with a different license must be in EXCEPTIONS, with the cause.
- * An exception is permitted only for a tool that the tests use and that no build output contains.
- * The script reads the pnpm virtual store at node_modules/.pnpm.
+ * The script reads each package.json in the node_modules tree (Yarn node-modules linker),
+ * and it reads yarn.lock for the forbidden packages.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ALLOWED = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD']);
@@ -24,14 +24,14 @@ const EXCEPTIONS = {
 };
 
 /*
- * Packages that must not occur in the lock file with a resolved version.
+ * Packages that must not occur in yarn.lock as a resolved package ("name@npm:...").
  * Vite 8 needs lightningcss (MPL-2.0). Vite 7 lists it only as an optional peer, and that
- * line has no version after "@". The wrappers of axe-core bring more MPL-2.0 code.
+ * line has no "@npm:". The wrappers of axe-core bring more MPL-2.0 code. The real node-gyp
+ * brings BlueOak-1.0.0 packages: package.json replaces it with scripts/stubs/node-gyp.
  */
-const FORBIDDEN = [/lightningcss(-[\w-]+)?@\d/, /@axe-core\/[\w-]+@\d/];
+const FORBIDDEN = [/lightningcss(-[\w-]+)?@npm:/, /@axe-core\/[\w-]+@npm:/, /"node-gyp@npm:/];
 
 const root = new URL('..', import.meta.url).pathname;
-const store = join(root, 'node_modules', '.pnpm');
 
 function licenseOf(pkg) {
   if (typeof pkg.license === 'string') {
@@ -54,58 +54,64 @@ function permitted(expression) {
     .some((alternative) => alternative.split(/\s+AND\s+/i).every((id) => ALLOWED.has(id.trim())));
 }
 
-function packagesIn(dir) {
-  const out = [];
-  const modules = join(dir, 'node_modules');
+/* Find each package folder in a node_modules folder, also in nested node_modules folders. */
+function walk(modules, out) {
   if (!existsSync(modules)) {
-    return out;
+    return;
   }
   for (const entry of readdirSync(modules)) {
-    if (entry.startsWith('@')) {
-      for (const scoped of readdirSync(join(modules, entry))) {
-        out.push(join(modules, entry, scoped));
-      }
-    } else if (entry !== '.bin') {
-      out.push(join(modules, entry));
+    if (entry.startsWith('.')) {
+      continue;
     }
+    const dir = join(modules, entry);
+    if (entry.startsWith('@')) {
+      walk(dir, out);
+      continue;
+    }
+    if (!statSync(dir).isDirectory()) {
+      continue;
+    }
+    out.push(dir);
+    walk(join(dir, 'node_modules'), out);
   }
-  return out;
 }
 
-const lockFile = join(root, 'pnpm-lock.yaml');
-if (existsSync(lockFile)) {
-  const lock = readFileSync(lockFile, 'utf8');
-  const found = FORBIDDEN.flatMap((pattern) => lock.match(new RegExp(pattern, 'g')) ?? []);
-  if (found.length) {
-    console.error(`The lock file contains forbidden packages: ${[...new Set(found)].join(', ')}`);
-    process.exit(1);
-  }
-} else {
-  console.error('No pnpm-lock.yaml file.');
+const lockFile = join(root, 'yarn.lock');
+if (!existsSync(lockFile)) {
+  console.error('No yarn.lock file.');
   process.exit(2);
 }
+const lock = readFileSync(lockFile, 'utf8');
+const found = FORBIDDEN.flatMap((pattern) => lock.match(new RegExp(pattern, 'g')) ?? []);
+if (found.length) {
+  console.error(`yarn.lock contains forbidden packages: ${[...new Set(found)].join(', ')}`);
+  process.exit(1);
+}
 
-if (!existsSync(store)) {
-  console.error('No node_modules/.pnpm folder. Run "pnpm install" first.');
+const folders = [];
+walk(join(root, 'node_modules'), folders);
+for (const workspace of ['packages', 'apps']) {
+  const base = join(root, workspace);
+  for (const name of existsSync(base) ? readdirSync(base) : []) {
+    walk(join(base, name, 'node_modules'), folders);
+  }
+}
+if (folders.length === 0) {
+  console.error('No node_modules folder. Run "yarn install" first.');
   process.exit(2);
 }
 
 const seen = new Map();
-for (const entry of readdirSync(store)) {
-  if (entry === 'node_modules' || entry.startsWith('.') || entry === 'lock.yaml') {
+for (const dir of folders) {
+  const file = join(dir, 'package.json');
+  if (!existsSync(file)) {
     continue;
   }
-  for (const dir of packagesIn(join(store, entry))) {
-    const file = join(dir, 'package.json');
-    if (!existsSync(file)) {
-      continue;
-    }
-    const pkg = JSON.parse(readFileSync(file, 'utf8'));
-    if (!pkg.name || !pkg.version) {
-      continue;
-    }
-    seen.set(`${pkg.name}@${pkg.version}`, { name: pkg.name, license: licenseOf(pkg) });
+  const pkg = JSON.parse(readFileSync(file, 'utf8'));
+  if (!pkg.name || !pkg.version || pkg.name.startsWith('@oathid/')) {
+    continue;
   }
+  seen.set(`${pkg.name}@${pkg.version}`, { name: pkg.name, license: licenseOf(pkg) });
 }
 
 const failures = [];

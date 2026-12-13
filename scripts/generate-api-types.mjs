@@ -194,7 +194,7 @@ for (const target of TARGETS) {
   if (check) {
     const current = existsSync(out) ? readFileSync(out, 'utf8') : '';
     if (current !== text) {
-      console.error(`${target.output} is not current. Run "pnpm -C ui generate:api".`);
+      console.error(`${target.output} is not current. Run "yarn generate:api" in ui/.`);
       stale++;
     }
     continue;

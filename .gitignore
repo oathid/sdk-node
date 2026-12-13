@@ -3,3 +3,10 @@ dist/
 test-results/
 playwright-report/
 *.tsbuildinfo
+
+# Yarn 4: keep the release, patches, plugins and versions. Ignore the cache and the install state.
+.yarn/*
+!.yarn/releases
+!.yarn/patches
+!.yarn/plugins
+!.yarn/versions
