@@ -113,21 +113,76 @@ export type ClientFields = {
   theme_id?: string | null;
 };
 
-export type ClientCreate = ClientFields & {
+export type ClientCreate = {
+  name: string;
+  /** Only a first-party client can start native flows and skip the consent screen. */
+  first_party?: boolean;
+  redirect_uris?: Array<string>;
+  post_logout_redirect_uris?: Array<string>;
+  /** The origins for CORS and for the `return_to` of browser flows. */
+  allowed_origins?: Array<string>;
+  grant_types?: Array<"authorization_code" | "refresh_token" | "client_credentials">;
+  scopes?: Array<string>;
+  /** `none` is for public clients with PKCE. */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
+  jwks?: {
+    [key: string]: unknown;
+  } | null;
+  id_token_signed_response_alg?: "RS256";
+  theme_id?: string | null;
   /** An optional fixed client ID. If it is not given, OathId makes one. */
   id?: string;
 };
 
 export type ClientUpdate = ClientFields;
 
-export type Client = ClientFields & ({
+export type Client = {
+  name: string;
+  /** Only a first-party client can start native flows and skip the consent screen. */
+  first_party: boolean;
+  redirect_uris: Array<string>;
+  post_logout_redirect_uris?: Array<string>;
+  /** The origins for CORS and for the `return_to` of browser flows. */
+  allowed_origins?: Array<string>;
+  grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
+  scopes?: Array<string>;
+  /** `none` is for public clients with PKCE. */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
+  jwks?: {
+    [key: string]: unknown;
+  } | null;
+  id_token_signed_response_alg?: "RS256";
+  theme_id?: string | null;
   id: string;
   type: "public" | "confidential";
   created_at: string;
   updated_at: string;
-});
+};
 
-export type ClientWithSecret = Client & {
+export type ClientWithSecret = {
+  name: string;
+  /** Only a first-party client can start native flows and skip the consent screen. */
+  first_party: boolean;
+  redirect_uris: Array<string>;
+  post_logout_redirect_uris?: Array<string>;
+  /** The origins for CORS and for the `return_to` of browser flows. */
+  allowed_origins?: Array<string>;
+  grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
+  scopes?: Array<string>;
+  /** `none` is for public clients with PKCE. */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
+  jwks?: {
+    [key: string]: unknown;
+  } | null;
+  id_token_signed_response_alg?: "RS256";
+  theme_id?: string | null;
+  id: string;
+  type: "public" | "confidential";
+  created_at: string;
+  updated_at: string;
   /** Shown one time only. */
   client_secret?: string;
 };
@@ -233,7 +288,16 @@ export type IdentitySchemaCreate = {
   };
 };
 
-export type IdentitySchema = IdentitySchemaCreate & {
+export type IdentitySchema = {
+  id: string;
+  name: string;
+  /**
+   * A JSON Schema (draft 2020-12) for the traits. A string property with
+   * `"x-oathid": {"identifier": "email"}` is an identifier.
+   */
+  schema: {
+    [key: string]: unknown;
+  };
   created_at: string;
 };
 
@@ -253,10 +317,18 @@ export type FlowDefinitionUpdate = {
   schema_id?: string;
 };
 
-export type FlowDefinition = FlowDefinitionUpdate & ({
+export type FlowDefinition = {
+  enabled: boolean;
+  /** The sign-in methods of the flow, in the sequence of the UI. */
+  methods: Array<"passkey" | "email_code">;
+  /** `sign_in` only. If `true`, an unknown identifier starts a registration. */
+  registration_enabled?: boolean;
+  /** After a registration, `offer` adds the step `passkey_enroll`. */
+  passkey_enrollment?: "offer" | "skip";
+  schema_id?: string;
   type: "sign_in" | "registration" | "verification";
   updated_at: string;
-});
+};
 
 export type ThemeWrite = {
   name?: string;
@@ -273,7 +345,19 @@ export type ThemeWrite = {
   texts?: Record<string, Record<string, string>>;
 };
 
-export type Theme = ThemeWrite & {
+export type Theme = {
+  name: string;
+  /** If `null`, the theme is the default theme of the tenant. */
+  client_id?: string | null;
+  tokens: Record<string, string>;
+  logo_url?: string | null;
+  legal_links?: Array<{
+    key: string;
+    text?: string;
+    url: string;
+  }>;
+  languages?: Array<string>;
+  texts?: Record<string, Record<string, string>>;
   id: string;
   created_at: string;
   updated_at: string;
@@ -299,11 +383,29 @@ export type VelocityRule = {
  */
 export type RiskPolicy = {
   /** Flow submits from one IP address. */
-  ip_velocity: VelocityRule;
+  ip_velocity: {
+    window_seconds: number;
+    /** From this count in the window, the action is `delay`. */
+    delay_threshold: number;
+    /** From this count in the window, the action is `block`. */
+    block_threshold: number;
+  };
   /** Flow submits for one identifier. */
-  identifier_velocity: VelocityRule;
+  identifier_velocity: {
+    window_seconds: number;
+    /** From this count in the window, the action is `delay`. */
+    delay_threshold: number;
+    /** From this count in the window, the action is `block`. */
+    block_threshold: number;
+  };
   /** Different identifiers from one IP address. */
-  ip_identifiers: VelocityRule;
+  ip_identifiers: {
+    window_seconds: number;
+    /** From this count in the window, the action is `delay`. */
+    delay_threshold: number;
+    /** From this count in the window, the action is `block`. */
+    block_threshold: number;
+  };
   /** After `max_failures` incorrect codes for one identity, the risk engine locks the identity. */
   code_guessing: {
     max_failures: number;
@@ -346,13 +448,24 @@ export type WebhookUpdate = {
   description?: string;
 };
 
-export type Webhook = WebhookCreate & {
+export type Webhook = {
+  url: string;
+  event_types: Array<EventType>;
+  enabled: boolean;
+  description?: string;
   id: string;
   created_at: string;
   updated_at: string;
 };
 
-export type WebhookWithSecret = Webhook & {
+export type WebhookWithSecret = {
+  url: string;
+  event_types: Array<EventType>;
+  enabled: boolean;
+  description?: string;
+  id: string;
+  created_at: string;
+  updated_at: string;
   /** The Standard Webhooks secret, `whsec_` and Base64. Shown one time only. */
   secret: string;
 };
@@ -407,7 +520,15 @@ export type ApiKeyCreate = {
   tenant_ids?: Array<string>;
 };
 
-export type ApiKeyWithSecret = ApiKey & {
+export type ApiKeyWithSecret = {
+  id: string;
+  name: string;
+  role: Role;
+  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  tenant_ids: Array<string>;
+  created_at: string;
+  last_used_at?: string | null;
+  revoked_at?: string | null;
   /** The API key, `oak_` and a secret. Shown one time only. */
   key: string;
 };

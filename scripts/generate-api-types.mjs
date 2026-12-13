@@ -25,6 +25,9 @@ const TARGETS = [
 
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
+/* The component schemas of the current document. allOf needs them to merge the parts. */
+let components = {};
+
 function comment(text, indent) {
   if (!text) {
     return '';
@@ -42,6 +45,37 @@ function refName(ref) {
     throw new Error(`Unsupported $ref: ${ref}`);
   }
   return ref.slice(prefix.length);
+}
+
+/*
+ * Merge the parts of an allOf into one object schema. A part can be a $ref. The
+ * `required` list of one part can name a property of a different part, thus the
+ * merge applies all `required` lists to all properties.
+ */
+function mergeAllOf(schema) {
+  const merged = { type: 'object', properties: {}, required: [] };
+  if (schema.description) {
+    merged.description = schema.description;
+  }
+  for (const part of schema.allOf) {
+    let resolved = part.$ref ? components[refName(part.$ref)] : part;
+    if (!resolved) {
+      throw new Error(`Unknown $ref: ${part.$ref}`);
+    }
+    if (resolved.allOf) {
+      resolved = mergeAllOf(resolved);
+    }
+    if (resolved.type && resolved.type !== 'object' && !resolved.properties) {
+      throw new Error('allOf supports only object parts.');
+    }
+    Object.assign(merged.properties, resolved.properties ?? {});
+    merged.required.push(...(resolved.required ?? []));
+    if (resolved.additionalProperties === true) {
+      merged.additionalProperties = true;
+    }
+  }
+  merged.required = [...new Set(merged.required)];
+  return merged;
 }
 
 function wrap(type) {
@@ -104,7 +138,7 @@ function toType(schema, indent = '') {
     return schema.enum.map((v) => JSON.stringify(v)).join(' | ');
   }
   if (Array.isArray(schema.allOf)) {
-    return schema.allOf.map((s) => wrap(toType(s, indent))).join(' & ');
+    return objectType(mergeAllOf(schema), indent);
   }
   const union = schema.oneOf ?? schema.anyOf;
   if (Array.isArray(union)) {
@@ -124,6 +158,7 @@ function toType(schema, indent = '') {
 
 function generate(file, doc) {
   const schemas = doc.components?.schemas ?? {};
+  components = schemas;
   const parts = [
     `/*`,
     ` * Generated from api/openapi/${file} (${doc.info?.title ?? ''} ${doc.info?.version ?? ''})`,
