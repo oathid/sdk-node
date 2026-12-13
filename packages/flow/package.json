@@ -5,8 +5,8 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/oathid/oathid.git",
-    "directory": "ui/packages/flow"
+    "url": "git+https://github.com/oathid/sdk-node.git",
+    "directory": "packages/flow"
   },
   "keywords": [
     "oathid",

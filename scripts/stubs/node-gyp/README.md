@@ -1,6 +1,6 @@
 # node-gyp stub
 
-This folder replaces node-gyp in the ui/ workspace. `package.json` of the workspace
+This folder replaces node-gyp in the workspace. The root `package.json`
 points to it with the resolution `"node-gyp": "portal:./scripts/stubs/node-gyp"`.
 
 ## Cause

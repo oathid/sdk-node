@@ -33,7 +33,7 @@ const servers = {
 };
 
 export default defineConfig({
-  testDir: './test/a11y',
+  testDir: './test/ui',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
