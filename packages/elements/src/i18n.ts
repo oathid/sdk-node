@@ -6,6 +6,26 @@ import type { Label, Theme } from '@oathid/flow';
  * texts that the UI shows itself, and for labels without a text.
  */
 export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
+  /* The label and message keys of the Flow API (release 0.1), with the English texts of the server. */
+  'field.identifier': 'Email address',
+  'field.name': 'Name',
+  'field.code': 'Code',
+  'button.passkey': 'Sign in with a passkey',
+  'button.email_code': 'Email me a code',
+  'button.resend': 'Send a new code',
+  'button.passkey_create': 'Add a passkey',
+  'button.skip': 'Not now',
+  'info.code_sent': 'We sent a code to {address}.',
+  'info.passkey_offer': 'Add a passkey to sign in faster next time.',
+  'error.identifier_invalid': 'Enter a valid email address.',
+  'error.name_invalid': 'Enter a name of 200 characters or fewer.',
+  'error.code_invalid': 'The code is not correct.',
+  'error.code_expired': 'The code expired. Ask for a new code.',
+  'error.resend_limit': 'You cannot get a new code now. Try again later.',
+  'error.passkey_invalid': 'The passkey is not valid. Try again.',
+  'error.registration_failed': 'The registration failed. Try again later.',
+  'error.registration_denied': 'The registration is not permitted.',
+  /* The texts that the UI shows itself. */
   'title.sign_in': 'Sign in',
   'title.registration': 'Register',
   'title.verification': 'Verification',
