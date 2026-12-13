@@ -1,0 +1,46 @@
+{
+  "name": "@oathid/ui-workspace",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run build",
+    "typecheck": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run typecheck && tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
+    "generate:api": "node scripts/generate-api-types.ts",
+    "check:api": "node scripts/generate-api-types.ts --check",
+    "check:fast": "yarn typecheck",
+    "check:push": "yarn typecheck && yarn test:unit && yarn check:api && yarn licenses",
+    "test": "yarn typecheck && yarn check:api && yarn test:unit && yarn test:a11y && yarn licenses",
+    "test:unit": "yarn workspaces foreach --all --topological --exclude @oathid/ui-workspace run test",
+    "test:a11y": "yarn build && playwright test",
+    "licenses": "node scripts/check-licenses.ts",
+    "pack:check": "yarn workspace @oathid/flow build && yarn workspace @oathid/elements build && yarn workspace @oathid/flow pack --dry-run && yarn workspace @oathid/elements pack --dry-run"
+  },
+  "resolutions": {
+    "vite": "7.3.8",
+    "node-gyp": "portal:./scripts/stubs/node-gyp"
+  },
+  "dependenciesMeta": {
+    "esbuild": {
+      "built": false
+    },
+    "fsevents": {
+      "built": false
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "axe-core": "4.14.1",
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
+  }
+}
