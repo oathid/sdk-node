@@ -1,8 +1,8 @@
-// Builds the sample app with esbuild.
+// Builds the sample app with esbuild. Node.js 26 runs this file directly.
 //
-//   node build.mjs           writes the static app to dist/
-//   node build.mjs --serve   serves the app on http://localhost:3001 and
-//                            builds it again after each change
+//   node build.ts           writes the static app to dist/
+//   node build.ts --serve   serves the app on http://localhost:3001 and
+//                           builds it again after each change
 //
 // The redirect URI of the dev client is http://localhost:3001/callback, thus
 // the dev server must use port 3001.
@@ -12,8 +12,8 @@ import * as esbuild from 'esbuild';
 
 const serve = process.argv.includes('--serve');
 
-const options = {
-  entryPoints: ['src/main.js'],
+const options: esbuild.BuildOptions = {
+  entryPoints: ['src/main.ts'],
   bundle: true,
   format: 'esm',
   target: 'es2022',

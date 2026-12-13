@@ -9,21 +9,30 @@
 //      the ID token.
 //   4. The app shows the ID token claims, and can call the userinfo endpoint.
 
-import { Log, UserManager, WebStorageStateStore } from 'oidc-client-ts';
+import { Log, UserManager, WebStorageStateStore, type User } from 'oidc-client-ts';
 
-const $ = (id) => document.getElementById(id);
+interface Config {
+  issuer: string;
+  client_id: string;
+}
 
-function show(sectionId) {
+const $ = (id: string): HTMLElement => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`No element #${id}`);
+  return el;
+};
+
+function show(sectionId: string): void {
   for (const id of ['signed-out', 'signed-in', 'error']) {
     $(id).hidden = id !== sectionId;
   }
 }
 
-function setStatus(text) {
+function setStatus(text: string): void {
   $('status').textContent = text;
 }
 
-function showError(err) {
+function showError(err: unknown): void {
   show('error');
   setStatus('Error');
   $('error-text').textContent = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
@@ -31,19 +40,19 @@ function showError(err) {
 
 // Decode the payload of a JWT. The app shows the claims only. oidc-client-ts
 // validated the ID token before this step.
-function decodeJwt(token) {
+function decodeJwt(token: string): Record<string, unknown> {
   const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
   const json = new TextDecoder().decode(Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)));
-  return JSON.parse(json);
+  return JSON.parse(json) as Record<string, unknown>;
 }
 
-async function loadConfig() {
+async function loadConfig(): Promise<Config> {
   const res = await fetch('/config.json', { cache: 'no-store' });
   if (!res.ok) throw new Error(`Cannot read /config.json (HTTP ${res.status})`);
-  return res.json();
+  return (await res.json()) as Config;
 }
 
-function makeUserManager(config) {
+function makeUserManager(config: Config): UserManager {
   return new UserManager({
     authority: config.issuer,
     client_id: config.client_id,
@@ -59,15 +68,15 @@ function makeUserManager(config) {
   });
 }
 
-function renderUser(user) {
+function renderUser(user: User): void {
   show('signed-in');
   setStatus('Signed in');
-  const claims = decodeJwt(user.id_token);
-  $('subject').textContent = claims.sub;
+  const claims = decodeJwt(user.id_token ?? '');
+  $('subject').textContent = String(claims.sub);
   $('claims').textContent = JSON.stringify(claims, null, 2);
 }
 
-async function callUserinfo(mgr) {
+async function callUserinfo(mgr: UserManager): Promise<void> {
   const user = await mgr.getUser();
   if (!user) throw new Error('No session');
   const endpoint = await mgr.metadataService.getUserInfoEndpoint();
@@ -77,7 +86,7 @@ async function callUserinfo(mgr) {
   setStatus(res.ok ? 'Userinfo received' : `Userinfo failed (HTTP ${res.status})`);
 }
 
-async function main() {
+async function main(): Promise<void> {
   Log.setLogger(console);
   Log.setLevel(Log.WARN);
 
