@@ -1,0 +1,31 @@
+# Design documents: never tracked in git (rule of the owner)
+.docs/
+
+# Claude Code local state and worktrees
+.claude/
+
+# Node.js and Yarn (Berry)
+node_modules/
+.yarn/*
+!.yarn/releases
+!.yarn/patches
+!.yarn/plugins
+!.yarn/versions
+dist/
+*.tsbuildinfo
+
+# Test output
+test-results/
+playwright-report/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
