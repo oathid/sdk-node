@@ -81,8 +81,12 @@ The Flow API sends the browser to these routes:
 | `/verification?flow={flow_id}` | Verification of an email address or a phone number |
 | `/error?code={code}&trace_id={trace_id}` | The error screen, with a next action |
 
-- If the URL has no flow ID, the app starts a browser flow. It sends `client_id` and
-  `return_to` from the URL, if they exist. Then it puts the new flow ID in the URL.
+- If the URL has no flow ID, the app starts a browser flow with the `client_id` and the
+  `return_to` of the URL. Then it puts the new flow ID in the URL. If the URL has no
+  `client_id`, the app starts no flow and shows a message, because a client ID is
+  necessary for the Flow API.
+- When a flow loads, the app also puts the client ID of the flow in the URL. Thus
+  "Start again" can start a new flow after the flow expired.
 - The build writes `index.html` also into each route folder. Thus a static server
   without a fallback to `index.html` also serves each route.
 - The app must be on the same origin as the Flow API. The proxy sends the API paths to
