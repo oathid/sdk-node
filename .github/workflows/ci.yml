@@ -73,7 +73,7 @@ jobs:
         run: .github/scripts/hooks/yarn.sh playwright install --with-deps chromium
       - name: "Test: imports, types, API types, unit tests, bundle, axe-core, pseudo-locales, forced colors, keyboard, licenses"
         run: .github/scripts/hooks/yarn.sh test
-      - name: Package contents (yarn pack --dry-run)
+      - name: "Packages: file lists and the consumer test (yarn pack:check runs check:packages)"
         run: .github/scripts/hooks/yarn.sh pack:check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
