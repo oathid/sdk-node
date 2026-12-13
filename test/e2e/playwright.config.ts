@@ -1,6 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import { env } from './support/env.ts';
 
+// OATHID_BROWSER_CHANNEL selects an installed browser, for example "chrome"
+// for Google Chrome. Without it, the tests use the Chromium of Playwright
+// ("playwright install chromium"). The ui/ tests of the workspace use the
+// same variable.
+const channel = process.env.OATHID_BROWSER_CHANNEL || undefined;
+
 // The release gates of OathId 0.1. Each project is one gate. The projects run
 // one after the other, in this sequence, with one worker. The attack
 // simulator runs last, because its last attack blocks the IP address of the
@@ -22,6 +28,7 @@ export default defineConfig({
   globalSetup: './support/global-setup.ts',
   use: {
     ...devices['Desktop Chrome'],
+    ...(channel ? { channel } : {}),
     baseURL: env.sampleUrl,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

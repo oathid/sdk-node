@@ -71,11 +71,22 @@ export async function answerPasskeyOffer(page: Page, create: boolean): Promise<b
 
 /**
  * Signs in with a passkey. The identifier step has a passkey node with
- * conditional mediation. The account app shows it in the autofill of the
- * field, and also as a modal button. A test cannot select an autofill entry,
- * thus the test clicks the modal button. The virtual authenticator answers.
+ * conditional mediation. The account app starts the autofill request of the
+ * field, and also shows a modal button. In Chrome, the virtual authenticator
+ * can answer the autofill request immediately. Then the page goes out of the
+ * account app before the button is enabled. Thus the test accepts the two
+ * paths: the autofill request completes, or the test clicks the enabled
+ * button.
  */
 export async function signInWithPasskey(page: Page): Promise<void> {
   await expectSignInScreen(page);
-  await page.getByRole('button', { name: labels.passkeyButton }).first().click();
+  const accountOrigin = new URL(env.issuer).origin;
+  const leftAccount = page.waitForURL((url) => url.origin !== accountOrigin, { timeout: 45_000 });
+  const enabledButton = page
+    .getByRole('button', { name: labels.passkeyButton })
+    .and(page.locator(':not([aria-disabled="true"])'))
+    .first();
+  const click = enabledButton.click({ timeout: 45_000 }).catch(() => undefined);
+  await Promise.race([leftAccount, click]);
+  await leftAccount;
 }
