@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminApiError, toApiError } from '../api/client';
+import { t } from '../i18n';
 import { fieldErrorText, fieldOfPointer } from './fields';
 
 interface CreateFormOptions<V, R> {
@@ -77,7 +78,7 @@ export function useCreateForm<V, R>(options: CreateFormOptions<V, R>): CreateFor
           const field = fieldOfPointer(fieldError.pointer, pointers);
           const text = fieldErrorText(fieldError.code, typeof fieldError.detail === 'string' ? fieldError.detail : undefined);
           if (field && !mapped[field]) mapped[field] = text;
-          else if (!field) rest.push(`${fieldError.pointer || '/'}: ${text}`);
+          else if (!field) rest.push(t('form.unmatched', { pointer: fieldError.pointer || '/', text }));
         }
         const byCode = error.code ? problemFields?.[error.code] : undefined;
         if (byCode && !mapped[byCode.field]) mapped[byCode.field] = byCode.text;

@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { api, PAGE_SIZE } from '../api/client';
 import { usePagedList } from '../api/hooks';
 import type { AuditEvent } from '../api/types';
-import { PageHeading, usePageTitle } from '../components/common';
+import { Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
 import { TextField } from '../components/fields';
-import { formatTime, formatValue } from '../format';
+import { formatValue } from '../format';
+import { t } from '../i18n';
 
 interface Filters {
   actor: string;
@@ -24,13 +25,13 @@ function toRfc3339(value: string): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-const columns: Column<AuditEvent>[] = [
-  { header: 'Time', cell: (e) => <time dateTime={e.time}>{formatTime(e.time)}</time> },
-  { header: 'Action', cell: (e) => <code>{formatValue(e.action)}</code> },
-  { header: 'Actor', cell: (e) => <span className="break">{formatValue(e.actor)}</span> },
-  { header: 'Target', cell: (e) => <span className="break">{formatValue(e.target)}</span> },
+const columns = (): Column<AuditEvent>[] => [
+  { header: t('col.time'), cell: (e) => <Time value={e.time} /> },
+  { header: t('col.action'), cell: (e) => <code>{formatValue(e.action)}</code> },
+  { header: t('col.actor'), cell: (e) => <Data className="break">{formatValue(e.actor)}</Data> },
+  { header: t('col.target'), cell: (e) => <Data className="break">{formatValue(e.target)}</Data> },
   {
-    header: 'Cause codes',
+    header: t('col.causeCodes'),
     cell: (e) =>
       Array.isArray(e.cause_codes) && e.cause_codes.length > 0 ? (
         <ul className="plain-list">
@@ -44,12 +45,12 @@ const columns: Column<AuditEvent>[] = [
         '—'
       ),
   },
-  { header: 'IP address', cell: (e) => formatValue(e.ip_address) },
-  { header: 'ID', cell: (e) => <code>{e.id}</code> },
+  { header: t('col.ipAddress'), cell: (e) => <Data>{formatValue(e.ip_address)}</Data> },
+  { header: t('col.id'), cell: (e) => <code>{e.id}</code> },
 ];
 
 export function AuditEventsPage({ tenantId }: { tenantId: string }) {
-  usePageTitle('Audit events');
+  usePageTitle(t('audit.title'));
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const list = usePagedList<AuditEvent>(
@@ -93,26 +94,26 @@ export function AuditEventsPage({ tenantId }: { tenantId: string }) {
 
   return (
     <>
-      <PageHeading>Audit events</PageHeading>
-      <p className="lead">Audit events record the changes and sign-in activity in this tenant.</p>
-      <form className="filters filters-grid" onSubmit={apply} noValidate role="search" aria-label="Filter audit events">
-        <TextField id="actor" label="Actor" value={draft.actor} onChange={set('actor')} hint="The ID of the actor, for example an identity ID or an API key ID." />
-        <TextField id="target" label="Target" value={draft.target} onChange={set('target')} hint="The ID of the target resource." />
-        <TextField id="action" label="Action" value={draft.action} onChange={set('action')} hint="For example, identity.created." />
-        <TextField id="since" label="Since (UTC)" type="datetime-local" value={draft.since} onChange={set('since')} />
-        <TextField id="until" label="Until (UTC)" type="datetime-local" value={draft.until} onChange={set('until')} />
+      <PageHeading>{t('audit.title')}</PageHeading>
+      <p className="lead">{t('audit.lead')}</p>
+      <form className="filters filters-grid" onSubmit={apply} noValidate role="search" aria-label={t('audit.filterLabel')}>
+        <TextField id="actor" label={t('col.actor')} value={draft.actor} onChange={set('actor')} hint={t('audit.actorHint')} />
+        <TextField id="target" label={t('col.target')} value={draft.target} onChange={set('target')} hint={t('audit.targetHint')} />
+        <TextField id="action" label={t('col.action')} value={draft.action} onChange={set('action')} hint={t('audit.actionHint')} />
+        <TextField id="since" label={t('audit.since')} type="datetime-local" value={draft.since} onChange={set('since')} />
+        <TextField id="until" label={t('audit.until')} type="datetime-local" value={draft.until} onChange={set('until')} />
         <div className="form-actions">
           <button type="submit" className="button button-primary">
-            Apply filters
+            {t('audit.apply')}
           </button>
           {active && (
             <button type="button" className="button button-secondary" onClick={clear}>
-              Clear filters
+              {t('audit.clear')}
             </button>
           )}
         </div>
       </form>
-      <PagedTable list={list} caption="Audit events" columns={columns} rowKey={(e) => e.id} noun="audit events" />
+      <PagedTable list={list} caption={t('audit.caption')} columns={columns()} rowKey={(e) => e.id} texts="auditEvents" />
     </>
   );
 }

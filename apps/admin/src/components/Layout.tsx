@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
+import { t } from '../i18n';
 import { routeHref, tenantIdOf, type Route } from '../router';
 
 interface LayoutProps {
@@ -18,15 +19,16 @@ export function Layout({ route, signedIn, onSignOut, children }: LayoutProps) {
   return (
     <div className={signedIn ? 'app' : 'app app-signed-out'}>
       <a className="skip-link" href="#main" onClick={skipToMain}>
-        Skip to main content
+        {t('app.skipLink')}
       </a>
       <header className="site-header">
         <span className="brand">
-          OathId Admin <span className="version">Version {import.meta.env.VITE_OATHID_VERSION as string}</span>
+          {t('app.name')}{' '}
+          <span className="version">{t('app.version', { version: import.meta.env.VITE_OATHID_VERSION as string })}</span>
         </span>
         {signedIn && (
           <button type="button" className="button button-secondary" onClick={onSignOut}>
-            Sign out
+            {t('app.signOut')}
           </button>
         )}
       </header>
@@ -60,28 +62,28 @@ function NavLink({ target, current, section, children }: NavLinkProps) {
 function MainNav({ route }: { route: Route }) {
   const tenantId = tenantIdOf(route);
   return (
-    <nav aria-label="Main" className="main-nav">
+    <nav aria-label={t('nav.label')} className="main-nav">
       <ul>
         <li>
           <NavLink target={{ name: 'tenants' }} current={route} section={['tenant-new']}>
-            Tenants
+            {t('nav.tenants')}
           </NavLink>
         </li>
       </ul>
       {tenantId && (
         <>
           <p className="nav-tenant">
-            Tenant <code>{tenantId}</code>
+            {t('nav.tenant')} <code translate="no">{tenantId}</code>
           </p>
           <ul>
             <li>
               <NavLink target={{ name: 'tenant', tenantId }} current={route} section={[]}>
-                Overview
+                {t('nav.overview')}
               </NavLink>
             </li>
             <li>
               <NavLink target={{ name: 'clients', tenantId }} current={route} section={['client', 'client-new']}>
-                Clients
+                {t('nav.clients')}
               </NavLink>
             </li>
             <li>
@@ -90,12 +92,12 @@ function MainNav({ route }: { route: Route }) {
                 current={route}
                 section={['identity', 'identity-new']}
               >
-                Identities
+                {t('nav.identities')}
               </NavLink>
             </li>
             <li>
               <NavLink target={{ name: 'audit-events', tenantId }} current={route} section={[]}>
-                Audit events
+                {t('nav.auditEvents')}
               </NavLink>
             </li>
           </ul>

@@ -1,11 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
 import type { AdminApiError } from '../api/client';
+import { formatTime } from '../format';
+import { t } from '../i18n';
 import { routeHref, type Route } from '../router';
 
 /** Set the document title of the page. */
 export function usePageTitle(title: string): void {
   useEffect(() => {
-    document.title = `${title} - OathId Admin`;
+    document.title = t('app.pageTitle', { title });
   }, [title]);
 }
 
@@ -32,13 +34,13 @@ export function ErrorAlert({ error, heading }: { error: AdminApiError; heading?:
       <dl className="alert-meta">
         {error.status > 0 && (
           <div>
-            <dt>Status</dt>
+            <dt>{t('common.status')}</dt>
             <dd>{error.status}</dd>
           </div>
         )}
         {error.code && (
           <div>
-            <dt>Code</dt>
+            <dt>{t('common.code')}</dt>
             <dd>
               <code>{error.code}</code>
             </dd>
@@ -46,7 +48,7 @@ export function ErrorAlert({ error, heading }: { error: AdminApiError; heading?:
         )}
         {error.traceId && (
           <div>
-            <dt>Trace ID</dt>
+            <dt>{t('common.traceId')}</dt>
             <dd>
               <code>{error.traceId}</code>
             </dd>
@@ -79,6 +81,24 @@ export function Properties({ items }: { items: Array<[string, ReactNode]> }) {
   );
 }
 
+/** A data value from the API, for example an ID or a name. It is not translated. */
+export function Data({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span translate="no" className={className}>
+      {children}
+    </span>
+  );
+}
+
+/** A time from the API, in the UI locale. */
+export function Time({ value }: { value: string | null | undefined }) {
+  return (
+    <time dateTime={value ?? undefined} translate="no">
+      {formatTime(value)}
+    </time>
+  );
+}
+
 export function JsonView({ value }: { value: unknown }) {
   return (
     <pre className="json">
@@ -92,7 +112,7 @@ export function OtherFields({ fields }: { fields: Record<string, unknown> }) {
   if (Object.keys(fields).length === 0) return null;
   return (
     <section aria-labelledby="other-fields-heading">
-      <h2 id="other-fields-heading">Other fields</h2>
+      <h2 id="other-fields-heading">{t('common.otherFields')}</h2>
       <JsonView value={fields} />
     </section>
   );

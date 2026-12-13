@@ -1,7 +1,8 @@
 import { api } from '../api/client';
 import { useLoad } from '../api/hooks';
-import { ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, usePageTitle } from '../components/common';
-import { formatTime, formatValue, unknownFields } from '../format';
+import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
+import { formatValue, unknownFields } from '../format';
+import { t } from '../i18n';
 import { routeHref } from '../router';
 
 const KNOWN = ['id', 'slug', 'name', 'domain', 'issuer', 'ui_url', 'settings', 'created_at', 'updated_at'] as const;
@@ -9,42 +10,42 @@ const KNOWN = ['id', 'slug', 'name', 'domain', 'issuer', 'ui_url', 'settings', '
 export function TenantPage({ tenantId }: { tenantId: string }) {
   const state = useLoad((signal) => api.getTenant(tenantId, signal), [tenantId]);
   const tenant = state.status === 'ok' ? state.data : null;
-  usePageTitle(tenant ? `Tenant ${tenant.name || tenant.id}` : 'Tenant');
+  usePageTitle(tenant ? t('tenant.pageTitle', { name: tenant.name || tenant.id }) : t('tenant.title'));
   return (
     <>
-      <PageHeading>{tenant ? tenant.name || tenant.id : 'Tenant'}</PageHeading>
-      {state.status === 'loading' && <Loading>Loading the tenant.</Loading>}
-      {state.status === 'error' && <ErrorAlert error={state.error} heading="Cannot load the tenant." />}
+      <PageHeading>{tenant ? <Data>{tenant.name || tenant.id}</Data> : t('tenant.title')}</PageHeading>
+      {state.status === 'loading' && <Loading>{t('tenant.loading')}</Loading>}
+      {state.status === 'error' && <ErrorAlert error={state.error} heading={t('tenant.error')} />}
       {tenant && (
         <>
-          <p className="lead">Tenant details.</p>
+          <p className="lead">{t('tenant.lead')}</p>
           <Properties
             items={[
-              ['ID', <code key="id">{tenant.id}</code>],
-              ['Name', formatValue(tenant.name)],
-              ['Slug', formatValue(tenant.slug)],
-              ['Domain', formatValue(tenant.domain)],
-              ['Issuer', <span key="issuer" className="break">{formatValue(tenant.issuer)}</span>],
-              ['UI URL', <span key="ui" className="break">{formatValue(tenant.ui_url)}</span>],
-              ['Created', <time key="created" dateTime={tenant.created_at}>{formatTime(tenant.created_at)}</time>],
-              ['Updated', <time key="updated" dateTime={tenant.updated_at}>{formatTime(tenant.updated_at)}</time>],
+              [t('col.id'), <code key="id">{tenant.id}</code>],
+              [t('col.name'), <Data key="name">{formatValue(tenant.name)}</Data>],
+              [t('col.slug'), <Data key="slug">{formatValue(tenant.slug)}</Data>],
+              [t('col.domain'), <Data key="domain">{formatValue(tenant.domain)}</Data>],
+              [t('col.issuer'), <Data key="issuer" className="break">{formatValue(tenant.issuer)}</Data>],
+              [t('col.uiUrl'), <Data key="ui" className="break">{formatValue(tenant.ui_url)}</Data>],
+              [t('col.created'), <Time key="created" value={tenant.created_at} />],
+              [t('col.updated'), <Time key="updated" value={tenant.updated_at} />],
             ]}
           />
           <section aria-labelledby="settings-heading">
-            <h2 id="settings-heading">Settings</h2>
+            <h2 id="settings-heading">{t('tenant.settings')}</h2>
             <JsonView value={tenant.settings ?? {}} />
           </section>
           <section aria-labelledby="tenant-sections-heading">
-            <h2 id="tenant-sections-heading">Manage this tenant</h2>
+            <h2 id="tenant-sections-heading">{t('tenant.manage')}</h2>
             <ul className="link-list">
               <li>
-                <a href={routeHref({ name: 'clients', tenantId })}>Clients</a>
+                <a href={routeHref({ name: 'clients', tenantId })}>{t('nav.clients')}</a>
               </li>
               <li>
-                <a href={routeHref({ name: 'identities', tenantId })}>Identities</a>
+                <a href={routeHref({ name: 'identities', tenantId })}>{t('nav.identities')}</a>
               </li>
               <li>
-                <a href={routeHref({ name: 'audit-events', tenantId })}>Audit events</a>
+                <a href={routeHref({ name: 'audit-events', tenantId })}>{t('nav.auditEvents')}</a>
               </li>
             </ul>
           </section>

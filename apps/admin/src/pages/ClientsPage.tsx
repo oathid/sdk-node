@@ -1,36 +1,41 @@
 import { api, PAGE_SIZE } from '../api/client';
 import { usePagedList } from '../api/hooks';
 import type { Client } from '../api/types';
-import { ButtonLink, PageHeading, usePageTitle } from '../components/common';
+import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
-import { authMethodLabel, formatBoolean, formatTime, formatValue } from '../format';
+import { authMethodLabel, formatBoolean, formatValue } from '../format';
+import { t } from '../i18n';
 import { routeHref } from '../router';
 
 export function ClientsPage({ tenantId }: { tenantId: string }) {
-  usePageTitle('Clients');
+  usePageTitle(t('clients.title'));
   const list = usePagedList<Client>(
     (cursor, signal) => api.listClients(tenantId, { limit: PAGE_SIZE, cursor }, signal),
     [tenantId],
   );
   const columns: Column<Client>[] = [
     {
-      header: 'Name',
-      cell: (c) => <a href={routeHref({ name: 'client', tenantId, clientId: c.id })}>{c.name || c.id}</a>,
+      header: t('col.name'),
+      cell: (c) => (
+        <a href={routeHref({ name: 'client', tenantId, clientId: c.id })} translate="no">
+          {c.name || c.id}
+        </a>
+      ),
     },
-    { header: 'Type', cell: (c) => formatValue(c.type) },
-    { header: 'Authentication', cell: (c) => authMethodLabel(c.token_endpoint_auth_method) },
-    { header: 'First party', cell: (c) => formatBoolean(c.first_party) },
-    { header: 'ID', cell: (c) => <code>{c.id}</code> },
-    { header: 'Created', cell: (c) => <time dateTime={c.created_at}>{formatTime(c.created_at)}</time> },
+    { header: t('col.type'), cell: (c) => <Data>{formatValue(c.type)}</Data> },
+    { header: t('col.authentication'), cell: (c) => authMethodLabel(c.token_endpoint_auth_method) },
+    { header: t('col.firstParty'), cell: (c) => formatBoolean(c.first_party) },
+    { header: t('col.id'), cell: (c) => <code>{c.id}</code> },
+    { header: t('col.created'), cell: (c) => <Time value={c.created_at} /> },
   ];
   return (
     <>
       <div className="page-head">
-        <PageHeading>Clients</PageHeading>
-        <ButtonLink to={{ name: 'client-new', tenantId }}>Create client</ButtonLink>
+        <PageHeading>{t('clients.title')}</PageHeading>
+        <ButtonLink to={{ name: 'client-new', tenantId }}>{t('clients.create')}</ButtonLink>
       </div>
-      <p className="lead">Clients are the applications that use this tenant to sign in users.</p>
-      <PagedTable list={list} caption="Clients" columns={columns} rowKey={(c) => c.id} noun="clients" />
+      <p className="lead">{t('clients.lead')}</p>
+      <PagedTable list={list} caption={t('clients.caption')} columns={columns} rowKey={(c) => c.id} texts="clients" />
     </>
   );
 }

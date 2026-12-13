@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
+import { expectAllTextTransformed, expectNoHorizontalOverflow } from './i18n';
 
 // The accessibility and behaviour tests of the admin app.
 // The tests mock the Admin API with page.route. No server is necessary.
@@ -520,7 +521,7 @@ test.describe('signed in', () => {
     await expect(h1(page, 'Identities')).toBeVisible();
     await expect(page.getByRole('link', { name: 'ada@example.com' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'alan@example.com' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Locked until 2026-12-13 12:00:00 UTC' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Locked until Dec 13, 2026, 12:00:00 UTC' })).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByLabel('Identifier').fill('alan@example.com');
@@ -560,7 +561,7 @@ test.describe('signed in', () => {
     await mockApi(page, [{ path: /\/sessions$/, status: 404, body: problem(404, 'Not found.', 'not_found') }]);
     await page.goto('/#/tenants/ten_01JACME/identities/idn_01JALAN');
     await expect(h1(page, 'alan@example.com')).toBeVisible();
-    await expect(page.getByText('Locked until 2026-12-13 12:00:00 UTC. Cause: code_guessing.')).toBeVisible();
+    await expect(page.getByText('Locked until Dec 13, 2026, 12:00:00 UTC. Cause: code_guessing.')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Credentials' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sessions' })).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -872,5 +873,126 @@ test.describe('create forms', () => {
     await expect(email).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText('The value is not an email address. (format)')).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+});
+
+// Forced colors (Windows high contrast): the pages must stay accessible.
+test.describe('forced colors', () => {
+  test('sign-in page in forced colors', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await mockApi(page);
+    await page.goto('/#/sign-in');
+    await expect(h1(page, 'Sign in')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+
+  test('tenants list in forced colors', async ({ page }) => {
+    await signIn(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await mockApi(page);
+    await page.goto('/#/tenants');
+    await expect(page.getByRole('link', { name: 'Acme Corp' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+
+  test('create client form in forced colors', async ({ page }) => {
+    await signIn(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await mockApi(page);
+    await page.goto('/#/tenants/ten_01JACME/clients/new');
+    await expect(h1(page, 'Create a client')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+  });
+});
+
+// The pseudo-locales of record 0020. en-XA finds texts that are not translation keys.
+// ar-XB finds layouts that break from right to left.
+interface PseudoPage {
+  name: string;
+  hash: string;
+  signedIn: boolean;
+  /** A locator that shows that the page has its content. */
+  ready: string;
+}
+
+const PSEUDO_PAGES: PseudoPage[] = [
+  { name: 'sign-in', hash: '#/sign-in', signedIn: false, ready: 'main form' },
+  { name: 'tenants', hash: '#/tenants', signedIn: true, ready: 'main table' },
+  { name: 'tenant', hash: '#/tenants/ten_01JACME', signedIn: true, ready: 'main .properties' },
+  { name: 'clients', hash: '#/tenants/ten_01JACME/clients', signedIn: true, ready: 'main table' },
+  { name: 'client', hash: '#/tenants/ten_01JACME/clients/cli_web01', signedIn: true, ready: 'main .properties' },
+  { name: 'identities', hash: '#/tenants/ten_01JACME/identities', signedIn: true, ready: 'main table' },
+  { name: 'identity', hash: '#/tenants/ten_01JACME/identities/idn_01JADA', signedIn: true, ready: 'main #sessions-heading' },
+  { name: 'audit events', hash: '#/tenants/ten_01JACME/audit-events', signedIn: true, ready: 'main table' },
+  { name: 'create tenant', hash: '#/tenants/new', signedIn: true, ready: 'main form' },
+  { name: 'create client', hash: '#/tenants/ten_01JACME/clients/new', signedIn: true, ready: 'main form' },
+  { name: 'create identity', hash: '#/tenants/ten_01JACME/identities/new', signedIn: true, ready: 'main form' },
+  { name: 'not found', hash: '#/no/such/page', signedIn: true, ready: 'main h1' },
+];
+
+async function visitPseudo(page: Page, target: PseudoPage, locale: string): Promise<void> {
+  if (target.signedIn) await signIn(page);
+  await mockApi(page);
+  await page.goto(`/?locale=${locale}${target.hash}`);
+  await expect(page.locator(target.ready).first()).toBeVisible();
+  await expect(page.locator('main h1')).toBeVisible();
+  // Wait until no list or item is loading.
+  await expect(page.locator('main p.status:not(:empty)')).toHaveCount(0);
+}
+
+test.describe('pseudo-locales', () => {
+  for (const target of PSEUDO_PAGES) {
+    test(`${target.name} page: en-XA transforms each text`, async ({ page }) => {
+      await visitPseudo(page, target, 'en-XA');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+      await expectAllTextTransformed(page);
+      expect(await page.title()).toContain('［');
+    });
+
+    test(`${target.name} page: ar-XB is right-to-left without overflow`, async ({ page }) => {
+      await visitPseudo(page, target, 'ar-XB');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ar-XB');
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+    });
+  }
+
+  test('en-XA keeps the placeholder values unchanged', async ({ page }) => {
+    await visitPseudo(page, PSEUDO_PAGES.find((p) => p.name === 'tenant')!, 'en-XA');
+    await expect(page).toHaveTitle(/^［.*Acme Corp.* ~~~］/);
+    await expect(page.locator('.version')).toContainText('［');
+    await expect(h1(page, 'Acme Corp')).toBeVisible();
+  });
+
+  test('the default locale stays English', async ({ page }) => {
+    await signIn(page);
+    await mockApi(page);
+    await page.goto('/?locale=fr#/tenants');
+    await expect(h1(page, 'Tenants')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByText('［')).toHaveCount(0);
+  });
+
+  test('the text gate fails on a page with plain English text', async ({ page }) => {
+    await page.setContent('<!DOCTYPE html><html lang="en"><body><main><h1>［Ţéšţ ~~~］</h1><p>Plain English text</p></main></body></html>');
+    await expect(expectAllTextTransformed(page)).rejects.toThrow(/Plain English text/);
+  });
+
+  test('the text gate passes on transformed texts and skipped data values', async ({ page }) => {
+    await page.setContent(
+      '<!DOCTYPE html><html lang="en"><body><main><h1>［Ţéšţ ~~~］</h1><p translate="no">Acme Corp</p><code>ten_01JACME</code><p>2026</p></main></body></html>',
+    );
+    await expectAllTextTransformed(page);
+  });
+
+  test('the overflow gate fails on a page that is too wide', async ({ page }) => {
+    await page.setContent('<!DOCTYPE html><html lang="en"><body><div style="width: 5000px">Wide</div></body></html>');
+    await expect(expectNoHorizontalOverflow(page)).rejects.toThrow();
   });
 });

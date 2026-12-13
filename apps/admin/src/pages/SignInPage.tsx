@@ -3,6 +3,7 @@ import { AdminApiError, apiRequest, isAbortError, toApiError } from '../api/clie
 import { API_KEY_PREFIX } from '../auth';
 import { ErrorAlert, PageHeading, usePageTitle } from '../components/common';
 import { TextField } from '../components/fields';
+import { t } from '../i18n';
 
 interface SignInPageProps {
   message: string | null;
@@ -10,7 +11,7 @@ interface SignInPageProps {
 }
 
 export function SignInPage({ message, onSignedIn }: SignInPageProps) {
-  usePageTitle('Sign in');
+  usePageTitle(t('signIn.title'));
   const [key, setKey] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [apiError, setApiError] = useState<AdminApiError | null>(null);
@@ -27,8 +28,8 @@ export function SignInPage({ message, onSignedIn }: SignInPageProps) {
     if (busy) return;
     setApiError(null);
     const value = key.trim();
-    if (!value) return fail('Type the API key.');
-    if (!value.startsWith(API_KEY_PREFIX)) return fail(`The key must start with ${API_KEY_PREFIX}.`);
+    if (!value) return fail(t('signIn.keyMissing'));
+    if (!value.startsWith(API_KEY_PREFIX)) return fail(t('signIn.keyPrefix', { prefix: API_KEY_PREFIX }));
     setFieldError(undefined);
     setBusy(true);
     try {
@@ -40,39 +41,39 @@ export function SignInPage({ message, onSignedIn }: SignInPageProps) {
       setBusy(false);
       if (isAbortError(err)) return;
       const error = toApiError(err);
-      if (error.status === 401) fail('The key is not correct.');
-      else if (error.status === 403) fail('The key does not give access to the Admin API.');
+      if (error.status === 401) fail(t('signIn.keyWrong'));
+      else if (error.status === 403) fail(t('signIn.keyForbidden'));
       setApiError(error);
     }
   }
 
   return (
     <div className="sign-in">
-      <PageHeading>Sign in</PageHeading>
+      <PageHeading>{t('signIn.title')}</PageHeading>
       {message && (
         <p role="status" className="notice">
           {message}
         </p>
       )}
-      <p>Type an Admin API key to sign in.</p>
+      <p>{t('signIn.intro')}</p>
       <form onSubmit={submit} noValidate className="form">
         <TextField
           id="api-key"
-          label="API key"
+          label={t('signIn.keyLabel')}
           type="password"
           value={key}
           onChange={setKey}
           required
           autoComplete="off"
           spellCheck={false}
-          hint={`The key starts with ${API_KEY_PREFIX}. This browser tab keeps the key until you sign out or close the tab.`}
+          hint={t('signIn.keyHint', { prefix: API_KEY_PREFIX })}
           error={fieldError}
           inputRef={inputRef}
         />
-        {apiError && <ErrorAlert error={apiError} heading="The sign-in failed." />}
+        {apiError && <ErrorAlert error={apiError} heading={t('signIn.failed')} />}
         <div className="form-actions">
           <button type="submit" className="button button-primary" disabled={busy}>
-            {busy ? 'Signing in' : 'Sign in'}
+            {busy ? t('signIn.busy') : t('signIn.submit')}
           </button>
         </div>
       </form>

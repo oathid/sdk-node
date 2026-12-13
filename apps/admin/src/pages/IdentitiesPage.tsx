@@ -2,14 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { api, PAGE_SIZE } from '../api/client';
 import { usePagedList } from '../api/hooks';
 import type { Identity } from '../api/types';
-import { ButtonLink, PageHeading, usePageTitle } from '../components/common';
+import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
 import { TextField } from '../components/fields';
 import { formatTime, formatValue, identityLabel } from '../format';
+import { t } from '../i18n';
 import { routeHref } from '../router';
 
 export function IdentitiesPage({ tenantId }: { tenantId: string }) {
-  usePageTitle('Identities');
+  usePageTitle(t('identities.title'));
   const [draft, setDraft] = useState('');
   const [identifier, setIdentifier] = useState('');
   const list = usePagedList<Identity>(
@@ -19,14 +20,21 @@ export function IdentitiesPage({ tenantId }: { tenantId: string }) {
   );
   const columns: Column<Identity>[] = [
     {
-      header: 'Identifier',
-      cell: (i) => <a href={routeHref({ name: 'identity', tenantId, identityId: i.id })}>{identityLabel(i)}</a>,
+      header: t('col.identifier'),
+      cell: (i) => (
+        <a href={routeHref({ name: 'identity', tenantId, identityId: i.id })} translate="no">
+          {identityLabel(i)}
+        </a>
+      ),
     },
-    { header: 'State', cell: (i) => formatValue(i.state) },
-    { header: 'Lock', cell: (i) => (i.lock ? `Locked until ${formatTime(i.lock.until)}` : 'Not locked') },
-    { header: 'ID', cell: (i) => <code>{i.id}</code> },
-    { header: 'Created', cell: (i) => <time dateTime={i.created_at}>{formatTime(i.created_at)}</time> },
-    { header: 'Updated', cell: (i) => <time dateTime={i.updated_at}>{formatTime(i.updated_at)}</time> },
+    { header: t('col.state'), cell: (i) => <Data>{formatValue(i.state)}</Data> },
+    {
+      header: t('col.lock'),
+      cell: (i) => (i.lock ? t('identity.lockedUntil', { time: formatTime(i.lock.until) }) : t('identity.notLocked')),
+    },
+    { header: t('col.id'), cell: (i) => <code>{i.id}</code> },
+    { header: t('col.created'), cell: (i) => <Time value={i.created_at} /> },
+    { header: t('col.updated'), cell: (i) => <Time value={i.updated_at} /> },
   ];
 
   function search(event: FormEvent<HTMLFormElement>): void {
@@ -42,38 +50,40 @@ export function IdentitiesPage({ tenantId }: { tenantId: string }) {
   return (
     <>
       <div className="page-head">
-        <PageHeading>Identities</PageHeading>
-        <ButtonLink to={{ name: 'identity-new', tenantId }}>Create identity</ButtonLink>
+        <PageHeading>{t('identities.title')}</PageHeading>
+        <ButtonLink to={{ name: 'identity-new', tenantId }}>{t('identities.create')}</ButtonLink>
       </div>
-      <p className="lead">An identity is a user of this tenant.</p>
-      <form className="filters" onSubmit={search} noValidate role="search" aria-label="Find identities">
+      <p className="lead">{t('identities.lead')}</p>
+      <form className="filters" onSubmit={search} noValidate role="search" aria-label={t('identities.searchLabel')}>
         <TextField
           id="identifier"
-          label="Identifier"
+          label={t('col.identifier')}
           type="search"
           value={draft}
           onChange={setDraft}
-          hint="Type an email address or another identifier."
+          hint={t('identities.identifierHint')}
           autoComplete="off"
           spellCheck={false}
         />
         <div className="form-actions">
           <button type="submit" className="button button-primary">
-            Search
+            {t('identities.search')}
           </button>
           {identifier && (
             <button type="button" className="button button-secondary" onClick={clear}>
-              Clear search
+              {t('identities.clear')}
             </button>
           )}
         </div>
       </form>
       {identifier && (
         <p className="filter-summary">
-          Results for <strong>{identifier}</strong>.
+          {t('identities.resultsFor')}
+          <strong translate="no">{identifier}</strong>
+          {t('identities.resultsEnd')}
         </p>
       )}
-      <PagedTable list={list} caption="Identities" columns={columns} rowKey={(i) => i.id} noun="identities" />
+      <PagedTable list={list} caption={t('identities.caption')} columns={columns} rowKey={(i) => i.id} texts="identities" />
     </>
   );
 }

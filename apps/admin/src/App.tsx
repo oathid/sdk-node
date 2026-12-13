@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { setUnauthorizedHandler } from './api/client';
 import { clearApiKey, getApiKey, getSignInMessage, setApiKey } from './auth';
 import { Layout } from './components/Layout';
+import { t } from './i18n';
 import { AuditEventsPage } from './pages/AuditEventsPage';
 import { ClientNewPage } from './pages/ClientNewPage';
 import { ClientPage } from './pages/ClientPage';
@@ -16,8 +17,6 @@ import { TenantPage } from './pages/TenantPage';
 import { TenantsPage } from './pages/TenantsPage';
 import { navigate, parseHash, replaceUrl, routeHref, useHash, type Route } from './router';
 
-const SESSION_ENDED = 'The API key is not valid now. Sign in again.';
-const SIGNED_OUT = 'You are signed out.';
 
 function Page({ route }: { route: Route }) {
   switch (route.name) {
@@ -76,7 +75,7 @@ export function App() {
 
   // On 401, go back to the sign-in page with a message.
   useEffect(() => {
-    setUnauthorizedHandler(() => signOut(SESSION_ENDED));
+    setUnauthorizedHandler(() => signOut(t('app.sessionEnded')));
     return () => setUnauthorizedHandler(null);
   }, [signOut]);
 
@@ -98,7 +97,7 @@ export function App() {
   }
 
   return (
-    <Layout route={route} signedIn={apiKey !== null} onSignOut={() => signOut(SIGNED_OUT)}>
+    <Layout route={route} signedIn={apiKey !== null} onSignOut={() => signOut(t('app.signedOut'))}>
       {route.name === 'sign-in' ? (
         <SignInPage message={message} onSignedIn={signedIn} />
       ) : (

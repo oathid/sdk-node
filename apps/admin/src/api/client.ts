@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { getApiKey } from '../auth';
 import type {
   AuditEvent,
@@ -49,19 +50,19 @@ export class AdminApiError extends Error {
 }
 
 function defaultTitle(status: number): string {
-  if (status === 0) return 'The server did not answer.';
-  if (status === 401) return 'The API key is not valid.';
-  if (status === 403) return 'The API key does not give access to this item.';
-  if (status === 404) return 'The item does not exist.';
-  if (status >= 500) return 'The server has a problem.';
-  return `The request failed with status ${status}.`;
+  if (status === 0) return t('api.noAnswer');
+  if (status === 401) return t('api.unauthenticated');
+  if (status === 403) return t('api.forbidden');
+  if (status === 404) return t('api.notFound');
+  if (status >= 500) return t('api.serverError');
+  return t('api.failedStatus', { status });
 }
 
 /** Change any thrown value to an AdminApiError. */
 export function toApiError(error: unknown): AdminApiError {
   if (error instanceof AdminApiError) return error;
   return new AdminApiError(0, {
-    title: 'An unexpected error occurred.',
+    title: t('api.unexpected'),
     detail: error instanceof Error ? error.message : String(error),
   });
 }
@@ -136,7 +137,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     });
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw new AdminApiError(0, { detail: 'Make sure that the network connection operates. Then try again.' });
+    throw new AdminApiError(0, { detail: t('api.network') });
   }
 
   const data = await readBody(response);

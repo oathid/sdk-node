@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { t } from '../i18n';
 
 interface FieldShellProps {
   id: string;
@@ -16,7 +17,7 @@ export function describedBy(id: string, hint?: string, error?: string): string |
 }
 
 function RequiredMark({ required }: { required?: boolean | undefined }) {
-  return required ? <span className="required"> (required)</span> : null;
+  return required ? <span className="required">{t('field.required')}</span> : null;
 }
 
 function FieldShell({ id, label, required, hint, error, children }: FieldShellProps) {
@@ -34,7 +35,7 @@ function FieldShell({ id, label, required, hint, error, children }: FieldShellPr
       {children}
       {error && (
         <p id={`${id}-error`} className="field-error">
-          <span className="visually-hidden">Error: </span>
+          <span className="visually-hidden">{t('field.errorPrefix')}</span>
           {error}
         </p>
       )}
@@ -169,7 +170,7 @@ export function CheckboxField({ id, label, checked, onChange, hint, error }: Che
         )}
         {error && (
           <p id={`${id}-error`} className="field-error">
-            <span className="visually-hidden">Error: </span>
+            <span className="visually-hidden">{t('field.errorPrefix')}</span>
             {error}
           </p>
         )}
@@ -183,19 +184,19 @@ export function fieldErrorText(code: string, detail?: string): string {
   switch (code) {
     case 'required':
     case 'missing':
-      return 'Type a value.';
+      return t('field.error.required');
     case 'conflict':
     case 'duplicate':
     case 'already_exists':
     case 'taken':
     case 'identifier_taken':
-      return 'This value is already in use.';
+      return t('field.error.taken');
     case 'too_long':
-      return 'The value is too long.';
+      return t('field.error.tooLong');
     case 'too_short':
-      return 'The value is too short.';
+      return t('field.error.tooShort');
     default:
-      return detail ? `${detail} (${code})` : `The value is not valid (${code}).`;
+      return detail ? t('field.error.detail', { detail, code }) : t('field.error.invalid', { code });
   }
 }
 

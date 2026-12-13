@@ -1,14 +1,15 @@
 import { PageHeading, usePageTitle } from '../components/common';
+import { t } from '../i18n';
 import { routeHref } from '../router';
 
 export function NotFoundPage() {
-  usePageTitle('Page not found');
+  usePageTitle(t('notFound.title'));
   return (
     <>
-      <PageHeading>Page not found</PageHeading>
-      <p>This page does not exist.</p>
+      <PageHeading>{t('notFound.title')}</PageHeading>
+      <p>{t('notFound.text')}</p>
       <p>
-        <a href={routeHref({ name: 'tenants' })}>Go to the list of tenants</a>
+        <a href={routeHref({ name: 'tenants' })}>{t('notFound.link')}</a>
       </p>
     </>
   );

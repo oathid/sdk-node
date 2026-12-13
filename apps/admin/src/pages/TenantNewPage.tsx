@@ -1,9 +1,10 @@
 import { api } from '../api/client';
 import type { Tenant, TenantCreate } from '../api/types';
-import { PageHeading, Properties, usePageTitle } from '../components/common';
+import { Data, PageHeading, Properties, usePageTitle } from '../components/common';
 import { FormError } from '../components/FormError';
 import { TextField } from '../components/fields';
 import { useCreateForm } from '../components/useCreateForm';
+import { t } from '../i18n';
 import { routeHref } from '../router';
 
 // The pattern of TenantCreate.slug in the Admin API document.
@@ -33,13 +34,13 @@ function validate(v: Values): Partial<Record<keyof Values, string>> {
   const domain = v.domain.trim();
   const issuer = v.issuer.trim();
   const uiUrl = v.ui_url.trim();
-  if (!slug) errors.slug = 'Type a slug.';
-  else if (!SLUG.test(slug)) errors.slug = 'Use 2 to 63 lowercase letters, digits and hyphens. Start with a letter or a digit.';
-  if (!v.name.trim()) errors.name = 'Type a name.';
-  if (domain && !HOST.test(domain)) errors.domain = 'Type a host and an optional port, for example id.example.com.';
-  if (issuer && !isHttpUrl(issuer)) errors.issuer = 'Type a full URL, for example https://id.example.com.';
-  else if (!issuer && !domain) errors.issuer = 'Type an issuer URL, or type a domain.';
-  if (uiUrl && !isHttpUrl(uiUrl)) errors.ui_url = 'Type a full URL, for example https://id.example.com.';
+  if (!slug) errors.slug = t('tenantNew.error.slugMissing');
+  else if (!SLUG.test(slug)) errors.slug = t('tenantNew.error.slugInvalid');
+  if (!v.name.trim()) errors.name = t('tenantNew.error.nameMissing');
+  if (domain && !HOST.test(domain)) errors.domain = t('tenantNew.error.domainInvalid');
+  if (issuer && !isHttpUrl(issuer)) errors.issuer = t('tenantNew.error.urlInvalid');
+  else if (!issuer && !domain) errors.issuer = t('tenantNew.error.issuerMissing');
+  if (uiUrl && !isHttpUrl(uiUrl)) errors.ui_url = t('tenantNew.error.urlInvalid');
   return errors;
 }
 
@@ -53,7 +54,7 @@ function toRequest(v: Values): TenantCreate {
 }
 
 export function TenantNewPage() {
-  usePageTitle('Create a tenant');
+  usePageTitle(t('tenantNew.title'));
   const form = useCreateForm<Values, Tenant>({
     initial: { slug: '', name: '', domain: '', issuer: '', ui_url: '' },
     fields: ['slug', 'name', 'domain', 'issuer', 'ui_url'],
@@ -64,47 +65,47 @@ export function TenantNewPage() {
 
   return (
     <>
-      <PageHeading>Create a tenant</PageHeading>
+      <PageHeading>{t('tenantNew.title')}</PageHeading>
       {form.result ? (
         <section aria-labelledby="created-heading" className="panel panel-success">
           <h2 id="created-heading" tabIndex={-1}>
-            The tenant is created.
+            {t('tenantNew.created')}
           </h2>
           <Properties
             items={[
-              ['ID', <code key="id">{form.result.id}</code>],
-              ['Name', form.result.name ?? '—'],
-              ['Issuer', <span key="issuer" className="break">{form.result.issuer ?? '—'}</span>],
+              [t('col.id'), <code key="id">{form.result.id}</code>],
+              [t('col.name'), <Data key="name">{form.result.name ?? '—'}</Data>],
+              [t('col.issuer'), <Data key="issuer" className="break">{form.result.issuer ?? '—'}</Data>],
             ]}
           />
           <div className="form-actions">
             <a className="button button-primary" href={routeHref({ name: 'tenant', tenantId: form.result.id })}>
-              Open the tenant
+              {t('tenantNew.open')}
             </a>
             <button type="button" className="button button-secondary" onClick={form.reset}>
-              Create another tenant
+              {t('tenantNew.another')}
             </button>
           </div>
         </section>
       ) : (
         <form onSubmit={form.onSubmit} noValidate className="form" aria-labelledby="tenant-form-heading">
           <h2 id="tenant-form-heading" className="visually-hidden">
-            Tenant details
+            {t('tenantNew.formHeading')}
           </h2>
           <TextField
             id="slug"
-            label="Slug"
+            label={t('col.slug')}
             value={form.values.slug}
             onChange={form.set('slug')}
             required
-            hint="Use 2 to 63 lowercase letters, digits and hyphens."
+            hint={t('tenantNew.slugHint')}
             error={form.errors.slug}
             autoComplete="off"
             spellCheck={false}
           />
           <TextField
             id="name"
-            label="Name"
+            label={t('col.name')}
             value={form.values.name}
             onChange={form.set('name')}
             required
@@ -113,30 +114,30 @@ export function TenantNewPage() {
           />
           <TextField
             id="domain"
-            label="Domain"
+            label={t('col.domain')}
             value={form.values.domain}
             onChange={form.set('domain')}
-            hint="The host and an optional port. If you type a domain and no issuer, the issuer is https://{domain}."
+            hint={t('tenantNew.domainHint')}
             error={form.errors.domain}
             autoComplete="off"
             spellCheck={false}
           />
           <TextField
             id="issuer"
-            label="Issuer URL"
+            label={t('tenantNew.issuerLabel')}
             value={form.values.issuer}
             onChange={form.set('issuer')}
-            hint="Type an issuer if you do not type a domain. Without a domain, the issuer must end with /t/{slug}."
+            hint={t('tenantNew.issuerHint')}
             error={form.errors.issuer}
             autoComplete="off"
             spellCheck={false}
           />
           <TextField
             id="ui_url"
-            label="UI URL"
+            label={t('col.uiUrl')}
             value={form.values.ui_url}
             onChange={form.set('ui_url')}
-            hint="The URL of the user-facing UI. If you do not type it, the API uses the issuer URL."
+            hint={t('tenantNew.uiUrlHint')}
             error={form.errors.ui_url}
             autoComplete="off"
             spellCheck={false}
@@ -144,10 +145,10 @@ export function TenantNewPage() {
           <FormError error={form.apiError} unmatched={form.unmatched} />
           <div className="form-actions">
             <button type="submit" className="button button-primary" disabled={form.busy}>
-              {form.busy ? 'Creating tenant' : 'Create tenant'}
+              {form.busy ? t('tenantNew.busy') : t('tenantNew.submit')}
             </button>
             <a className="button button-secondary" href={routeHref({ name: 'tenants' })}>
-              Cancel
+              {t('common.cancel')}
             </a>
           </div>
         </form>

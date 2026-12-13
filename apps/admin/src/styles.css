@@ -97,7 +97,7 @@ code {
 .skip-link {
   position: absolute;
   top: -100px;
-  left: 0.5rem;
+  inset-inline-start: 0.5rem;
   z-index: 10;
   padding: 0.5rem 1rem;
   background: var(--color-bg);
@@ -145,7 +145,7 @@ code {
 }
 
 .brand .version {
-  margin-left: 0.5rem;
+  margin-inline-start: 0.5rem;
   font-weight: 400;
   font-size: 0.875rem;
   color: var(--color-muted);
@@ -154,7 +154,7 @@ code {
 .main-nav {
   grid-area: nav;
   padding: 1rem;
-  border-right: 1px solid var(--color-border);
+  border-inline-end: 1px solid var(--color-border);
   background: var(--color-bg);
 }
 
@@ -186,6 +186,10 @@ code {
   background: var(--color-surface);
   font-weight: 700;
   box-shadow: inset 4px 0 0 var(--color-primary);
+}
+
+.main-nav a[aria-current]:dir(rtl) {
+  box-shadow: inset -4px 0 0 var(--color-primary);
 }
 
 .nav-tenant {
@@ -415,7 +419,7 @@ input[type='checkbox'] {
 .data-table th,
 .data-table td {
   padding: 0.625rem 0.75rem;
-  text-align: left;
+  text-align: start;
   vertical-align: top;
   border-bottom: 1px solid var(--color-border);
 }
@@ -483,7 +487,7 @@ input[type='checkbox'] {
 
 .link-list {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 
 .link-list li {
@@ -618,11 +622,75 @@ input[type='checkbox'] {
   }
 
   .main-nav {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--color-border);
   }
 
   main {
     padding: 1rem;
+  }
+}
+
+/* Windows high contrast and other forced colors: keep focus, buttons, the current page and borders visible. */
+@media (forced-colors: active) {
+  :focus-visible,
+  h1:focus-visible,
+  h2:focus-visible,
+  main:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .button,
+  .button-primary,
+  .button-secondary {
+    border: 2px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  a.button {
+    border-color: LinkText;
+    color: LinkText;
+  }
+
+  .button:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .main-nav a[aria-current] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+    box-shadow: none;
+    text-decoration: underline;
+  }
+
+  .main-nav a[aria-current]:focus-visible {
+    outline: 3px solid Highlight;
+  }
+
+  .skip-link,
+  .site-header,
+  .main-nav,
+  .data-table th,
+  .data-table td,
+  .alert,
+  input,
+  select,
+  textarea {
+    border-color: CanvasText;
+  }
+}
+
+/* Users who ask for less motion get no animations and no transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

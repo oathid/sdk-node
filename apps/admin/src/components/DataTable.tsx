@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PagedList } from '../api/hooks';
+import { formatNumber } from '../format';
+import { t } from '../i18n';
 import { ErrorAlert, Loading } from './common';
 
 export interface Column<T> {
@@ -46,30 +48,31 @@ interface PagedTableProps<T> {
   caption: string;
   columns: Column<T>[];
   rowKey: (item: T, index: number) => string;
-  /** For example "tenants". */
-  noun: string;
+  /** The key group of the list texts, for example "tenants" for the keys "list.tenants.*". */
+  texts: 'tenants' | 'clients' | 'identities' | 'auditEvents';
 }
 
 /** Show a list with the loading, error and empty states, and a "Load more" button. */
-export function PagedTable<T>({ list, caption, columns, rowKey, noun }: PagedTableProps<T>) {
-  if (list.status === 'loading') return <Loading>Loading {noun}.</Loading>;
-  if (list.status === 'error' && list.error) return <ErrorAlert error={list.error} heading={`Cannot load the ${noun}.`} />;
-  if (list.items.length === 0) return <p className="empty">No {noun} found.</p>;
+export function PagedTable<T>({ list, caption, columns, rowKey, texts }: PagedTableProps<T>) {
+  const text = (name: string, values?: Record<string, string>) => t(`list.${texts}.${name}`, values);
+  if (list.status === 'loading') return <Loading>{text('loading')}</Loading>;
+  if (list.status === 'error' && list.error) return <ErrorAlert error={list.error} heading={text('error')} />;
+  if (list.items.length === 0) return <p className="empty">{text('empty')}</p>;
   return (
     <>
       <DataTable caption={caption} columns={columns} items={list.items} rowKey={rowKey} />
       <div className="list-footer">
         <p className="list-count">
-          Showing {list.items.length} {noun}.
+          {text('count', { count: formatNumber(list.items.length) })}
         </p>
         {list.hasMore && (
           <button type="button" className="button button-secondary" onClick={list.loadMore} disabled={list.loadingMore}>
-            {list.loadingMore ? 'Loading more' : `Load more ${noun}`}
+            {list.loadingMore ? t('common.loadingMore') : text('loadMore')}
           </button>
         )}
       </div>
-      {list.loadingMore && <Loading>Loading more {noun}.</Loading>}
-      {list.moreError && <ErrorAlert error={list.moreError} heading={`Cannot load more ${noun}.`} />}
+      {list.loadingMore && <Loading>{text('loadingMore')}</Loading>}
+      {list.moreError && <ErrorAlert error={list.moreError} heading={text('moreError')} />}
     </>
   );
 }

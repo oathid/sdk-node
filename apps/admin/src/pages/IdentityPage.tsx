@@ -1,9 +1,10 @@
 import { AdminApiError, api } from '../api/client';
 import { useLoad, type LoadState } from '../api/hooks';
 import type { Credential, Identifier, Identity, ListResponse, Session } from '../api/types';
-import { ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, usePageTitle } from '../components/common';
+import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { DataTable, type Column } from '../components/DataTable';
 import { formatBoolean, formatTime, formatValue, identityLabel, unknownFields } from '../format';
+import { t } from '../i18n';
 
 const KNOWN = ['id', 'schema_id', 'state', 'traits', 'identifiers', 'lock', 'created_at', 'updated_at'] as const;
 
@@ -18,60 +19,57 @@ async function optionalList<T>(load: () => Promise<ListResponse<T>>): Promise<T[
   }
 }
 
-const Time = ({ value }: { value: string | null | undefined }) => (
-  <time dateTime={value ?? undefined}>{formatTime(value)}</time>
-);
-
-const identifierColumns: Column<Identifier>[] = [
-  { header: 'Type', cell: (i) => formatValue(i.type) },
-  { header: 'Value', cell: (i) => <span className="break">{formatValue(i.value)}</span> },
-  { header: 'Verified', cell: (i) => formatBoolean(i.verified) },
-  { header: 'Verified at', cell: (i) => <Time value={i.verified_at} /> },
+const identifierColumns = (): Column<Identifier>[] => [
+  { header: t('col.type'), cell: (i) => <Data>{formatValue(i.type)}</Data> },
+  { header: t('col.value'), cell: (i) => <Data className="break">{formatValue(i.value)}</Data> },
+  { header: t('col.verified'), cell: (i) => formatBoolean(i.verified) },
+  { header: t('col.verifiedAt'), cell: (i) => <Time value={i.verified_at} /> },
 ];
 
-const credentialColumns: Column<Credential>[] = [
-  { header: 'Name', cell: (c) => formatValue(c.name) },
-  { header: 'Type', cell: (c) => formatValue(c.type) },
-  { header: 'Transports', cell: (c) => formatValue(c.transports) },
-  { header: 'Backed up', cell: (c) => formatBoolean(c.backed_up) },
-  { header: 'Created', cell: (c) => <Time value={c.created_at} /> },
-  { header: 'Last used', cell: (c) => <Time value={c.last_used_at} /> },
+const credentialColumns = (): Column<Credential>[] => [
+  { header: t('col.name'), cell: (c) => <Data>{formatValue(c.name)}</Data> },
+  { header: t('col.type'), cell: (c) => <Data>{formatValue(c.type)}</Data> },
+  { header: t('col.transports'), cell: (c) => <Data>{formatValue(c.transports)}</Data> },
+  { header: t('col.backedUp'), cell: (c) => formatBoolean(c.backed_up) },
+  { header: t('col.created'), cell: (c) => <Time value={c.created_at} /> },
+  { header: t('col.lastUsed'), cell: (c) => <Time value={c.last_used_at} /> },
 ];
 
 function sessionStatus(s: Session): string {
-  if (s.revoked_at) return s.revoke_cause ? `Revoked (${s.revoke_cause})` : 'Revoked';
+  if (s.revoked_at) return s.revoke_cause ? t('session.revokedCause', { cause: s.revoke_cause }) : t('session.revoked');
   const expires = Date.parse(s.expires_at);
-  if (!Number.isNaN(expires) && expires < Date.now()) return 'Expired';
-  return 'Active';
+  if (!Number.isNaN(expires) && expires < Date.now()) return t('session.expired');
+  return t('session.active');
 }
 
-const sessionColumns: Column<Session>[] = [
-  { header: 'ID', cell: (s) => <code>{s.id}</code> },
-  { header: 'Status', cell: sessionStatus },
-  { header: 'Methods (AMR)', cell: (s) => formatValue(s.amr) },
-  { header: 'ACR', cell: (s) => formatValue(s.acr) },
-  { header: 'Authenticated', cell: (s) => <Time value={s.authenticated_at} /> },
-  { header: 'Expires', cell: (s) => <Time value={s.expires_at} /> },
-  { header: 'IP address', cell: (s) => formatValue(s.ip_address) },
-  { header: 'User agent', cell: (s) => <span className="break">{formatValue(s.user_agent)}</span> },
+const sessionColumns = (): Column<Session>[] => [
+  { header: t('col.id'), cell: (s) => <code>{s.id}</code> },
+  { header: t('col.status'), cell: sessionStatus },
+  { header: t('col.amr'), cell: (s) => <Data>{formatValue(s.amr)}</Data> },
+  { header: t('col.acr'), cell: (s) => <Data>{formatValue(s.acr)}</Data> },
+  { header: t('col.authenticated'), cell: (s) => <Time value={s.authenticated_at} /> },
+  { header: t('col.expires'), cell: (s) => <Time value={s.expires_at} /> },
+  { header: t('col.ipAddress'), cell: (s) => <Data>{formatValue(s.ip_address)}</Data> },
+  { header: t('col.userAgent'), cell: (s) => <Data className="break">{formatValue(s.user_agent)}</Data> },
 ];
 
 interface SubListProps<T> {
   id: string;
   title: string;
-  noun: string;
+  /** The key group of the texts, for example "identity.credentials". */
+  texts: string;
   state: LoadState<T[] | null>;
   columns: Column<T>[];
 }
 
-function SubList<T>({ id, title, noun, state, columns }: SubListProps<T>) {
+function SubList<T>({ id, title, texts, state, columns }: SubListProps<T>) {
   if (state.status === 'ok' && state.data === null) return null;
   return (
     <section aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`}>{title}</h2>
-      {state.status === 'loading' && <Loading>Loading the {noun}.</Loading>}
-      {state.status === 'error' && <ErrorAlert error={state.error} heading={`Cannot load the ${noun}.`} />}
-      {state.status === 'ok' && state.data && state.data.length === 0 && <p className="empty">No {noun} found.</p>}
+      {state.status === 'loading' && <Loading>{t(`${texts}.loading`)}</Loading>}
+      {state.status === 'error' && <ErrorAlert error={state.error} heading={t(`${texts}.error`)} />}
+      {state.status === 'ok' && state.data && state.data.length === 0 && <p className="empty">{t(`${texts}.empty`)}</p>}
       {state.status === 'ok' && state.data && state.data.length > 0 && (
         <DataTable
           caption={title}
@@ -89,8 +87,8 @@ function SubList<T>({ id, title, noun, state, columns }: SubListProps<T>) {
 
 function lockText(identity: Identity): string {
   const lock = identity.lock;
-  if (!lock) return 'Not locked';
-  return `Locked until ${formatTime(lock.until)}. Cause: ${formatValue(lock.cause)}.`;
+  if (!lock) return t('identity.notLocked');
+  return t('identity.lockedUntilCause', { time: formatTime(lock.until), cause: formatValue(lock.cause) });
 }
 
 export function IdentityPage({ tenantId, identityId }: { tenantId: string; identityId: string }) {
@@ -104,45 +102,57 @@ export function IdentityPage({ tenantId, identityId }: { tenantId: string; ident
     [tenantId, identityId],
   );
   const identity = state.status === 'ok' ? state.data : null;
-  usePageTitle(identity ? `Identity ${identityLabel(identity)}` : 'Identity');
+  usePageTitle(identity ? t('identity.pageTitle', { name: identityLabel(identity) }) : t('identity.title'));
   const identifiers = identity && Array.isArray(identity.identifiers) ? identity.identifiers : [];
   return (
     <>
-      <PageHeading>{identity ? identityLabel(identity) : 'Identity'}</PageHeading>
-      {state.status === 'loading' && <Loading>Loading the identity.</Loading>}
-      {state.status === 'error' && <ErrorAlert error={state.error} heading="Cannot load the identity." />}
+      <PageHeading>{identity ? <Data>{identityLabel(identity)}</Data> : t('identity.title')}</PageHeading>
+      {state.status === 'loading' && <Loading>{t('identity.loading')}</Loading>}
+      {state.status === 'error' && <ErrorAlert error={state.error} heading={t('identity.error')} />}
       {identity && (
         <>
-          <p className="lead">Identity details.</p>
+          <p className="lead">{t('identity.lead')}</p>
           <Properties
             items={[
-              ['ID', <code key="id">{identity.id}</code>],
-              ['State', formatValue(identity.state)],
-              ['Lock', lockText(identity)],
-              ['Schema', <code key="schema">{formatValue(identity.schema_id)}</code>],
-              ['Created', <Time key="created" value={identity.created_at} />],
-              ['Updated', <Time key="updated" value={identity.updated_at} />],
+              [t('col.id'), <code key="id">{identity.id}</code>],
+              [t('col.state'), <Data key="state">{formatValue(identity.state)}</Data>],
+              [t('col.lock'), lockText(identity)],
+              [t('col.schema'), <code key="schema">{formatValue(identity.schema_id)}</code>],
+              [t('col.created'), <Time key="created" value={identity.created_at} />],
+              [t('col.updated'), <Time key="updated" value={identity.updated_at} />],
             ]}
           />
           <section aria-labelledby="identifiers-heading">
-            <h2 id="identifiers-heading">Identifiers</h2>
+            <h2 id="identifiers-heading">{t('identity.identifiers')}</h2>
             {identifiers.length === 0 ? (
-              <p className="empty">No identifiers found.</p>
+              <p className="empty">{t('identity.noIdentifiers')}</p>
             ) : (
               <DataTable
-                caption="Identifiers"
-                columns={identifierColumns}
+                caption={t('identity.identifiers')}
+                columns={identifierColumns()}
                 items={identifiers}
                 rowKey={(i, index) => `${i.type}:${i.value}:${index}`}
               />
             )}
           </section>
           <section aria-labelledby="traits-heading">
-            <h2 id="traits-heading">Traits</h2>
+            <h2 id="traits-heading">{t('identity.traits')}</h2>
             <JsonView value={identity.traits ?? {}} />
           </section>
-          <SubList id="credentials" title="Credentials" noun="credentials" state={credentials} columns={credentialColumns} />
-          <SubList id="sessions" title="Sessions" noun="sessions" state={sessions} columns={sessionColumns} />
+          <SubList
+            id="credentials"
+            title={t('identity.credentials')}
+            texts="identity.credentials"
+            state={credentials}
+            columns={credentialColumns()}
+          />
+          <SubList
+            id="sessions"
+            title={t('identity.sessions')}
+            texts="identity.sessions"
+            state={sessions}
+            columns={sessionColumns()}
+          />
           <OtherFields fields={unknownFields(identity, KNOWN)} />
         </>
       )}
