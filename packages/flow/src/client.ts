@@ -3,8 +3,8 @@ import { createPkcePair, type PkcePair } from './pkce.js';
 import { newTraceId, traceparent } from './trace.js';
 import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, StartFlowRequest, SubmitValues, Theme } from './types.js';
 
-export const CSRF_HEADER = 'X-OathId-CSRF';
-export const FLOW_TOKEN_HEADER = 'X-OathId-Flow-Token';
+export const CSRF_HEADER = 'X-OathID-CSRF';
+export const FLOW_TOKEN_HEADER = 'X-OathID-Flow-Token';
 export const TRACEPARENT_HEADER = 'traceparent';
 
 export interface FlowClientOptions {
@@ -47,8 +47,8 @@ function isFlow(value: unknown): value is Flow {
 /**
  * A client of the Flow API.
  *
- * Browser mode sends the flow cookie and the `X-OathId-CSRF` header.
- * Native mode sends the `X-OathId-Flow-Token` header and no cookie.
+ * Browser mode sends the flow cookie and the `X-OathID-CSRF` header.
+ * Native mode sends the `X-OathID-Flow-Token` header and no cookie.
  */
 export class FlowClient {
   readonly mode: FlowMode;

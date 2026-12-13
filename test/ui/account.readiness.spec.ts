@@ -117,6 +117,30 @@ test.describe('the error screen gives a reference for support', () => {
   });
 });
 
+test.describe('the locale of the flow', () => {
+  test('sets lang and dir of the page and of the screen', async ({ page }) => {
+    await mockFlow(page, { ...signInIdentifier(), locale: 'de' });
+    await page.goto('/sign-in?flow=flw_signin');
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page.locator('oathid-sign-in')).toHaveAttribute('lang', 'de');
+    await expect(page.locator('oathid-sign-in')).toHaveAttribute('dir', 'ltr');
+  });
+
+  test('the locale of the URL has priority, and the start request sends it', async ({ page }) => {
+    let startBody: Record<string, unknown> = {};
+    await mockFlow(page, { ...signInIdentifier(), locale: 'en' }, undefined, (route) => {
+      startBody = route.request().postDataJSON();
+      return route.fulfill(json({ ...signInIdentifier(), locale: 'en' }, 201));
+    });
+    await page.goto('/sign-in?client_id=cli_sample&locale=en-XA');
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
+    expect(startBody.locale).toBe('en-XA');
+    await expectAllTextTransformed(page);
+  });
+});
+
 test.describe('the flow requests carry a W3C traceparent', () => {
   test('all requests of one flow use one trace ID', async ({ page }) => {
     const traces: string[] = [];

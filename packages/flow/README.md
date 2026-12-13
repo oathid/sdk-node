@@ -3,8 +3,8 @@
 The TypeScript flow SDK of OathId. It contains no UI.
 
 - Start, read, submit and cancel flows of the Flow API.
-- Browser mode sends the flow cookie and the `X-OathId-CSRF` header.
-- Native mode sends the `X-OathId-Flow-Token` header. `startNative()` makes the PKCE
+- Browser mode sends the flow cookie and the `X-OathID-CSRF` header.
+- Native mode sends the `X-OathID-Flow-Token` header. `startNative()` makes the PKCE
   pair.
 - The passkey functions use the JSON forms of WebAuthn Level 3. If the browser does not
   have them, the SDK converts the values. Conditional mediation shows passkeys in the

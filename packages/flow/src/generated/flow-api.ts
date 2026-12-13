@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathId Flow API 0.1.0, server commit 95a43f4fd036835c623eb79314c6529f7143c3fa)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 708cccbb7ffa342dfd27231a5bfd620255b15f88)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -33,6 +33,13 @@ export type StartFlowRequest = {
   client_id: string;
   /** Browser mode. The URL for the `redirect_to` of the result. Its origin must be an allowed origin or a redirect URI of the client. */
   return_to?: string;
+  /**
+   * Optional. The preferred locale of the person (BCP 47), for example `fr-CA`.
+   * The server selects the locale of the flow in this sequence: the OIDC
+   * parameter `ui_locales` (flows from the authorize endpoint), this field, the
+   * `Accept-Language` header, the default locale of the tenant.
+   */
+  locale?: string;
   /** Native mode only, and then it is required. The PKCE challenge. */
   code_challenge?: string;
   code_challenge_method?: "S256";
@@ -53,9 +60,15 @@ export type Flow = {
   state: "active" | "completed" | "failed" | "expired";
   client_id?: string;
   return_to?: string | null;
+  /**
+   * The locale of the flow (BCP 47). The UI uses it for `lang`, `dir` and the
+   * translation files. The emails of the flow use it, with English as the
+   * fallback.
+   */
+  locale: string;
   issued_at?: string;
   expires_at: string;
-  /** Browser mode only. Send it in the `X-OathId-CSRF` header of each submit. */
+  /** Browser mode only. Send it in the `X-OathID-CSRF` header of each submit. */
   csrf_token?: string;
   /** Native mode only, and only in the response of `startFlow`. */
   flow_token?: string;

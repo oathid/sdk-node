@@ -132,9 +132,9 @@ export interface Flow {
   state: FlowState;
   issued_at?: string;
   expires_at?: string;
-  /** Browser mode: send this value in the `X-OathId-CSRF` header of each submit. */
+  /** Browser mode: send this value in the `X-OathID-CSRF` header of each submit. */
   csrf_token?: string;
-  /** Native mode: send this value in the `X-OathId-Flow-Token` header of each request. */
+  /** Native mode: send this value in the `X-OathID-Flow-Token` header of each request. */
   flow_token?: string;
   client_id?: string | null;
   return_to?: string | null;
@@ -152,6 +152,8 @@ export interface StartFlowRequest {
   /** The Flow API requires the client ID. */
   client_id: string;
   return_to?: string;
+  /** The preferred locale of the person (BCP 47). The server selects the locale of the flow. */
+  locale?: string;
   /** Native mode: the PKCE challenge. The SDK adds it if you do not. */
   code_challenge?: string;
   code_challenge_method?: 'S256';

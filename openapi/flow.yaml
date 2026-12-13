@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: OathId Flow API
+  title: OathID Flow API
   version: 0.1.0
   summary: The headless API for sign-in UIs and flow SDKs.
   description: |
@@ -12,7 +12,7 @@ info:
     the tenant from the host, and then from the `/t/{slug}` prefix.
 
     Browser mode uses the cookie `__Host-oathid_flow` and the CSRF header
-    `X-OathId-CSRF`. Native mode uses the header `X-OathId-Flow-Token`. If the issuer
+    `X-OathID-CSRF`. Native mode uses the header `X-OathID-Flow-Token`. If the issuer
     URL uses `http` (local development only), the cookie names have no `__Host-`
     prefix and no `Secure` attribute.
 
@@ -299,11 +299,11 @@ components:
       type: apiKey
       in: cookie
       name: __Host-oathid_flow
-      description: Browser mode. Each submit must also send the header `X-OathId-CSRF`.
+      description: Browser mode. Each submit must also send the header `X-OathID-CSRF`.
     flowToken:
       type: apiKey
       in: header
-      name: X-OathId-Flow-Token
+      name: X-OathID-Flow-Token
       description: Native mode. The `flow_token` from the start response.
     sessionCookie:
       type: apiKey
@@ -324,7 +324,7 @@ components:
         pattern: '^flw_[0-9A-Za-z]+$'
       example: flw_01JF6R
     CsrfHeader:
-      name: X-OathId-CSRF
+      name: X-OathID-CSRF
       in: header
       required: false
       description: Browser mode only, and then it is required. The `csrf_token` of the flow.
@@ -439,6 +439,15 @@ components:
           type: string
           format: uri
           description: Browser mode. The URL for the `redirect_to` of the result. Its origin must be an allowed origin or a redirect URI of the client.
+        locale:
+          type: string
+          maxLength: 35
+          description: |
+            Optional. The preferred locale of the person (BCP 47), for example `fr-CA`.
+            The server selects the locale of the flow in this sequence: the OIDC
+            parameter `ui_locales` (flows from the authorize endpoint), this field, the
+            `Accept-Language` header, the default locale of the tenant.
+          example: fr-CA
         code_challenge:
           type: string
           description: Native mode only, and then it is required. The PKCE challenge.
@@ -461,7 +470,7 @@ components:
           description: Native mode. If the app sends it, the token request must send the same value.
     Flow:
       type: object
-      required: [id, type, mode, state, expires_at, step, result]
+      required: [id, type, mode, state, locale, expires_at, step, result]
       properties:
         id:
           type: string
@@ -477,6 +486,13 @@ components:
           type: string
         return_to:
           type: [string, 'null']
+        locale:
+          type: string
+          description: |
+            The locale of the flow (BCP 47). The UI uses it for `lang`, `dir` and the
+            translation files. The emails of the flow use it, with English as the
+            fallback.
+          example: fr-CA
         issued_at:
           type: string
           format: date-time
@@ -485,7 +501,7 @@ components:
           format: date-time
         csrf_token:
           type: string
-          description: Browser mode only. Send it in the `X-OathId-CSRF` header of each submit.
+          description: Browser mode only. Send it in the `X-OathID-CSRF` header of each submit.
         flow_token:
           type: string
           description: Native mode only, and only in the response of `startFlow`.
@@ -504,6 +520,7 @@ components:
         state: active
         client_id: cli_sample
         return_to: null
+        locale: en
         expires_at: '2026-12-13T19:35:00Z'
         csrf_token: c2VjcmV0
         step:

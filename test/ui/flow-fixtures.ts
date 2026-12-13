@@ -13,6 +13,7 @@ export function signInIdentifier(extra: Record<string, unknown> = {}) {
     type: 'sign_in',
     mode: 'browser',
     state: 'active',
+    locale: 'en',
     expires_at: '2026-12-13T23:35:00Z',
     csrf_token: 'Y3NyZi1zaWduaW4',
     client_id: 'cli_sample',

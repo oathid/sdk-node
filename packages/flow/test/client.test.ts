@@ -214,6 +214,13 @@ describe('FlowClient in native mode', () => {
   });
 });
 
+describe('header names', () => {
+  it('use the spelling of flow.yaml', () => {
+    expect(CSRF_HEADER).toBe('X-OathID-CSRF');
+    expect(FLOW_TOKEN_HEADER).toBe('X-OathID-Flow-Token');
+  });
+});
+
 describe('FlowClient tracing', () => {
   const traceOf = (init: RequestInit | undefined) => /^00-([0-9a-f]{32})-([0-9a-f]{16})-01$/.exec(headersOf(init)['traceparent'] ?? '');
 

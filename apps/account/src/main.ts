@@ -85,6 +85,9 @@ if (route.kind === 'redirect') {
     element.setAttribute('return-to', returnTo);
   }
   element.setAttribute('auto-start', '');
+  if (localeParam) {
+    element.setAttribute('locale', localeParam);
+  }
   element.addEventListener('oathid-flow-start', keepFlowInUrl);
   element.addEventListener('oathid-flow-change', keepFlowInUrl);
   element.addEventListener('oathid-step', keepFlowInUrl);

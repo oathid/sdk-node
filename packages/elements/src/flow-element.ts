@@ -83,6 +83,7 @@ export class OathIdFlowElement extends LitElement {
     clientId: { type: String, attribute: 'client-id' },
     returnTo: { type: String, attribute: 'return-to' },
     autoStart: { type: Boolean, attribute: 'auto-start' },
+    locale: { type: String },
     noRedirect: { type: Boolean, attribute: 'no-redirect' },
     noTheme: { type: Boolean, attribute: 'no-theme' },
     theme: { attribute: false },
@@ -98,6 +99,11 @@ export class OathIdFlowElement extends LitElement {
   clientId = '';
   returnTo = '';
   autoStart = false;
+  /**
+   * The locale that the page wants, for example from the URL. The component sends it in the
+   * start request, and it has priority over the locale of the flow for `lang` and `dir`.
+   */
+  locale = '';
   noRedirect = false;
   noTheme = false;
   theme: Theme | null = null;
@@ -216,7 +222,13 @@ export class OathIdFlowElement extends LitElement {
     if (!clientId) {
       throw new OathIdError('client_id_required', 'A new flow needs a client ID.');
     }
-    const request: { type: FlowType; client_id: string; return_to?: string } = { type: this.flowType, client_id: clientId };
+    const request: { type: FlowType; client_id: string; return_to?: string; locale?: string } = {
+      type: this.flowType,
+      client_id: clientId,
+    };
+    if (this.locale) {
+      request.locale = this.locale;
+    }
     const returnTo = this.flow?.return_to ?? this.returnTo;
     if (returnTo) {
       request.return_to = returnTo;
@@ -252,8 +264,8 @@ export class OathIdFlowElement extends LitElement {
 
   private handleFlow(flow: Flow): void {
     this.flow = flow;
-    /* The locale of the flow sets the language and the direction of the component. */
-    if (typeof flow.locale === 'string' && flow.locale && flow.locale !== this.getAttribute('lang')) {
+    /* The locale of the flow sets the language and the direction, if the page did not set a locale. */
+    if (!this.locale && typeof flow.locale === 'string' && flow.locale && flow.locale !== this.getAttribute('lang')) {
       this.setAttribute('lang', flow.locale);
       this.setAttribute('dir', localeDirection(flow.locale));
       this.translator = undefined;

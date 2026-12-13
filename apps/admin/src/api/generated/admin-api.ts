@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathId Admin API 0.1.0, server commit 95a43f4fd036835c623eb79314c6529f7143c3fa)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 708cccbb7ffa342dfd27231a5bfd620255b15f88)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -30,6 +30,10 @@ export type TenantSettings = {
   flow_ttl_seconds?: number;
   code_ttl_seconds?: number;
   email_from?: string;
+  /** The locale (BCP 47) of a flow when the request gives no locale that OathID supports. */
+  default_locale?: string;
+  /** The locales (BCP 47) that the flows of the tenant can select. The default is each locale that has email templates. */
+  locales?: Array<string>;
   webauthn?: {
     rp_id?: string;
     rp_name?: string;
@@ -51,7 +55,7 @@ export type HookConfig = ({
   failure_policy?: "fail_closed" | "fail_open";
   /**
    * The Standard Webhooks secret: `whsec_` and 16 to 64 bytes in standard
-   * Base64. It is required when you add a hook. OathId never returns it.
+   * Base64. It is required when you add a hook. OathID never returns it.
    * A merge patch without `secret` keeps the stored secret.
    */
   secret?: string;
@@ -143,7 +147,7 @@ export type ClientCreate = {
   } | null;
   id_token_signed_response_alg?: "RS256";
   theme_id?: string | null;
-  /** An optional fixed client ID. If it is not given, OathId makes one. */
+  /** An optional fixed client ID. If it is not given, OathID makes one. */
   id?: string;
 };
 
@@ -245,7 +249,7 @@ export type IdentityCreate = {
   traits: {
     [key: string]: unknown;
   };
-  /** If `true`, OathId marks the identifiers from the traits as verified. */
+  /** If `true`, OathID marks the identifiers from the traits as verified. */
   verified?: boolean;
 };
 

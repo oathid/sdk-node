@@ -220,8 +220,8 @@ if (hasErrors(flow)) {
 }
 ```
 
-- Browser mode sends the flow cookie and the `X-OathId-CSRF` header.
-- Native mode sends the `X-OathId-Flow-Token` header. Use `startNative()`: it makes the
+- Browser mode sends the flow cookie and the `X-OathID-CSRF` header.
+- Native mode sends the `X-OathID-Flow-Token` header. Use `startNative()`: it makes the
   PKCE pair, and it returns the verifier for the token request.
 - `runPasskeyNode()`, `createPasskey()` and `getPasskey()` use the JSON forms of
   WebAuthn Level 3. If the browser does not have them, the SDK converts the values.
