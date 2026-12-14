@@ -115,12 +115,14 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
       ? null
       : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
   },
-  // The Admin API lists the connections of a tenant (Preview 3). An earlier server has no route: 404.
+  // The Admin API lists the connections of a tenant (Preview 3). An earlier server has no
+  // route. It gives 404, and the body can be a text that is not JSON.
   async connections() {
-    const res = await admin<{ data?: unknown }>(`/tenants/${await devTenantId()}/connections?limit=1`);
-    return res.status === 200 && Array.isArray(res.body?.data)
+    const path = `/tenants/${await devTenantId()}/connections?limit=1`;
+    const res = await admin<{ data?: unknown }>(path).catch(() => undefined);
+    return res?.status === 200 && Array.isArray(res.body?.data)
       ? null
-      : `GET /admin/v1/tenants/{tenant_id}/connections gave HTTP ${res.status}, not 200 with a list`;
+      : `GET /admin/v1/tenants/{tenant_id}/connections gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}, not 200 with a list`;
   },
 };
 
