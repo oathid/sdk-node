@@ -251,3 +251,156 @@ export interface ApiKeyCreate {
   role: ApiKeyRole;
   tenant_ids?: string[];
 }
+
+// The configuration resources of a tenant (oathid/sdk-node#14, part A): themes, the risk
+// policy, flow definitions and webhooks. Each read gives an ETag, and each update sends If-Match.
+
+/** A legal link of a theme, for example the privacy policy. */
+export interface ThemeLegalLink extends ApiObject {
+  key: string;
+  text?: string;
+  url: string;
+}
+
+/** The members of a theme that a create or an update sends. */
+export interface ThemeWrite {
+  name?: string;
+  /** If null, the theme is the default theme of the tenant. */
+  client_id?: string | null;
+  /** The light colors, and the tokens that are not colors, for example `radius`. */
+  tokens?: Record<string, string>;
+  /** The dark colors. Null or no member: the theme has no dark colors. */
+  tokens_dark?: Record<string, string> | null;
+  logo_url?: string | null;
+  legal_links?: ThemeLegalLink[];
+  languages?: string[];
+  /** The text overrides: a language tag, then a message key, then the text. */
+  texts?: Record<string, Record<string, string>>;
+}
+
+export interface Theme extends ApiObject {
+  id: string;
+  name: string;
+  client_id?: string | null;
+  tokens: Record<string, string>;
+  tokens_dark?: Record<string, string> | null;
+  logo_url?: string | null;
+  legal_links?: ThemeLegalLink[];
+  languages?: string[];
+  texts?: Record<string, Record<string, string>>;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * The body of a theme update: a JSON Merge Patch (RFC 7396) of ThemeWrite. A null value
+ * removes the member, for example a token or the set of dark colors.
+ */
+export interface ThemePatch {
+  name?: string;
+  client_id?: string | null;
+  tokens?: Record<string, string | null>;
+  tokens_dark?: Record<string, string | null> | null;
+  logo_url?: string | null;
+  legal_links?: ThemeLegalLink[];
+  languages?: string[];
+  texts?: Record<string, Record<string, string | null> | null>;
+}
+
+export interface VelocityRule extends ApiObject {
+  window_seconds: number;
+  delay_threshold: number;
+  block_threshold: number;
+}
+
+export interface CodeGuessingRule extends ApiObject {
+  max_failures: number;
+  lock_seconds: number;
+  free_codes?: number;
+  max_code_wait_seconds?: number;
+}
+
+/** The members of the risk policy that an update sends. An update replaces the policy (PUT). */
+export interface RiskPolicyWrite {
+  ip_velocity: VelocityRule;
+  identifier_velocity: VelocityRule;
+  ip_identifiers: VelocityRule;
+  code_guessing: CodeGuessingRule;
+  delay_ms: number;
+}
+
+export interface RiskPolicy extends RiskPolicyWrite, ApiObject {
+  updated_at?: string;
+}
+
+export const FLOW_TYPES = ['sign_in', 'registration', 'verification', 'recovery', 'settings'] as const;
+export type FlowType = (typeof FLOW_TYPES)[number];
+export type FlowMethod = 'passkey' | 'email_code' | 'security_key' | 'totp' | 'recovery_code';
+
+/** The members of a flow definition that an update sends. An update replaces the definition (PUT). */
+export interface FlowDefinitionUpdate {
+  enabled: boolean;
+  methods: FlowMethod[];
+  registration_enabled?: boolean;
+  passkey_enrollment?: 'offer' | 'skip';
+  schema_id?: string;
+}
+
+export interface FlowDefinition extends ApiObject {
+  type: FlowType;
+  enabled: boolean;
+  methods: FlowMethod[];
+  registration_enabled?: boolean;
+  passkey_enrollment?: 'offer' | 'skip';
+  schema_id?: string;
+  updated_at: string;
+}
+
+export const WEBHOOK_EVENT_TYPES = [
+  'oathid.identity.created',
+  'oathid.identity.updated',
+  'oathid.identity.deleted',
+  'oathid.credential.added',
+  'oathid.credential.removed',
+  'oathid.session.created',
+  'oathid.session.revoked',
+  'oathid.flow.completed',
+  'oathid.flow.failed',
+  'oathid.risk.decision',
+] as const;
+export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
+
+export interface WebhookCreate {
+  url: string;
+  event_types: WebhookEventType[];
+  enabled?: boolean;
+  description?: string;
+}
+
+/** The body of a webhook update: a JSON Merge Patch. */
+export interface WebhookUpdate {
+  url?: string;
+  event_types?: WebhookEventType[];
+  enabled?: boolean;
+  description?: string;
+}
+
+export interface Webhook extends ApiObject {
+  id: string;
+  url: string;
+  /** The event types. The app shows a type that it does not know as its name. */
+  event_types: string[];
+  enabled: boolean;
+  description?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The create response. The API shows the signing secret one time only. */
+export interface WebhookWithSecret extends Webhook {
+  secret: string;
+}
+
+export interface WebhookTestResult extends ApiObject {
+  event_id: string;
+}

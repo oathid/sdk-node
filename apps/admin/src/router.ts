@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { FLOW_TYPES, type FlowType } from './api/types';
 
 // The app uses hash routes. The server does not need a fallback route.
 
@@ -20,7 +21,17 @@ export type Route =
   | { name: 'signing-keys'; tenantId: string }
   | { name: 'api-keys' }
   | { name: 'api-key-new' }
-  | { name: 'not-found' };
+  | { name: 'not-found' }
+  // The configuration resources (oathid/sdk-node#14, part A).
+  | { name: 'themes'; tenantId: string }
+  | { name: 'theme-new'; tenantId: string }
+  | { name: 'theme'; tenantId: string; themeId: string }
+  | { name: 'risk-policy'; tenantId: string }
+  | { name: 'flow-definitions'; tenantId: string }
+  | { name: 'flow-definition'; tenantId: string; flowType: FlowType }
+  | { name: 'webhooks'; tenantId: string }
+  | { name: 'webhook-new'; tenantId: string }
+  | { name: 'webhook'; tenantId: string; webhookId: string };
 
 export const DEFAULT_ROUTE: Route = { name: 'tenants' };
 
@@ -64,6 +75,23 @@ export function parseHash(hash: string): Route {
     return { name: 'schema', tenantId: t, schemaId: c };
   }
   if (b === 'keys' && c === undefined) return { name: 'signing-keys', tenantId: t };
+  // The configuration resources (oathid/sdk-node#14, part A).
+  if (b === 'themes') {
+    if (c === undefined) return { name: 'themes', tenantId: t };
+    if (c === 'new') return { name: 'theme-new', tenantId: t };
+    return { name: 'theme', tenantId: t, themeId: c };
+  }
+  if (b === 'risk-policy' && c === undefined) return { name: 'risk-policy', tenantId: t };
+  if (b === 'flow-definitions') {
+    if (c === undefined) return { name: 'flow-definitions', tenantId: t };
+    const flowType = FLOW_TYPES.find((type) => type === c);
+    if (flowType) return { name: 'flow-definition', tenantId: t, flowType };
+  }
+  if (b === 'webhooks') {
+    if (c === undefined) return { name: 'webhooks', tenantId: t };
+    if (c === 'new') return { name: 'webhook-new', tenantId: t };
+    return { name: 'webhook', tenantId: t, webhookId: c };
+  }
   return { name: 'not-found' };
 }
 
@@ -107,6 +135,25 @@ export function routeHref(route: Route): string {
       return '#/api-keys/new';
     case 'not-found':
       return '#/not-found';
+    // The configuration resources (oathid/sdk-node#14, part A).
+    case 'themes':
+      return `#/tenants/${e(route.tenantId)}/themes`;
+    case 'theme-new':
+      return `#/tenants/${e(route.tenantId)}/themes/new`;
+    case 'theme':
+      return `#/tenants/${e(route.tenantId)}/themes/${e(route.themeId)}`;
+    case 'risk-policy':
+      return `#/tenants/${e(route.tenantId)}/risk-policy`;
+    case 'flow-definitions':
+      return `#/tenants/${e(route.tenantId)}/flow-definitions`;
+    case 'flow-definition':
+      return `#/tenants/${e(route.tenantId)}/flow-definitions/${e(route.flowType)}`;
+    case 'webhooks':
+      return `#/tenants/${e(route.tenantId)}/webhooks`;
+    case 'webhook-new':
+      return `#/tenants/${e(route.tenantId)}/webhooks/new`;
+    case 'webhook':
+      return `#/tenants/${e(route.tenantId)}/webhooks/${e(route.webhookId)}`;
   }
 }
 
