@@ -330,11 +330,26 @@ jobs:
         env:
           NUMBER: ${{ steps.version.outputs.number }}
         run: |
-          # One target of deploy/ui.Dockerfile for each image. The second build
-          # uses the build stage of the first build from the cache. The
-          # metadata file gives the digest of the pushed image index.
+          # One target of deploy/ui.Dockerfile for each image. The metadata
+          # file gives the digest of the pushed image index.
+          # The step "Set the version, build and pack the packages" built the
+          # apps from the same commit and versions. The named build context
+          # "build" replaces the build stage of the Dockerfile with these
+          # files, thus Docker does not install and build the apps again. The
+          # final stages copy only static files, thus no image needs QEMU.
+          ctx="$RUNNER_TEMP/ui-build"
+          rm -rf "$ctx"
+          for app in account admin; do
+            if [ ! -f "apps/$app/dist/index.html" ]; then
+              echo "::error::apps/$app/dist/index.html does not exist. The build step did not build the app."
+              exit 1
+            fi
+            mkdir -p "$ctx/src/apps/$app"
+            cp -R "apps/$app/dist" "$ctx/src/apps/$app/dist"
+          done
           for image in account-ui admin-ui; do
             docker buildx build --platform linux/amd64,linux/arm64 \
+              --build-context build="$ctx" \
               -f deploy/ui.Dockerfile --target "$image" --build-arg "VERSION=$NUMBER" \
               -t "ghcr.io/oathid/$image:$NUMBER" -t "ghcr.io/oathid/$image:latest" \
               --metadata-file "$RUNNER_TEMP/$image.metadata.json" \
@@ -349,16 +364,42 @@ jobs:
           # Sign by digest, never by tag. --recursive also signs the image of
           # each platform in the index. Cosign pushes each signature to the
           # tag sha256-<digest>.sig of the same image repository.
+          # The two images are signed at the same time. The step fails if
+          # one signature fails.
+          # First examine the two digests, thus no signature starts before an
+          # error.
+          refs=""
           for image in account-ui admin-ui; do
             digest=$(jq -r '."containerimage.digest" // empty' "$RUNNER_TEMP/$image.metadata.json")
             if ! printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
               echo "::error::The metadata of $image has no image digest."
               exit 1
             fi
-            cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
-              "ghcr.io/oathid/$image@$digest"
-            echo "Signed ghcr.io/oathid/$image@$digest"
+            refs="$refs $image@$digest"
           done
+          pids=""
+          for ref in $refs; do
+            image=${ref%%@*}
+            digest=${ref#*@}
+            cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
+              "ghcr.io/oathid/$image@$digest" > "$RUNNER_TEMP/sign-$image.log" 2>&1 &
+            pids="$pids $!:$image@$digest"
+          done
+          failed=0
+          for entry in $pids; do
+            pid=${entry%%:*}
+            ref=${entry#*:}
+            image=${ref%%@*}
+            if wait "$pid"; then
+              cat "$RUNNER_TEMP/sign-$image.log"
+              echo "Signed ghcr.io/oathid/$ref"
+            else
+              cat "$RUNNER_TEMP/sign-$image.log"
+              echo "::error::cosign could not sign ghcr.io/oathid/$ref."
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Make the GitHub release
         if: steps.push.outputs.release == 'true'
         env:
