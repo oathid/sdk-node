@@ -293,6 +293,9 @@ jobs:
       - name: "Gate: dark colors of a tenant theme (skipped without OATHID_E2E_PREVIEW2)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:theme
+      - name: "Gate: the admin pages (each test skips without its server feature)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:admin
       - name: "Gate: attack simulator"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:attacks

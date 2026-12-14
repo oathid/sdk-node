@@ -79,7 +79,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   query?: ListQuery | undefined;
   body?: unknown;
   /** One key for each submit attempt. The client makes one if it is not given. */
