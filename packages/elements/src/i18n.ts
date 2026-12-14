@@ -30,6 +30,10 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'image.totp_qr': 'QR code for your authenticator app',
   'label.totp_secret': 'Setup key',
   'button.redirect': 'Continue with {provider}',
+  /* The label keys of the recovery flow (Flow API, Preview 2). */
+  'button.use_recovery_code': 'Use a recovery code',
+  'field.recovery_code': 'Recovery code',
+  'info.recovery_passkey_offer': 'Your account is recovered. Add a passkey to sign in next time.',
   /* The texts that the UI shows itself. */
   'title.sign_in': 'Sign in',
   'title.registration': 'Register',
@@ -43,6 +47,7 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'button.start_again': 'Start again',
   'button.try_again': 'Try again',
   'button.back': 'Back',
+  'link.recovery': 'Cannot sign in? Recover your account',
   'button.copy': 'Copy',
   'label.image_value': 'If you cannot scan the image, type this key',
   'status.copied': 'The text is copied.',

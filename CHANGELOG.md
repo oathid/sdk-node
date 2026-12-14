@@ -10,6 +10,14 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- The account app has the route `/recovery` and the component `<oathid-recovery>`. A
+  person recovers the account with an email code or a recovery code, then adds a passkey.
+  The sign-in screen links to the recovery (attribute `recovery-href`). Each error state
+  of the sign-in flow gives a next action: try again, start again, go back, or start the
+  recovery.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

@@ -35,6 +35,8 @@ interface Banner {
   traceId?: string;
   /** A next action next to the message. `passkey` starts a new flow for a passkey sign-in. */
   action?: 'passkey';
+  /** Show the link to the account recovery next to the message. */
+  recovery?: boolean;
 }
 
 /** The detail of the `oathid-complete` event. */
@@ -49,6 +51,36 @@ export interface FlowChangeDetail {
 }
 
 let nextId = 0;
+
+/* The end states that are not permanent. "Try again" reads the same flow again. */
+const RETRYABLE_END_TEXTS = new Set(['', 'error.network', 'error.unknown']);
+
+/* The end states of a sign-in flow that offer the account recovery. */
+const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
+
+/**
+ * Make the link to the account recovery. The link keeps the client, the return URL and the
+ * locale of the current flow, thus the recovery flow starts for the same app. A parameter
+ * that is in `href` already stays unchanged. Return undefined if `href` is not an http or
+ * https URL.
+ */
+export function recoveryLink(
+  href: string | null | undefined,
+  params: { client_id?: string | null; return_to?: string | null; locale?: string | null } = {},
+  base?: string,
+): string | undefined {
+  const safe = safeRedirect(href, base);
+  if (!safe) {
+    return undefined;
+  }
+  const url = new URL(safe);
+  for (const [name, value] of Object.entries(params)) {
+    if (value && !url.searchParams.has(name)) {
+      url.searchParams.set(name, value);
+    }
+  }
+  return url.href;
+}
 
 /** Return the URL if it is an http or https URL, else undefined. */
 export function safeRedirect(url: string | null | undefined, base?: string): string | undefined {
@@ -70,7 +102,8 @@ export function safeRedirect(url: string | null | undefined, base?: string): str
  * A new flow or a new step needs no new code. It renders into the light DOM.
  *
  * Attributes: `flow` (the flow ID), `flow-type`, `base-url`, `client-id`, `return-to`,
- * `auto-start` (start a flow if `flow` is empty), `no-redirect` and `no-theme`.
+ * `auto-start` (start a flow if `flow` is empty), `no-redirect`, `no-theme` and
+ * `recovery-href` (the link to the account recovery of a `sign_in` flow).
  *
  * Events: `oathid-flow-start` and `oathid-flow-change` (a new flow ID), `oathid-step`
  * (a new step), and `oathid-complete` (the flow has a result; cancel the event to stop the redirect).
@@ -89,6 +122,7 @@ export class OathIDFlowElement extends LitElement {
     logo: { type: String },
     logoDark: { type: String, attribute: 'logo-dark' },
     logoAlt: { type: String, attribute: 'logo-alt' },
+    recoveryHref: { type: String, attribute: 'recovery-href' },
     theme: { attribute: false },
     flow: { attribute: false },
     status: { state: true },
@@ -118,6 +152,12 @@ export class OathIDFlowElement extends LitElement {
   logoDark = '';
   /** The alt text of the default logo, for example the product name. */
   logoAlt = '';
+  /**
+   * The link to the account recovery, for example `/recovery`. A `sign_in` flow shows it as
+   * a next action. The link gets the client, the return URL and the locale of the flow.
+   * Without this attribute, the screen shows no link to the recovery.
+   */
+  recoveryHref = '';
   theme: Theme | null = null;
   flow: Flow | null = null;
   protected status: Status = 'loading';
@@ -389,12 +429,13 @@ export class OathIDFlowElement extends LitElement {
       return;
     }
     if (error instanceof EmailCodeLockedError) {
-      /* The lock applies only to email codes. Offer the passkey sign-in as the next action. */
+      /* The lock applies only to email codes. Offer the passkey sign-in and the recovery as next actions. */
       const offerPasskey = this.passkeySupported && !this.hasPasskeyGet() && !!this.knownClientId();
       this.banner = {
         text: this.t({ key: 'error.email_code_locked', text: error.title || this.t('error.email_code_locked') }),
         ...(error.traceId ? { traceId: error.traceId } : {}),
         ...(offerPasskey ? { action: 'passkey' as const } : {}),
+        ...(this.recoveryTarget() ? { recovery: true } : {}),
       };
       return;
     }
@@ -589,6 +630,36 @@ export class OathIDFlowElement extends LitElement {
     return `title.${this.flow?.type ?? this.flowType ?? 'flow'}`;
   }
 
+  /**
+   * The link to the account recovery, or undefined. Only a `sign_in` flow offers the
+   * recovery, and only if the `recovery-href` attribute is set.
+   */
+  protected recoveryTarget(): string | undefined {
+    if (!this.recoveryHref || (this.flow?.type ?? this.flowType) !== 'sign_in') {
+      return undefined;
+    }
+    return recoveryLink(this.recoveryHref, {
+      client_id: this.knownClientId(),
+      return_to: this.flow?.return_to ?? this.returnTo,
+      locale: this.locale,
+    });
+  }
+
+  private renderRecoveryLink(variant: 'button' | 'text'): TemplateResult | typeof nothing {
+    const target = this.recoveryTarget();
+    if (!target) {
+      return nothing;
+    }
+    if (variant === 'button') {
+      return html`<a class="oathid-button oathid-button-secondary" data-action="recovery" href=${target}>
+        ${this.t('link.recovery')}
+      </a>`;
+    }
+    return html`<p class="oathid-alt-action">
+      <a data-action="recovery" href=${target}>${this.t('link.recovery')}</a>
+    </p>`;
+  }
+
   private renderBanner(): TemplateResult | typeof nothing {
     const banner = this.banner;
     if (!banner?.text) {
@@ -604,7 +675,8 @@ export class OathIDFlowElement extends LitElement {
             ${this.t('button.passkey')}
           </button>`
         : nothing;
-    return html`<p class="oathid-message oathid-message-error" role="alert">${banner.text}</p>${action}`;
+    const recovery = banner.recovery ? this.renderRecoveryLink('button') : nothing;
+    return html`<p class="oathid-message oathid-message-error" role="alert">${banner.text}</p>${action}${recovery}`;
   }
 
   private renderTrace(): TemplateResult | typeof nothing {
@@ -646,19 +718,46 @@ export class OathIDFlowElement extends LitElement {
     </nav>`;
   }
 
-  /* Each end state gives a next action: start again if a client is known, else go back. */
-  private renderEndActions(): TemplateResult | typeof nothing {
+  /**
+   * Each end state gives at least one next action (product qualities, "No dead ends").
+   * A state that is not permanent (a network error, an unknown problem or a rate limit)
+   * gives "Try again": it reads the same flow again. If a client is known, "Start again"
+   * starts a new flow. Else "Back" goes back to the app. If no other action is possible,
+   * "Try again" loads the page again. A failed `sign_in` flow also offers the recovery.
+   */
+  private renderEndActions(): TemplateResult[] {
+    const actions: TemplateResult[] = [];
+    const variant = () => (actions.length ? 'oathid-button oathid-button-secondary' : 'oathid-button oathid-button-primary');
+    const tryAgain = () =>
+      html`<button type="button" class=${variant()} data-action="try_again" @click=${() => void this.load()}>
+        ${this.t('button.try_again')}
+      </button>`;
+    if (this.flowId && RETRYABLE_END_TEXTS.has(this.endedText)) {
+      actions.push(tryAgain());
+    }
     if (this.knownClientId()) {
-      return html`<button type="button" class="oathid-button oathid-button-primary" @click=${() => void this.startAgain()}>
-        ${this.t('button.start_again')}
-      </button>`;
+      actions.push(
+        html`<button type="button" class=${variant()} data-action="start_again" @click=${() => void this.startAgain()}>
+          ${this.t('button.start_again')}
+        </button>`,
+      );
+    } else if ((globalThis.history?.length ?? 0) > 1) {
+      actions.push(
+        html`<button type="button" class=${variant()} data-action="back" @click=${() => globalThis.history.back()}>
+          ${this.t('button.back')}
+        </button>`,
+      );
     }
-    if ((globalThis.history?.length ?? 0) > 1) {
-      return html`<button type="button" class="oathid-button oathid-button-primary" @click=${() => globalThis.history.back()}>
-        ${this.t('button.back')}
-      </button>`;
+    if (!actions.length) {
+      actions.push(tryAgain());
     }
-    return nothing;
+    if (RECOVERY_END_TEXTS.has(this.endedText)) {
+      const recovery = this.renderRecoveryLink('button');
+      if (recovery !== nothing) {
+        actions.push(recovery as TemplateResult);
+      }
+    }
+    return actions;
   }
 
   private renderBody(): TemplateResult {
@@ -702,6 +801,7 @@ export class OathIDFlowElement extends LitElement {
               onCopy: (text) => void this.copyText(text),
             })}
           </form>
+          ${this.banner?.recovery ? nothing : this.renderRecoveryLink('text')}
           <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : this.notice}</p>
         `;
       }
@@ -738,5 +838,16 @@ export class OathIDVerificationElement extends OathIDFlowElement {
   constructor() {
     super();
     this.flowType = 'verification';
+  }
+}
+
+/**
+ * `<oathid-recovery>`: the account recovery screen. The `recovery` flow asks for the
+ * identifier, then an email code or a recovery code, then it offers a new passkey.
+ */
+export class OathIDRecoveryElement extends OathIDFlowElement {
+  constructor() {
+    super();
+    this.flowType = 'recovery';
   }
 }

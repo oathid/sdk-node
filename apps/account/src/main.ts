@@ -59,6 +59,23 @@ function keepFlowInUrl(event: Event): void {
   }
 }
 
+/*
+ * The link to the account recovery. The sign-in screen adds the client, the return URL and
+ * the locale of its flow. The error screen has no flow, thus it gets them from the query.
+ */
+const RECOVERY_PATH = '/recovery';
+function recoveryHrefFromQuery(): string {
+  const query = new URLSearchParams();
+  for (const name of ['client_id', 'return_to', 'locale']) {
+    const value = params.get(name);
+    if (value) {
+      query.set(name, value);
+    }
+  }
+  const search = query.toString();
+  return search ? `${RECOVERY_PATH}?${search}` : RECOVERY_PATH;
+}
+
 const route = resolveRoute(location.pathname);
 
 if (route.kind === 'redirect') {
@@ -78,6 +95,7 @@ if (route.kind === 'redirect') {
   if (description) {
     element.setAttribute('description', description);
   }
+  element.setAttribute('recovery-href', recoveryHrefFromQuery());
   main.replaceChildren(element);
   setTitle('title.error');
 } else {
@@ -95,6 +113,9 @@ if (route.kind === 'redirect') {
     element.setAttribute('return-to', returnTo);
   }
   element.setAttribute('auto-start', '');
+  if (route.tag === 'oathid-sign-in') {
+    element.setAttribute('recovery-href', RECOVERY_PATH);
+  }
   /* The OathID lockup. The logo of the theme of the tenant replaces it. */
   element.setAttribute('logo', '/oathid-lockup.svg');
   element.setAttribute('logo-dark', '/oathid-lockup-reverse.svg');

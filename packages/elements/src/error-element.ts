@@ -3,13 +3,29 @@ import { DEFAULT_TEXTS, createTranslator } from './i18n';
 import { installStyles } from './styles';
 import { safeRedirect } from './flow-element';
 
+/* The error codes that offer the account recovery, in addition to the codes that are not known. */
+const RECOVERY_CODES = new Set(['access_denied']);
+
+/**
+ * Return true if the error screen of a code offers the account recovery: for
+ * `access_denied`, and for a code that the UI does not know (also an empty code).
+ */
+export function errorOffersRecovery(code: string | null | undefined): boolean {
+  if (!code) {
+    return true;
+  }
+  return RECOVERY_CODES.has(code) || !(`error.${code}` in DEFAULT_TEXTS);
+}
+
 /**
  * `<oathid-error-screen>`: the error screen.
  *
  * Attributes: `code` (an error code), `trace-id`, `description` (a text from the
- * server, used when the code is not known) and `retry-href` (the link of "Start again",
- * default `/sign-in`).
- * Each error screen gives a next action: start again, or go back.
+ * server, used when the code is not known), `retry-href` (the link of "Start again",
+ * default `/sign-in`) and `recovery-href` (the link to the account recovery).
+ * Each error screen gives a next action: start again, or go back. For `access_denied`
+ * and for a code that is not known, the screen also offers the account recovery, if
+ * `recovery-href` is set.
  */
 export class OathIDErrorElement extends LitElement {
   static override properties = {
@@ -17,6 +33,7 @@ export class OathIDErrorElement extends LitElement {
     traceId: { type: String, attribute: 'trace-id' },
     description: { type: String },
     retryHref: { type: String, attribute: 'retry-href' },
+    recoveryHref: { type: String, attribute: 'recovery-href' },
     logo: { type: String },
     logoDark: { type: String, attribute: 'logo-dark' },
     logoAlt: { type: String, attribute: 'logo-alt' },
@@ -26,6 +43,8 @@ export class OathIDErrorElement extends LitElement {
   traceId = '';
   description = '';
   retryHref = '/sign-in';
+  /** The link to the account recovery. Without it, the screen shows no link to the recovery. */
+  recoveryHref = '';
   /** The logo, its version for the dark mode, and its alt text. */
   logo = '';
   logoDark = '';
@@ -60,6 +79,7 @@ export class OathIDErrorElement extends LitElement {
     const t = createTranslator({ lang });
     const retry = safeRedirect(this.retryHref) ?? '/sign-in';
     const canGoBack = (globalThis.history?.length ?? 0) > 1;
+    const recovery = this.recoveryHref && errorOffersRecovery(this.code) ? safeRedirect(this.recoveryHref) : undefined;
     const logo = this.logo ? safeRedirect(this.logo) : undefined;
     const dark = this.logoDark ? safeRedirect(this.logoDark) : undefined;
     return html`<div class="oathid-card">
@@ -76,6 +96,11 @@ export class OathIDErrorElement extends LitElement {
       ${this.traceId ? html`<p class="oathid-trace">${t('label.trace_id')}: <span translate="no">${this.traceId}</span></p>` : nothing}
       <div class="oathid-actions">
         <a class="oathid-button oathid-button-primary" href=${retry}>${t('button.start_again')}</a>
+        ${recovery
+          ? html`<a class="oathid-button oathid-button-secondary" data-action="recovery" href=${recovery}>
+              ${t('link.recovery')}
+            </a>`
+          : nothing}
         ${canGoBack
           ? html`<button type="button" class="oathid-button oathid-button-secondary" @click=${() => this.back()}>
               ${t('button.back')}
