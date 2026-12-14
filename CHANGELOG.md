@@ -10,6 +10,17 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+### Added
+
+- New screens for the TOTP enrollment, the second factors, step-up and the recovery
+  codes. The UI shows the `values` of a `text` node as a list that is not translated,
+  with one copy button, and keeps them nowhere. In a step with a code field, the code
+  submit is the primary action, and Enter sends the code. The component
+  `<oathid-step-up>` and the route `/step-up` show the `step_up` flow. The title of each
+  flow path follows the type of the flow.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
@@ -90,7 +101,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/oathid/sdk-node/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/oathid/sdk-node/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/oathid/sdk-node/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/oathid/sdk-node/compare/v0.3.0...v0.4.0
