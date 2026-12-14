@@ -17,9 +17,11 @@ const chromium = { ...devices['Desktop Chrome'], ...(channel ? { channel } : {})
 // - oidc-client and attacks use a page only for the email code sign-in.
 //   The quickstart gate does that sign-in in each engine. The OIDC client
 //   library and the attacks run in Node.js.
+// - recovery is a passkey gate: the person adds a passkey after the recovery
+//   and signs in with it.
 // - The load test (load/run.ts) uses no browser.
-// The passkey test of the quickstart runs in Chromium only, because only
-// Chromium has a virtual WebAuthn authenticator (support/webauthn.ts).
+// The passkey tests run in Chromium only, because only Chromium has a virtual
+// WebAuthn authenticator (support/webauthn.ts).
 //
 // OATHID_BROWSERS selects the browser engines, for example "chromium" or
 // "chromium webkit" (spaces or commas). The default is the three engines. CI
@@ -84,6 +86,7 @@ export default defineConfig({
           { name: 'a11y', testMatch: /a11y\.spec\.ts/, use: chromium },
           { name: 'trace', testMatch: /trace\.spec\.ts/, use: chromium },
           { name: 'consent', testMatch: /consent\.spec\.ts/, use: chromium },
+          { name: 'recovery', testMatch: /recovery\.spec\.ts/, use: chromium },
         ]
       : []),
     ...otherEngines.flatMap(({ engine, device }) =>

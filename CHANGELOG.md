@@ -10,15 +10,23 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- The account app has the route `/recovery` and the component `<oathid-recovery>`. A
+  person recovers the account with an email code or a recovery code, then adds a passkey.
+  The sign-in screen links to the recovery (attribute `recovery-href`). Each error state
+  of the sign-in flow gives a next action: try again, start again, go back, or start the
+  recovery.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added
 
-- `@oathid/flow` follows the Flow API contract of Preview 2 (oathid/oathid
-  `ea48462`): the flow types `recovery`, `settings`, `step_up` and `logout`, the result
-  `signed_out`, the `values` of a `text` node (for example the recovery codes), and the
-  start fields `acr_values` and `max_age`. The contract test of the SDK does a check of
-  each new type against the generated types.
+- `@oathid/flow` follows the Flow API contract of Preview 2 (oathid/oathid `ea48462`).
+  It has the flow types `recovery`, `settings`, `step_up` and `logout`, and the result
+  `signed_out`. It also has the `values` of a `text` node (for example the recovery
+  codes), and the start fields `acr_values` and `max_age`. The contract test of the SDK
+  does a check of each new type against the generated types.
 
 ## [0.4.0] - 2026-12-14
 

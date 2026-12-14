@@ -11,10 +11,11 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | axe-core finds no WCAG 2.2 AA violation on each screen of the account app | `yarn workspace @oathid/e2e e2e:a11y` | `specs/a11y.spec.ts` | Chromium, Firefox and WebKit |
 | The traceparent of the account app gets to the server log, and the log has no email address | `yarn workspace @oathid/e2e e2e:trace` | `specs/trace.spec.ts` | Chromium, Firefox and WebKit |
 | A third-party client gets a code after the consent, and `access_denied` after a denied consent. It runs only with `OATHID_E2E_PREVIEW2` | `yarn workspace @oathid/e2e e2e:consent` | `specs/consent.spec.ts` | Chromium, Firefox and WebKit |
+| A person recovers the account with an email code, adds a passkey and signs in with it. The test runs only on the Preview 2 server: set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:recovery` | `specs/recovery.spec.ts` | Chromium only. The test adds a passkey after the recovery and signs in with it. |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
 
-`yarn workspace @oathid/e2e e2e` runs the seven Playwright gates in Chromium, in this
+`yarn workspace @oathid/e2e e2e` runs the eight Playwright gates in Chromium, in this
 sequence. The attack simulator runs last, because its last attack blocks the IP address
 of the test computer for some minutes.
 
@@ -26,7 +27,7 @@ project:
 
 | Browser | Projects | Command |
 |---|---|---|
-| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `attacks` | `yarn workspace @oathid/e2e e2e` |
+| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `attacks` | `yarn workspace @oathid/e2e e2e` |
 | Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
 | WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
 

@@ -39,13 +39,18 @@ export async function enableVirtualWebAuthn(page: Page): Promise<CDPSession> {
   return cdp;
 }
 
+export interface VirtualAuthenticator {
+  /** The count of the credentials in the authenticator. */
+  credentialCount(): Promise<number>;
+}
+
 /**
  * Add a virtual platform authenticator with user verification and discoverable
  * credentials (passkeys). It answers each WebAuthn request immediately, without a person.
  */
-export async function addVirtualAuthenticator(page: Page): Promise<void> {
+export async function addVirtualAuthenticator(page: Page): Promise<VirtualAuthenticator> {
   const cdp = await enableVirtualWebAuthn(page);
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: {
       protocol: 'ctap2',
       transport: 'internal',
@@ -55,4 +60,10 @@ export async function addVirtualAuthenticator(page: Page): Promise<void> {
       automaticPresenceSimulation: true,
     },
   });
+  return {
+    async credentialCount() {
+      const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
+      return credentials.length;
+    },
+  };
 }
