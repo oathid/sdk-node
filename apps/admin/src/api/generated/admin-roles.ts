@@ -1,5 +1,5 @@
 /*
- * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit b3b364d50e37fa902f9fb705970f0dadeb74fb25)
+ * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit 68b4799971abea348c0f9b277f36d32556e01737)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 import type { Role } from './admin-api';
@@ -11,12 +11,14 @@ export const ROLES: readonly Role[] = ["owner", "tenant_admin", "support_agent",
 export type OperationId =
   | "createApiKey"
   | "createClient"
+  | "createConnection"
   | "createIdentity"
   | "createSchema"
   | "createTenant"
   | "createTheme"
   | "createWebhook"
   | "deleteClient"
+  | "deleteConnection"
   | "deleteCredential"
   | "deleteIdentity"
   | "deleteTenant"
@@ -24,8 +26,10 @@ export type OperationId =
   | "deleteWebhook"
   | "exportIdentity"
   | "getClient"
+  | "getConnection"
   | "getFlowDefinition"
   | "getIdentity"
+  | "getIdentityImport"
   | "getPrincipal"
   | "getRiskPolicy"
   | "getSchema"
@@ -35,8 +39,10 @@ export type OperationId =
   | "listApiKeys"
   | "listAuditEvents"
   | "listClients"
+  | "listConnections"
   | "listCredentials"
   | "listIdentities"
+  | "listIdentityImports"
   | "listIdentitySessions"
   | "listInstallAuditEvents"
   | "listKeys"
@@ -49,9 +55,11 @@ export type OperationId =
   | "revokeIdentitySessions"
   | "rotateClientSecret"
   | "rotateKeys"
+  | "startIdentityImport"
   | "testWebhook"
   | "unlockIdentity"
   | "updateClient"
+  | "updateConnection"
   | "updateFlowDefinition"
   | "updateIdentity"
   | "updateRiskPolicy"
@@ -65,6 +73,8 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   createApiKey: ["owner"],
   /** POST /tenants/{tenant_id}/clients */
   createClient: ["owner", "tenant_admin"],
+  /** POST /tenants/{tenant_id}/connections */
+  createConnection: ["owner", "tenant_admin"],
   /** POST /tenants/{tenant_id}/identities */
   createIdentity: ["owner", "tenant_admin"],
   /** POST /tenants/{tenant_id}/schemas */
@@ -77,6 +87,8 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   createWebhook: ["owner", "tenant_admin"],
   /** DELETE /tenants/{tenant_id}/clients/{client_id} */
   deleteClient: ["owner", "tenant_admin"],
+  /** DELETE /tenants/{tenant_id}/connections/{connection_id} */
+  deleteConnection: ["owner", "tenant_admin"],
   /** DELETE /tenants/{tenant_id}/identities/{identity_id}/credentials/{credential_id} */
   deleteCredential: ["owner", "tenant_admin"],
   /** DELETE /tenants/{tenant_id}/identities/{identity_id} */
@@ -91,10 +103,14 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   exportIdentity: ["owner", "tenant_admin", "support_agent"],
   /** GET /tenants/{tenant_id}/clients/{client_id} */
   getClient: ["owner", "tenant_admin", "auditor"],
+  /** GET /tenants/{tenant_id}/connections/{connection_id} */
+  getConnection: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/flow-definitions/{flow_type} */
   getFlowDefinition: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/identities/{identity_id} */
   getIdentity: ["owner", "tenant_admin", "support_agent", "auditor"],
+  /** GET /tenants/{tenant_id}/identity-imports/{import_id} */
+  getIdentityImport: ["owner", "tenant_admin", "auditor"],
   /** GET /me */
   getPrincipal: ["owner", "tenant_admin", "support_agent", "auditor"],
   /** GET /tenants/{tenant_id}/risk-policy */
@@ -113,10 +129,14 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   listAuditEvents: ["owner", "tenant_admin", "support_agent", "auditor"],
   /** GET /tenants/{tenant_id}/clients */
   listClients: ["owner", "tenant_admin", "auditor"],
+  /** GET /tenants/{tenant_id}/connections */
+  listConnections: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/identities/{identity_id}/credentials */
   listCredentials: ["owner", "tenant_admin", "support_agent", "auditor"],
   /** GET /tenants/{tenant_id}/identities */
   listIdentities: ["owner", "tenant_admin", "support_agent", "auditor"],
+  /** GET /tenants/{tenant_id}/identity-imports */
+  listIdentityImports: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/identities/{identity_id}/sessions */
   listIdentitySessions: ["owner", "tenant_admin", "support_agent", "auditor"],
   /** GET /audit-events */
@@ -141,12 +161,16 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   rotateClientSecret: ["owner", "tenant_admin"],
   /** POST /tenants/{tenant_id}/keys/rotate */
   rotateKeys: ["owner", "tenant_admin"],
+  /** POST /tenants/{tenant_id}/identity-imports */
+  startIdentityImport: ["owner", "tenant_admin"],
   /** POST /tenants/{tenant_id}/webhooks/{webhook_id}/test */
   testWebhook: ["owner", "tenant_admin"],
   /** POST /tenants/{tenant_id}/identities/{identity_id}/unlock */
   unlockIdentity: ["owner", "tenant_admin", "support_agent"],
   /** PATCH /tenants/{tenant_id}/clients/{client_id} */
   updateClient: ["owner", "tenant_admin"],
+  /** PATCH /tenants/{tenant_id}/connections/{connection_id} */
+  updateConnection: ["owner", "tenant_admin"],
   /** PUT /tenants/{tenant_id}/flow-definitions/{flow_type} */
   updateFlowDefinition: ["owner", "tenant_admin"],
   /** PATCH /tenants/{tenant_id}/identities/{identity_id} */

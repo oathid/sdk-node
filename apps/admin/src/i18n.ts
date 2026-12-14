@@ -619,6 +619,8 @@ const en: Record<string, string> = {
   'flowMethod.security_key': 'Security key',
   'flowMethod.totp': 'Authenticator app (TOTP)',
   'flowMethod.recovery_code': 'Recovery code',
+  'flowMethod.password': 'Password',
+  'flowMethod.sms_code': 'Text message code (SMS)',
 
   // Webhooks
   'webhooks.title': 'Webhooks',
