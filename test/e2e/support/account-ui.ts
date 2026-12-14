@@ -12,6 +12,7 @@ import type { Inbox } from './mailpit';
 //   identifier      values identifier and method (email_code), or passkey
 //   code            values code, or action resend
 //   passkey_enroll  values passkey, or action skip
+//   consent         values action accept or action deny (third-party clients, Preview 2)
 
 export const labels = {
   identifier: 'Email address',
@@ -23,7 +24,25 @@ export const labels = {
   /** The passkey button of the passkey_enroll step. Default text: "Add a passkey". */
   createPasskey: /(create|add|save) (a )?passkey/i,
   skipPasskey: /^(skip|not now|later|maybe later|skip for now)$/i,
+  /** The buttons of the consent step. Server texts: "Allow" and "Deny". */
+  acceptConsent: /^(allow|accept)$/i,
+  denyConsent: /^(deny|cancel)$/i,
 };
+
+/**
+ * Waits for the consent step of a third-party client, and accepts or denies it. If the
+ * account app first offers a passkey, the test skips the offer.
+ */
+export async function answerConsent(page: Page, accept: boolean): Promise<void> {
+  const acceptButton = page.getByRole('button', { name: labels.acceptConsent });
+  const skipButton = page.getByRole('button', { name: labels.skipPasskey });
+  await expect(acceptButton.or(skipButton)).toBeVisible({ timeout: 30_000 });
+  if (await skipButton.isVisible()) {
+    await skipButton.click();
+  }
+  await expect(acceptButton).toBeVisible();
+  await page.getByRole('button', { name: accept ? labels.acceptConsent : labels.denyConsent }).click();
+}
 
 /** Waits for the first step of the sign_in flow. */
 export async function expectSignInScreen(page: Page): Promise<void> {

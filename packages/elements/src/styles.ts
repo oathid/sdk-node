@@ -80,6 +80,7 @@ export const STYLES = `
 }
 .oathid-root a { color: ${v('color-primary')}; text-underline-offset: 0.15em; }
 .oathid-root .oathid-text { margin: 0; }
+.oathid-root .oathid-scopes { margin: 0; padding-block: 0; padding-inline: 1.25rem 0; display: flex; flex-direction: column; gap: 0.375rem; overflow-wrap: anywhere; }
 .oathid-root .oathid-messages:empty, .oathid-root .oathid-field-messages:empty { display: none; }
 .oathid-root .oathid-messages { display: flex; flex-direction: column; gap: 0.5rem; margin-block: 0 1rem; margin-inline: 0; }
 .oathid-root .oathid-message { margin: 0; padding-block: 0.75rem; padding-inline: 1rem; border-radius: ${v('radius')}; border: 1px solid ${v('color-border')}; }

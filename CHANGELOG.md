@@ -10,6 +10,14 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- The account app and `@oathid/elements` show the consent step of a third-party client.
+  The screen shows the name of the client, the requested scopes as one list and the
+  buttons "Allow" and "Deny". It also shows the legal links of the theme. In a language
+  other than English, the texts of the standard scopes come from the translation files.
+  A scope of a tenant without a key in the files shows the text of the server. "Deny" sends only its value and the hidden inputs.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
