@@ -6,7 +6,7 @@ import { ErrorAlert } from './common';
 interface ConfirmProps {
   /** The prefix of the element IDs. */
   id: string;
-  /** The question, for example "Rotate the signing keys?". */
+  /** The title, for example "Rotate the signing keys?". */
   title: ReactNode;
   /** The effect of the action. */
   children: ReactNode;
@@ -21,7 +21,7 @@ interface ConfirmProps {
 
 /**
  * An inline confirmation of an action that you cannot undo. When it opens, the focus moves
- * to the question. Tab goes to the confirm button, and then to "Cancel". Escape cancels.
+ * to the title. Tab goes to the confirm button, and then to "Cancel". Escape cancels.
  * The buttons use aria-disabled while the request runs, thus they keep the focus.
  */
 export function Confirm(props: ConfirmProps) {
