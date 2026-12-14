@@ -62,9 +62,13 @@ function keepFlowInUrl(event: Event): void {
 /*
  * The link to the account recovery. The sign-in screen adds the client, the return URL and
  * the locale of its flow. The error screen has no flow, thus it gets them from the query.
+ * The recovery needs a client, thus the error screen shows the link only with `client_id`.
  */
 const RECOVERY_PATH = '/recovery';
-function recoveryHrefFromQuery(): string {
+function recoveryHrefFromQuery(): string | undefined {
+  if (!params.get('client_id')) {
+    return undefined;
+  }
   const query = new URLSearchParams();
   for (const name of ['client_id', 'return_to', 'locale']) {
     const value = params.get(name);
@@ -95,7 +99,10 @@ if (route.kind === 'redirect') {
   if (description) {
     element.setAttribute('description', description);
   }
-  element.setAttribute('recovery-href', recoveryHrefFromQuery());
+  const recoveryHref = recoveryHrefFromQuery();
+  if (recoveryHref) {
+    element.setAttribute('recovery-href', recoveryHref);
+  }
   main.replaceChildren(element);
   setTitle('title.error');
 } else {

@@ -6,13 +6,29 @@ import { safeRedirect } from './flow-element';
 /* The error codes that offer the account recovery, in addition to the codes that are not known. */
 const RECOVERY_CODES = new Set(['access_denied']);
 
+/* The codes that are not about the account. The recovery does not help for them. */
+const NO_RECOVERY_CODES = new Set([
+  'page_not_found',
+  'invalid_request',
+  'invalid_scope',
+  'invalid_client',
+  'unauthorized_client',
+  'unsupported_response_type',
+  'server_error',
+  'temporarily_unavailable',
+]);
+
 /**
  * Return true if the error screen of a code offers the account recovery: for
- * `access_denied`, and for a code that the UI does not know (also an empty code).
+ * `access_denied`, and for a code that the UI does not know (also an empty code). The
+ * codes that are not about the account (for example `server_error`) do not offer it.
  */
 export function errorOffersRecovery(code: string | null | undefined): boolean {
   if (!code) {
     return true;
+  }
+  if (NO_RECOVERY_CODES.has(code)) {
+    return false;
   }
   return RECOVERY_CODES.has(code) || !(`error.${code}` in DEFAULT_TEXTS);
 }

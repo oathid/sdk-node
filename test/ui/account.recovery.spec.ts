@@ -154,7 +154,7 @@ const accessDeniedScreen: GateScreen = {
 
 const unknownCodeScreen: GateScreen = {
   name: 'error screen of an unknown code',
-  path: '/error?code=no_such_code&trace_id=4bf92f3577b34da6a3ce929d0e0e4736',
+  path: '/error?code=no_such_code&trace_id=4bf92f3577b34da6a3ce929d0e0e4736&client_id=cli_sample',
   mock: async () => {},
   ready: expectRecoveryLink,
 };
@@ -300,7 +300,8 @@ test.describe('the sign-in screen offers the recovery', () => {
     await tabUntilFocused(page, link);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Account recovery' })).toBeFocused();
-    expect(startBody).toEqual({ type: 'recovery', mode: 'browser', client_id: 'cli_sample' });
+    /* The link carries the locale of the sign-in flow, thus the recovery flow gets the same locale. */
+    expect(startBody).toEqual({ type: 'recovery', mode: 'browser', client_id: 'cli_sample', locale: 'en' });
   });
 });
 
@@ -433,7 +434,7 @@ const ERROR_STATES: ErrorState[] = [
   },
   {
     name: 'error screen of an unknown code',
-    path: '/error?code=no_such_code',
+    path: '/error?code=no_such_code&client_id=cli_sample',
     actions: [
       { role: 'link', name: 'Start again' },
       { role: 'link', name: 'Cannot sign in? Recover your account' },
@@ -476,6 +477,15 @@ test.describe('each error state of the sign-in flow gives a next action', () => 
     expect(href.pathname).toBe('/recovery');
     expect(href.searchParams.get('client_id')).toBe('cli_sample');
     expect(href.searchParams.get('return_to')).toBe('https://app.example.com/');
+  });
+
+  test('the error screen shows no recovery link without a client, or for a code that is not about the account', async ({ page }) => {
+    await page.goto('/error?code=no_such_code&trace_id=abc');
+    await expect(page.getByRole('link', { name: 'Start again' })).toBeVisible();
+    await expect(page.locator('a[data-action="recovery"]')).toHaveCount(0);
+    await page.goto('/no-such-page?client_id=cli_sample');
+    await expect(page.getByRole('link', { name: 'Start again' })).toBeVisible();
+    await expect(page.locator('a[data-action="recovery"]')).toHaveCount(0);
   });
 
   test('"Try again" after a network error reads the same flow again', async ({ page }) => {

@@ -123,8 +123,33 @@ describe('the link to the recovery on the sign-in screen', () => {
     expect(recoveryAnchor(el)).toBeNull();
   });
 
+  it('does not show without a client', async () => {
+    const el = await mount('oathid-sign-in', fakeClient(async () => flow()), { flow: 'flw_1', 'recovery-href': '/recovery' });
+    expect(el.querySelector('form')).not.toBeNull();
+    expect(recoveryAnchor(el)).toBeNull();
+  });
+
+  it('does not show in the passkey_enroll step, after the sign-in', async () => {
+    const enroll = { name: 'passkey_enroll', nodes: [{ type: 'button', name: 'action', value: 'skip', label: { key: 'button.skip', text: 'Not now' } }], messages: [] };
+    const el = await mount('oathid-sign-in', fakeClient(async () => flow({ client_id: 'cli_1', step: enroll as Flow['step'] })), {
+      flow: 'flw_1',
+      'recovery-href': '/recovery',
+    });
+    expect(el.querySelector('form')).not.toBeNull();
+    expect(recoveryAnchor(el)).toBeNull();
+  });
+
+  it('uses the locale of the flow', async () => {
+    const el = await mount('oathid-sign-in', fakeClient(async () => flow({ client_id: 'cli_1', locale: 'fr' } as never)), {
+      flow: 'flw_1',
+      'recovery-href': '/recovery',
+      locale: 'de',
+    });
+    expect(new URL(recoveryAnchor(el)!.href).searchParams.get('locale')).toBe('fr');
+  });
+
   it('does not show on a flow that is not sign_in', async () => {
-    const el = await mount('oathid-flow', fakeClient(async () => flow({ type: 'registration' })), { flow: 'flw_1', 'recovery-href': '/recovery' });
+    const el = await mount('oathid-flow', fakeClient(async () => flow({ type: 'registration', client_id: 'cli_1' })), { flow: 'flw_1', 'recovery-href': '/recovery' });
     expect(el.querySelector('form')).not.toBeNull();
     expect(recoveryAnchor(el)).toBeNull();
   });
@@ -150,7 +175,8 @@ describe('each end state of the sign-in flow gives a next action', () => {
         expect(el.querySelector('form')).toBeNull();
         expect(el.querySelector('[role="alert"]')).not.toBeNull();
         expect(actionControls(el).length).toBeGreaterThan(0);
-        expect(!!recoveryAnchor(el)).toBe(!!state.recovery);
+        /* The recovery needs a client, thus only a state with a client offers it. */
+        expect(!!recoveryAnchor(el)).toBe(!!state.recovery && withClient);
       });
     }
   }
@@ -165,6 +191,24 @@ describe('each end state of the sign-in flow gives a next action', () => {
     el.querySelector<HTMLButtonElement>('button[data-action="try_again"]')!.click();
     await vi.waitFor(() => expect(el.querySelector('form')).not.toBeNull());
     expect(calls).toBe(2);
+  });
+
+  it('"Try again" starts a new flow again if "Start again" did not complete', async () => {
+    const client = fakeClient(async () => flow({ state: 'expired', step: null, client_id: 'cli_1' }));
+    let starts = 0;
+    client.start = vi.fn(async () => {
+      if (++starts === 1) {
+        throw new NetworkError(new TypeError('failed'));
+      }
+      return flow({ id: 'flw_2', client_id: 'cli_1' });
+    }) as unknown as FlowClient['start'];
+    const el = await mount('oathid-sign-in', client, { flow: 'flw_1' });
+    el.querySelector<HTMLButtonElement>('button[data-action="start_again"]')!.click();
+    await vi.waitFor(() => expect(el.querySelector('button[data-action="try_again"]')).not.toBeNull());
+    el.querySelector<HTMLButtonElement>('button[data-action="try_again"]')!.click();
+    await vi.waitFor(() => expect(el.querySelector('form')).not.toBeNull());
+    expect(starts).toBe(2);
+    expect(client.get).toHaveBeenCalledTimes(1);
   });
 
   it('email_code_locked offers the recovery next to the message, and the step keeps its form', async () => {
@@ -192,6 +236,8 @@ describe('<oathid-error-screen>', () => {
     expect(errorOffersRecovery('')).toBe(true);
     expect(errorOffersRecovery('flow_expired')).toBe(false);
     expect(errorOffersRecovery('network')).toBe(false);
+    expect(errorOffersRecovery('page_not_found')).toBe(false);
+    expect(errorOffersRecovery('server_error')).toBe(false);
   });
 
   for (const code of ['access_denied', 'flow_expired', 'no_such_code', '']) {

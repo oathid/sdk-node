@@ -58,6 +58,9 @@ const RETRYABLE_END_TEXTS = new Set(['', 'error.network', 'error.unknown']);
 /* The end states of a sign-in flow that offer the account recovery. */
 const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 
+/* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
+const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
+
 /**
  * Make the link to the account recovery. The link keeps the client, the return URL and the
  * locale of the current flow, thus the recovery flow starts for the same app. A parameter
@@ -176,6 +179,8 @@ export class OathIDFlowElement extends LitElement {
   private focusAfterRender: 'step' | 'error' | 'title' | undefined;
   private endedText = '';
   private loadSeq = 0;
+  /* True if the last start of a new flow did not complete. Then "Try again" starts a new flow again. */
+  private startFailed = false;
   private readonly passkeySupported = isPasskeySupported();
 
   /** The Flow API client. Set it to use a client with different options. */
@@ -262,6 +267,7 @@ export class OathIDFlowElement extends LitElement {
     const seq = ++this.loadSeq;
     this.status = 'loading';
     this.banner = null;
+    this.startFailed = false;
     try {
       let flow: Flow;
       if (this.flowId) {
@@ -318,11 +324,13 @@ export class OathIDFlowElement extends LitElement {
     try {
       const flow = await this.startFlow();
       this.emit<FlowChangeDetail>('oathid-flow-change', { flow });
+      this.startFailed = false;
       this.handleFlow(flow);
       if (options.banner) {
         this.banner = options.banner;
       }
     } catch (error) {
+      this.startFailed = true;
       this.handleError(error, true);
     }
   }
@@ -635,13 +643,17 @@ export class OathIDFlowElement extends LitElement {
    * recovery, and only if the `recovery-href` attribute is set.
    */
   protected recoveryTarget(): string | undefined {
-    if (!this.recoveryHref || (this.flow?.type ?? this.flowType) !== 'sign_in') {
+    /* The recovery needs a client: without it, the recovery screen cannot start a flow. */
+    const clientId = this.knownClientId();
+    if (!this.recoveryHref || !clientId || (this.flow?.type ?? this.flowType) !== 'sign_in') {
       return undefined;
     }
+    /* The server is the authority for the locale. Only a test locale of the page stays. */
+    const flowLocale = typeof this.flow?.locale === 'string' ? this.flow.locale : '';
     return recoveryLink(this.recoveryHref, {
-      client_id: this.knownClientId(),
+      client_id: clientId,
       return_to: this.flow?.return_to ?? this.returnTo,
-      locale: this.locale,
+      locale: isTestLocale(this.locale) ? this.locale : flowLocale || this.locale,
     });
   }
 
@@ -721,19 +733,20 @@ export class OathIDFlowElement extends LitElement {
   /**
    * Each end state gives at least one next action (product qualities, "No dead ends").
    * A state that is not permanent (a network error, an unknown problem or a rate limit)
-   * gives "Try again": it reads the same flow again. If a client is known, "Start again"
-   * starts a new flow. Else "Back" goes back to the app. If no other action is possible,
-   * "Try again" loads the page again. A failed `sign_in` flow also offers the recovery.
+   * gives "Try again": it reads the same flow again, or it starts a new flow again if the
+   * start did not complete. If a client is known, "Start again" starts a new flow. Else
+   * "Back" goes back to the app. If no other action is possible, "Try again" loads the page
+   * again. A failed `sign_in` flow also offers the recovery.
    */
   private renderEndActions(): TemplateResult[] {
     const actions: TemplateResult[] = [];
     const variant = () => (actions.length ? 'oathid-button oathid-button-secondary' : 'oathid-button oathid-button-primary');
-    const tryAgain = () =>
-      html`<button type="button" class=${variant()} data-action="try_again" @click=${() => void this.load()}>
+    const tryAgain = (action: () => void) =>
+      html`<button type="button" class=${variant()} data-action="try_again" @click=${action}>
         ${this.t('button.try_again')}
       </button>`;
     if (this.flowId && RETRYABLE_END_TEXTS.has(this.endedText)) {
-      actions.push(tryAgain());
+      actions.push(tryAgain(() => void (this.startFailed ? this.startAgain() : this.load())));
     }
     if (this.knownClientId()) {
       actions.push(
@@ -749,7 +762,7 @@ export class OathIDFlowElement extends LitElement {
       );
     }
     if (!actions.length) {
-      actions.push(tryAgain());
+      actions.push(tryAgain(() => globalThis.location?.reload()));
     }
     if (RECOVERY_END_TEXTS.has(this.endedText)) {
       const recovery = this.renderRecoveryLink('button');
@@ -801,7 +814,7 @@ export class OathIDFlowElement extends LitElement {
               onCopy: (text) => void this.copyText(text),
             })}
           </form>
-          ${this.banner?.recovery ? nothing : this.renderRecoveryLink('text')}
+          ${this.banner?.recovery || SIGNED_IN_STEPS.has(step.name) ? nothing : this.renderRecoveryLink('text')}
           <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : this.notice}</p>
         `;
       }
