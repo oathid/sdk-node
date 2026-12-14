@@ -10,6 +10,15 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- Cosign signatures. Each release signs the images `ghcr.io/oathid/account-ui` and
+  `ghcr.io/oathid/admin-ui` by digest, for all platforms. The release also has
+  `checksums.txt` with the SHA-256 checksums of the package files, its signature
+  `checksums.txt.sig`, and the public key `cosign.pub`. The signatures use a key and are
+  not in the public transparency log. Thus a site without access to the internet can
+  examine them. Read `docs/how-to/verify-signatures.md`.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
