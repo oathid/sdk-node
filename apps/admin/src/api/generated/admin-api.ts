@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 3bb3894bb23814e22c3b6b56bc122977b69e9e09)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit b3b364d50e37fa902f9fb705970f0dadeb74fb25)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -158,6 +158,33 @@ export type ClientFields = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
+};
+
+export type AndroidApp = {
+  package_name: string;
+  /**
+   * The SHA-256 fingerprints of the signing certificates of the app: 32 bytes
+   * in hex, with a colon between two bytes. OathID keeps them in uppercase.
+   */
+  sha256_cert_fingerprints: Array<string>;
 };
 
 export type ClientCreate = {
@@ -199,6 +226,24 @@ export type ClientCreate = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
   /** An optional fixed client ID. If it is not given, OathID makes one. */
   id?: string;
 };
@@ -244,6 +289,24 @@ export type Client = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
   id: string;
   type: "public" | "confidential";
   created_at: string;
@@ -289,6 +352,24 @@ export type ClientWithSecret = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
   id: string;
   type: "public" | "confidential";
   created_at: string;
@@ -802,6 +883,21 @@ export type ApiKey = {
   created_at: string;
   last_used_at?: string | null;
   revoked_at?: string | null;
+};
+
+/** The credential of a request to the Admin API. */
+export type Principal = {
+  /**
+   * The type of the credential. A subsequent release adds the value `staff`
+   * for the sign-in of a staff member. A client must accept an unknown value.
+   */
+  type: "api_key";
+  /** The ID of the credential. For `api_key`, the ID of the API key. */
+  id: string;
+  name: string;
+  role: Role;
+  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  tenant_ids: Array<string>;
 };
 
 export type ApiKeyCreate = {
