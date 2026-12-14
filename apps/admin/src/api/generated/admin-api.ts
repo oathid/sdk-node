@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 3bb3894bb23814e22c3b6b56bc122977b69e9e09)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 68b4799971abea348c0f9b277f36d32556e01737)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -57,7 +57,54 @@ export type TenantSettings = {
     rp_name?: string;
     origins?: Array<string>;
   };
+  /**
+   * - `combined`: one form for sign-in and registration, with rate limits
+   *   against account enumeration.
+   * - `uniform`: the responses for a known and an unknown identifier have the
+   *   same status, body and time. The `sign_in` flow does not register: an
+   *   unknown identifier gets the same `code` or `password` step, and OathID
+   *   refuses each code and each password. The `registration` flow sends the email
+   *   `account_exists` to a known address in place of a code, and shows the
+   *   same `code` step.
+   *
+   * The rate limits and the risk engine apply with the two values.
+   */
+  sign_in_form?: "combined" | "uniform";
+  /**
+   * The minimum length of a new password (NIST SP 800-63B-4). The maximum
+   * length is 128 characters. OathID normalizes a password with Unicode NFKC,
+   * and counts the length in code points after the normalization.
+   */
+  password_min_length?: number;
+  /**
+   * The regions that can get an SMS, as ISO 3166-1 alpha-2 codes. The default
+   * is an empty list: no region. OathID finds the region of a phone number
+   * from the full number, because a calling code can have more than one
+   * region (`+1`). A phone number of a different region gets the node message
+   * `error.phone_country`. While the list is empty, a flow definition cannot
+   * have the method `sms_code`. While a flow definition of the tenant has the
+   * method `sms_code`, an empty list gets `400` with the problem
+   * `validation_failed`.
+   */
+  sms_countries?: Array<string>;
   hooks?: HookSettings;
+  /**
+   * The module of each slot of the interface catalog: the slot name to the
+   * module ID. A slot without a value uses its built-in module. A response
+   * gives each slot with its module. `docs/reference/interface-catalog.md`
+   * lists the slots and their interfaces.
+   *
+   * The module must be in the binary and implement the interface of the
+   * slot. The key driver (`keys.driver`) of a tenant cannot change after the
+   * creation of the tenant. Else the response is `validation_failed` with
+   * the pointer `/settings/modules/<slot>` and one of these codes:
+   *
+   * - `not_found`: the binary has no module with the ID.
+   * - `invalid`: the slot does not exist, or the module implements a
+   *   different interface.
+   * - `not_permitted`: the request changes the key driver.
+   */
+  modules?: Record<string, string>;
 };
 
 /** The hooks of the tenant. `api/openapi/hooks.yaml` gives the request and response bodies. */
@@ -65,6 +112,21 @@ export type HookSettings = {
   before_registration?: HookConfig;
   after_registration?: HookConfig;
   before_token?: HookConfig;
+  /**
+   * The request of this hook contains a password, thus its `url` must use
+   * `https`.
+   */
+  migrate_credential?: {
+    url: string;
+    timeout_ms?: number;
+    failure_policy?: "fail_closed" | "fail_open";
+    /**
+     * The Standard Webhooks secret: `whsec_` and 16 to 64 bytes in standard
+     * Base64. It is required when you add a hook. OathID never returns it.
+     * A merge patch without `secret` keeps the stored secret.
+     */
+    secret?: string;
+  };
 };
 
 export type HookConfig = ({
@@ -158,6 +220,33 @@ export type ClientFields = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
+};
+
+export type AndroidApp = {
+  package_name: string;
+  /**
+   * The SHA-256 fingerprints of the signing certificates of the app: 32 bytes
+   * in hex, with a colon between two bytes. OathID keeps them in uppercase.
+   */
+  sha256_cert_fingerprints: Array<string>;
 };
 
 export type ClientCreate = {
@@ -199,6 +288,24 @@ export type ClientCreate = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
   /** An optional fixed client ID. If it is not given, OathID makes one. */
   id?: string;
 };
@@ -244,6 +351,24 @@ export type Client = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
   id: string;
   type: "public" | "confidential";
   created_at: string;
@@ -289,6 +414,24 @@ export type ClientWithSecret = {
    * merge patch sets the default.
    */
   consent_policy_version?: string;
+  /**
+   * The iOS apps of the client that use the passkeys of the tenant: the app ID
+   * `<Team ID>.<bundle ID>` of each app. The file
+   * `/.well-known/apple-app-site-association` of the tenant lists them in
+   * `webcredentials.apps`. Only a first-party client can have native apps.
+   * Else the request gets `validation_failed` with the field error
+   * `first_party_required`. `null` in a merge patch removes all iOS apps.
+   */
+  ios_app_ids?: Array<string>;
+  /**
+   * The Android apps of the client that use the passkeys of the tenant. The
+   * file `/.well-known/assetlinks.json` of the tenant gives each app the
+   * relation `delegate_permission/common.get_login_creds`. The WebAuthn check
+   * of the tenant accepts the origin `android:apk-key-hash:` of each
+   * fingerprint, together with the web origins. Only a first-party client can
+   * have native apps. `null` in a merge patch removes all Android apps.
+   */
+  android_apps?: Array<AndroidApp>;
   id: string;
   type: "public" | "confidential";
   created_at: string;
@@ -351,9 +494,79 @@ export type IdentityList = {
   next_cursor: NextCursor;
 };
 
+/**
+ * One line of the NDJSON body of an identity import: one identity. The identity
+ * schema validates the traits.
+ */
+export type IdentityImportLine = {
+  traits: {
+    [key: string]: unknown;
+  };
+  identifiers: Array<{
+    type: "email" | "phone";
+    /** An email address, or a phone number in the E.164 format. */
+    value: string;
+    verified: boolean;
+  }>;
+  /** Optional. The password of the identity. */
+  credentials?: Array<{
+    type: "password";
+    /**
+     * A password hash in the PHC string format or the bcrypt format: it
+     * starts with `$argon2id$`, `$pbkdf2-sha256$`, `$scrypt$`, `$2a$`,
+     * `$2b$` or `$2y$`.
+     */
+    hash: string;
+  }>;
+};
+
+/** One line with an error. It contains no value from the file. */
+export type IdentityImportError = {
+  /** The line number in the file. The first line is 1. */
+  line: number;
+  code: string;
+  /** The field of the line with the error. */
+  field?: string;
+};
+
+/** An identity import job. */
+export type IdentityImport = {
+  id: string;
+  state: "queued" | "running" | "completed" | "failed";
+  /** The number of lines. */
+  total: number;
+  /** The number of lines that made an identity. */
+  passed: number;
+  /** The number of lines with an error. */
+  failed: number;
+  /** The number of lines whose identifiers all belong to one identity that exists. */
+  skipped: number;
+  /** The first 100 errors. */
+  errors: Array<IdentityImportError>;
+  /** `true` if the job has more than 100 errors. */
+  errors_truncated: boolean;
+  created_at: string;
+  completed_at: string | null;
+};
+
+export type IdentityImportList = {
+  data: Array<IdentityImport>;
+  next_cursor: NextCursor;
+};
+
 export type Credential = {
   id: string;
-  type: "passkey" | "security_key" | "totp" | "recovery_codes";
+  /**
+   * `password`: a password hash. `connection`: the link to the account of the
+   * person at an upstream provider. The secret of a credential never occurs in
+   * a response.
+   */
+  type: "passkey" | "security_key" | "totp" | "recovery_codes" | "password" | "connection";
+  /**
+   * The type `connection` only. The ID of the connection. A read does not give
+   * the subject of the provider.
+   */
+  connection_id?: string;
   name?: string | null;
   aaguid?: string | null;
   transports?: Array<string>;
@@ -407,7 +620,7 @@ export type IdentityExport = {
   }>;
   credentials: Array<{
     id: string;
-    /** `passkey`, `security_key`, `totp` or `recovery_codes`. Other values can occur in a subsequent release. */
+    /** `passkey`, `security_key`, `totp`, `recovery_codes`, `password` or `connection`. Other values can occur in a subsequent release. */
     type: string;
     name: string | null;
     transports: Array<string>;
@@ -516,12 +729,16 @@ export type SchemaList = {
 export type FlowDefinitionUpdate = {
   enabled: boolean;
   /**
-   * The sign-in methods of the flow, in the sequence of the UI: `passkey` and
-   * `email_code`. For the `settings` flow: the credentials that a person can
-   * manage, `passkey`, `security_key`, `totp` and `recovery_code`. For the
-   * `recovery` flow: the recovery methods, `email_code` and `recovery_code`.
+   * The sign-in methods of the flow, in the sequence of the UI: `passkey`,
+   * `email_code`, `password` and `sms_code`. A tenant enables a method when it
+   * adds the method, thus `password` and `sms_code` are off by default. While
+   * the tenant setting `sms_countries` is empty, the method `sms_code` gets
+   * `400` with the problem `validation_failed`. For the `settings` flow: the
+   * credentials that a person can manage, `passkey`, `security_key`, `totp` and
+   * `recovery_code`. For the `recovery` flow: the recovery methods,
+   * `email_code` and `recovery_code`.
    */
-  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code">;
+  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code" | "password" | "sms_code">;
   /** `sign_in` only. If `true`, an unknown identifier starts a registration. */
   registration_enabled?: boolean;
   /** After a registration, `offer` adds the step `passkey_enroll`. */
@@ -532,12 +749,16 @@ export type FlowDefinitionUpdate = {
 export type FlowDefinition = {
   enabled: boolean;
   /**
-   * The sign-in methods of the flow, in the sequence of the UI: `passkey` and
-   * `email_code`. For the `settings` flow: the credentials that a person can
-   * manage, `passkey`, `security_key`, `totp` and `recovery_code`. For the
-   * `recovery` flow: the recovery methods, `email_code` and `recovery_code`.
+   * The sign-in methods of the flow, in the sequence of the UI: `passkey`,
+   * `email_code`, `password` and `sms_code`. A tenant enables a method when it
+   * adds the method, thus `password` and `sms_code` are off by default. While
+   * the tenant setting `sms_countries` is empty, the method `sms_code` gets
+   * `400` with the problem `validation_failed`. For the `settings` flow: the
+   * credentials that a person can manage, `passkey`, `security_key`, `totp` and
+   * `recovery_code`. For the `recovery` flow: the recovery methods,
+   * `email_code` and `recovery_code`.
    */
-  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code">;
+  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code" | "password" | "sms_code">;
   /** `sign_in` only. If `true`, an unknown identifier starts a registration. */
   registration_enabled?: boolean;
   /** After a registration, `offer` adds the step `passkey_enroll`. */
@@ -706,6 +927,240 @@ export type RiskPolicy = {
   updated_at?: string;
 };
 
+/**
+ * The members of a connection that an update can change.
+ *
+ * Server-side calls: OathID calls the URLs of the connection, for example the
+ * discovery of `issuer`, `idp_metadata_url`, the token endpoint and the userinfo
+ * endpoint. Tenant staff give these URLs. OathID uses `https` only. It refuses an
+ * address that is loopback, link-local or private (IPv4 and IPv6).
+ *
+ * The dialer of each TCP connection examines the address, not only the result of
+ * the DNS lookup. Thus OathID also refuses an address from DNS rebinding and a
+ * redirect to a private address. The operator configuration
+ * `OATHID_UPSTREAM_ALLOWED_NETWORKS` (a list of CIDR prefixes) lets OathID use a
+ * private network, for example an internal provider at an air-gapped site.
+ */
+export type ConnectionFields = {
+  /** The name of the connection for the button "Continue with {name}". */
+  name?: string;
+  /**
+   * Each enabled connection occurs in the `sign_in` and `registration` flows of
+   * the tenant. No member of a flow definition selects connections. A disabled
+   * connection gives no `redirect` node, and its callback gives
+   * `error.connection_failed`.
+   */
+  enabled?: boolean;
+  /**
+   * If `true`, an email address that the provider marks as verified becomes a
+   * verified identifier. Else the address becomes an unverified identifier.
+   * The default is `true` for the presets `google` and `apple`, and `false` for
+   * each other connection. Some providers give an email claim that the account
+   * holder can change, for example multi-tenant applications of Microsoft
+   * Entra ID.
+   *
+   * An unverified identifier that a connection added gives no sign-in with a
+   * code, a link or a password. It does not stop a registration of the same
+   * address. When a person proves the address with a code, OathID removes the
+   * unverified identifier from the other identity, and writes an audit event.
+   * Thus two identities can have the same unverified address. A sign-in finds
+   * an identity only through a verified identifier, or through an unverified
+   * identifier that no connection added.
+   */
+  trust_email_verified?: boolean;
+  /** OIDC and OAuth 2. The client ID at the provider. */
+  client_id?: string;
+  /**
+   * OIDC and OAuth 2. The client secret at the provider. OathID never returns
+   * it: a read gives `client_secret_set`. A merge patch without
+   * `client_secret` keeps the stored secret.
+   */
+  client_secret?: string;
+  /** OIDC. The issuer of the provider for the discovery. */
+  issuer?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  authorization_endpoint?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  token_endpoint?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  userinfo_endpoint?: string;
+  /** The scopes of the authorization request. */
+  scopes?: Array<string>;
+  /**
+   * An object from a trait to a claim or a SAML attribute. The identity schema
+   * validates the traits.
+   */
+  mapping?: Record<string, string>;
+  saml?: ConnectionSaml;
+  apple?: ConnectionApple;
+};
+
+/** SAML 2.0 only. Give `idp_metadata_url` or `idp_metadata_xml`. */
+export type ConnectionSaml = {
+  /** The URL of the metadata of the identity provider. */
+  idp_metadata_url?: string;
+  /** The metadata document of the identity provider. */
+  idp_metadata_xml?: string;
+  /**
+   * The entity ID of the identity provider. The entity ID of OathID as the
+   * service provider is `saml_metadata_url`.
+   */
+  entity_id?: string;
+};
+
+/** The preset `apple` only. The values for the client secret JWT. */
+export type ConnectionApple = {
+  team_id?: string;
+  key_id?: string;
+  /**
+   * The private key in PEM format. OathID never returns it: a read gives
+   * `private_key_set`. A merge patch without `private_key` keeps the stored key.
+   */
+  private_key?: string;
+  /** `true` if the connection has a private key. */
+  private_key_set?: boolean;
+};
+
+export type ConnectionCreate = {
+  /** The name of the connection for the button "Continue with {name}". */
+  name: string;
+  /**
+   * Each enabled connection occurs in the `sign_in` and `registration` flows of
+   * the tenant. No member of a flow definition selects connections. A disabled
+   * connection gives no `redirect` node, and its callback gives
+   * `error.connection_failed`.
+   */
+  enabled: boolean;
+  /**
+   * If `true`, an email address that the provider marks as verified becomes a
+   * verified identifier. Else the address becomes an unverified identifier.
+   * The default is `true` for the presets `google` and `apple`, and `false` for
+   * each other connection. Some providers give an email claim that the account
+   * holder can change, for example multi-tenant applications of Microsoft
+   * Entra ID.
+   *
+   * An unverified identifier that a connection added gives no sign-in with a
+   * code, a link or a password. It does not stop a registration of the same
+   * address. When a person proves the address with a code, OathID removes the
+   * unverified identifier from the other identity, and writes an audit event.
+   * Thus two identities can have the same unverified address. A sign-in finds
+   * an identity only through a verified identifier, or through an unverified
+   * identifier that no connection added.
+   */
+  trust_email_verified?: boolean;
+  /** OIDC and OAuth 2. The client ID at the provider. */
+  client_id?: string;
+  /**
+   * OIDC and OAuth 2. The client secret at the provider. OathID never returns
+   * it: a read gives `client_secret_set`. A merge patch without
+   * `client_secret` keeps the stored secret.
+   */
+  client_secret?: string;
+  /** OIDC. The issuer of the provider for the discovery. */
+  issuer?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  authorization_endpoint?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  token_endpoint?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  userinfo_endpoint?: string;
+  /** The scopes of the authorization request. */
+  scopes?: Array<string>;
+  /**
+   * An object from a trait to a claim or a SAML attribute. The identity schema
+   * validates the traits.
+   */
+  mapping?: Record<string, string>;
+  saml?: ConnectionSaml;
+  apple?: ConnectionApple;
+  type: ConnectionType;
+  preset?: ConnectionPreset;
+};
+
+export type ConnectionUpdate = ConnectionFields;
+
+export type Connection = {
+  /** The name of the connection for the button "Continue with {name}". */
+  name: string;
+  /**
+   * Each enabled connection occurs in the `sign_in` and `registration` flows of
+   * the tenant. No member of a flow definition selects connections. A disabled
+   * connection gives no `redirect` node, and its callback gives
+   * `error.connection_failed`.
+   */
+  enabled: boolean;
+  /**
+   * If `true`, an email address that the provider marks as verified becomes a
+   * verified identifier. Else the address becomes an unverified identifier.
+   * The default is `true` for the presets `google` and `apple`, and `false` for
+   * each other connection. Some providers give an email claim that the account
+   * holder can change, for example multi-tenant applications of Microsoft
+   * Entra ID.
+   *
+   * An unverified identifier that a connection added gives no sign-in with a
+   * code, a link or a password. It does not stop a registration of the same
+   * address. When a person proves the address with a code, OathID removes the
+   * unverified identifier from the other identity, and writes an audit event.
+   * Thus two identities can have the same unverified address. A sign-in finds
+   * an identity only through a verified identifier, or through an unverified
+   * identifier that no connection added.
+   */
+  trust_email_verified: boolean;
+  /** OIDC and OAuth 2. The client ID at the provider. */
+  client_id?: string;
+  /**
+   * OIDC and OAuth 2. The client secret at the provider. OathID never returns
+   * it: a read gives `client_secret_set`. A merge patch without
+   * `client_secret` keeps the stored secret.
+   */
+  client_secret?: string;
+  /** OIDC. The issuer of the provider for the discovery. */
+  issuer?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  authorization_endpoint?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  token_endpoint?: string;
+  /** OAuth 2, and OIDC without discovery. */
+  userinfo_endpoint?: string;
+  /** The scopes of the authorization request. */
+  scopes?: Array<string>;
+  /**
+   * An object from a trait to a claim or a SAML attribute. The identity schema
+   * validates the traits.
+   */
+  mapping?: Record<string, string>;
+  saml?: ConnectionSaml;
+  apple?: ConnectionApple;
+  id: string;
+  type: ConnectionType;
+  preset: ConnectionPreset;
+  /** `true` if the connection has a client secret. */
+  client_secret_set: boolean;
+  /**
+   * The redirect URI of the connection at the provider:
+   * `{issuer}/v1/connections/{connection_id}/callback`.
+   */
+  callback_url: string;
+  /**
+   * The type `saml` only. The URL of the service provider metadata of OathID
+   * for the connection: `{issuer}/v1/connections/{connection_id}/saml/metadata`.
+   * It is also the entity ID of OathID as the service provider.
+   */
+  saml_metadata_url?: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ConnectionType = "oidc" | "oauth2" | "saml";
+
+/** A preset gives the values of a known provider. `null` for a generic connection. */
+export type ConnectionPreset = "google" | "apple" | "microsoft" | "facebook" | "github" | null;
+
+export type ConnectionList = {
+  data: Array<Connection>;
+  next_cursor: NextCursor;
+};
+
 export type SigningKey = {
   kid: string;
   alg: "RS256" | "ES256";
@@ -802,6 +1257,21 @@ export type ApiKey = {
   created_at: string;
   last_used_at?: string | null;
   revoked_at?: string | null;
+};
+
+/** The credential of a request to the Admin API. */
+export type Principal = {
+  /**
+   * The type of the credential. A subsequent release adds the value `staff`
+   * for the sign-in of a staff member. A client must accept an unknown value.
+   */
+  type: "api_key";
+  /** The ID of the credential. For `api_key`, the ID of the API key. */
+  id: string;
+  name: string;
+  role: Role;
+  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  tenant_ids: Array<string>;
 };
 
 export type ApiKeyCreate = {

@@ -344,20 +344,21 @@ function renderImage(node: ImageNode, ctx: RenderContext): TemplateResult {
  * A link is a normal tab stop, and the Enter key opens it. If the URL is not safe, the
  * renderer shows nothing.
  *
- * The node type is not in the Flow API of Preview 2. The server sends it from Preview 3.
- * The type `RedirectNode` is hand-written until the contract of Preview 3 (issue #38).
+ * The server sends the node from Preview 3, for each connection of the flow.
  */
 function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult | typeof nothing {
   const url = safeLinkUrl(node.url);
   if (!url) {
     return nothing;
   }
-  const providerName = typeof node.provider?.name === 'string' && node.provider.name ? node.provider.name : node.name;
+  const contextName = node.label?.context?.name;
+  const provider = typeof node.provider === 'string' && node.provider ? node.provider : undefined;
+  const providerName = typeof contextName === 'string' && contextName ? contextName : (provider ?? node.name);
   const label = node.label ?? { key: 'button.redirect', text: `Continue with ${providerName}` };
   return html`<a
     class="oathid-button oathid-button-secondary oathid-redirect"
     href=${url}
-    data-provider=${ifDefined(typeof node.provider?.id === 'string' ? node.provider.id : undefined)}
+    data-provider=${ifDefined(provider)}
     >${ctx.t(label, { ...label.context, provider: providerName })}</a
   >`;
 }

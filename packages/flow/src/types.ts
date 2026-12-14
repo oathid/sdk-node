@@ -71,6 +71,11 @@ export interface InputNode extends NodeBase {
   required?: boolean;
   /** A value to show in the field, for example the identifier. */
   value?: string | boolean | null;
+  /**
+   * An instruction for the field, for example the length of a new password. The UI shows it
+   * with the label, and links it to the field with `aria-describedby`.
+   */
+  hint?: Label;
 }
 
 /** A submit button with a name and a value. */
@@ -118,27 +123,38 @@ export interface ImageNode extends NodeBase {
   value_label?: Label;
 }
 
-/** The upstream provider of a `redirect` node. */
-export interface RedirectProvider {
-  /** The ID of the provider, for example `google`. */
-  id: string;
-  /** The name of the provider for the person, for example `Google`. */
-  name: string;
-  [extra: string]: unknown;
-}
+/**
+ * The provider of a `redirect` node, for the icon. A UI shows a generic icon for a value that
+ * it does not know.
+ */
+export type RedirectProvider =
+  | 'google'
+  | 'apple'
+  | 'microsoft'
+  | 'facebook'
+  | 'github'
+  | 'oidc'
+  | 'oauth2'
+  | 'saml'
+  | (string & {});
 
 /**
- * A link to an upstream provider, for social sign-in. A GET of `url` starts the sign-in at the provider.
- *
- * This type is hand-written. The Flow API of Preview 2 does not have the node type, and the
- * server does not send it before the social sign-in of Preview 3. Issue oathid/sdk-node#38
- * aligns this type and `RedirectProvider` with the generated type of the Preview 3 contract.
+ * A link to an upstream provider: social sign-in, OIDC or SAML 2.0. The `identifier` step of
+ * the `sign_in` and `registration` flows has one `redirect` node for each connection, in
+ * browser mode only. The UI opens `url` in the same window, as a top-level `GET`. The node is
+ * not a value of a submit.
  */
 export interface RedirectNode extends NodeBase {
   type: 'redirect';
+  /** The node name, `connection`. */
   name: string;
+  /** The connection ID, for example `con_01JF7A`. */
+  value: string;
+  /** The start URL: `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. */
   url: string;
   provider: RedirectProvider;
+  /** The key `button.connection` ("Continue with {name}"), with the name of the connection in `context.name`. */
+  label?: Label;
 }
 
 /** A node type that this SDK does not know. A UI must ignore it. */

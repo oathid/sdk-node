@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 3bb3894bb23814e22c3b6b56bc122977b69e9e09)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 68b4799971abea348c0f9b277f36d32556e01737)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -121,9 +121,72 @@ export type Flow = {
  *
  * Steps of the `sign_in`, `registration` and `verification` flows:
  *
- * - `identifier`: values `identifier` and `method` (`email_code`), or `passkey`.
+ * - `identifier`: values `identifier` and `method` (`email_code`, `password` or
+ *   `sms_code`), or `passkey`. The button of a method occurs only if the flow
+ *   definition has the method. In the `registration` flow, the key of the button
+ *   `method` = `password` is `button.password_register`. In browser mode, the step
+ *   of the `sign_in` and `registration` flows also has one `redirect` node for
+ *   each enabled connection of the tenant. The methods of the flow give the input
+ *   `identifier`:
+ *   - Email methods only: `input_type` `email`, label `field.identifier`, node
+ *     message `error.identifier_invalid`.
+ *   - `sms_code` only: `input_type` `tel`, label `field.identifier_phone`, hint
+ *     `hint.identifier_phone`, node message `error.phone_invalid`.
+ *   - Email methods and `sms_code`: `input_type` `text`, label
+ *     `field.identifier_any`, hint `hint.identifier_phone`, node message
+ *     `error.identifier_any_invalid`.
+ *
+ *   `attributes.autocomplete` of the input is `username webauthn` in the
+ *   `sign_in` flow. In the `registration` flow, it is `email`, `tel` or
+ *   `username`, for the three rows in the same sequence. A phone number has the
+ *   E.164 format: `+`, then 7 to 15 digits. OathID removes spaces, hyphens, dots
+ *   and parentheses before the check. A phone number of a region that is not in
+ *   the tenant setting `sms_countries` gets the node message
+ *   `error.phone_country`.
+ *
+ *   After an upstream sign-in that did not complete, the step can have one of
+ *   these step messages: `error.connection_account_exists`,
+ *   `error.connection_traits_missing` or `error.connection_failed`. The last two
+ *   have the context value `name`, the name of the connection.
+ * - `password`: after `method` = `password`, for a known identifier. An unknown
+ *   identifier also gets this step with the tenant setting `sign_in_form` =
+ *   `uniform`, or if the tenant has the hook `migrate_credential`. Nodes: the
+ *   hidden input `identifier`, the input `password` (`autocomplete` =
+ *   `current-password`), and the buttons `action` = `submit` and `action` =
+ *   `back`. Values `password` (with `action` = `submit`), or `action` = `back`.
+ *   An incorrect password gives the step message `error.password_invalid`. An
+ *   unknown identifier gives the same message.
+ *
+ *   For an unknown identifier with the hook `migrate_credential`, the risk engine
+ *   evaluates the submit, then the hook runs:
+ *   - `migrate`: OathID makes the identity, and the sign-in continues.
+ *   - `reject`: the step message `error.password_invalid`.
+ *   - `not_found`: with `sign_in_form` = `combined`, the flow continues as a
+ *     registration (the step `code`, then `password_create`). With
+ *     `sign_in_form` = `uniform`, the step message `error.password_invalid`.
+ *   - A failure of the hook with `fail_open`: as `not_found`. With
+ *     `fail_closed`: the step message `error.sign_in_unavailable`.
+ * - `password_create`: a new password. Nodes: the hidden input `identifier`, the
+ *   input `password` (`autocomplete` = `new-password`, `minlength`, `maxlength`
+ *   and the hint `hint.password_length`), and the button `action` = `submit`.
+ *   Values `password` (with `action` = `submit`). The node messages of
+ *   `password` are `error.password_length` (context `min` and `max`),
+ *   `error.password_breached` and `error.password_identifier`. OathID
+ *   normalizes the password with Unicode NFKC, and counts the length in code
+ *   points after the normalization. This step comes after the code to the new
+ *   identifier, if the person selected `password`. It occurs in the `sign_in`
+ *   flow with a registration and in the `registration` flow.
+ *
+ *   The hidden input `identifier` of the steps `password` and `password_create`
+ *   has the label of the input `identifier` of the `identifier` step. Its `value`
+ *   is the normalized identifier, and its `autocomplete` is `username`. It lets a
+ *   password manager keep the identifier and the password as a pair. A UI shows
+ *   it as a read-only username field. The server ignores its value at the submit.
  * - `code`: values `code` (with `action` = `submit` or without `action`), or
- *   `action` with the value `resend`.
+ *   `action` with the value `resend`. For an SMS code, the text node
+ *   `info.code_sent` has the masked phone number in the context value `address`.
+ *   It shows the country code and the last two digits only, for example
+ *   `+44 •••••••• 00`.
  * - `passkey_enroll`: values `passkey`, or `action` with the value `skip`.
  * - `second_factor`: after a first factor, if the identity has a second
  *   factor (an authenticator app or a security key), or if the flow must get a
@@ -140,19 +203,35 @@ export type Flow = {
  *   `deny`, the client gets the OAuth error `access_denied`.
  *
  * Steps of the `recovery` flow: `identifier` (values `identifier` and `method` =
- * `email_code` or `recovery_code`), `code`, `recovery_code`, `second_factor`
- * and `passkey_enroll`.
+ * `email_code` or `recovery_code`), `code`, `recovery_code`, `second_factor`,
+ * `password_create` and `passkey_enroll`. The step `password_create` is the
+ * password reset. It comes after the code and the second factor, if the `sign_in`
+ * flow of the tenant has the method `password`. It also has the button `action` =
+ * `skip`.
  *
  * Steps of the `settings` flow:
  *
  * - `settings`: the overview. Groups `profile`, `email`, `passkey`,
- *   `security_key`, `totp`, `recovery_codes`, `consent` and `delete`. Values:
- *   `action` = `save_profile` with the `traits.*` inputs, `action` =
- *   `change_email` with `email`, `passkey` or `security_key` (a new
- *   credential), `action` = `add_totp`, `remove_credential` = the credential
- *   ID, `action` = `new_recovery_codes`, `revoke_consent` = the client ID,
- *   `action` = `delete_account`, or `action` = `done`. After each change, the
- *   flow stays at this step with a message of the type `success`.
+ *   `security_key`, `totp`, `recovery_codes`, `password`, `consent` and
+ *   `delete`. The values are one of these:
+ *   - `action` = `save_profile` with the `traits.*` inputs
+ *   - `action` = `change_email` with `email`
+ *   - `passkey` or `security_key` (a new credential)
+ *   - `action` = `add_totp`
+ *   - `action` = `set_password` or `action` = `change_password`
+ *   - `remove_credential` = the credential ID
+ *   - `action` = `new_recovery_codes`
+ *   - `revoke_consent` = the client ID
+ *   - `action` = `delete_account`
+ *   - `action` = `done`
+ *
+ *   After each change, the flow stays at this step with a message of the type
+ *   `success`. The group `password` occurs only if the `sign_in` flow of the
+ *   tenant has the method `password`. It has the text node of the password
+ *   credential (`info.credential`), the button `action` = `set_password` (if the
+ *   identity has no password) or `action` = `change_password`, and the button
+ *   `remove_credential`. After a new password, the message is
+ *   `success.password_saved`.
  * - `step_up`: before a change of a credential or an identifier, and before
  *   the deletion of the account, if the last authentication of the session is
  *   older than the maximum age of the tenant. The nodes of the `step_up` flow.
@@ -160,6 +239,9 @@ export type Flow = {
  * - `totp_enroll`: an `image` node with the QR code, the key as text, and the
  *   input `totp_code`. Values `totp_code` (with `action` = `submit`), or
  *   `action` = `cancel`.
+ * - `password_create`: after `action` = `set_password` or `action` =
+ *   `change_password`. Nodes and values as in the `password_create` step of the
+ *   registration, and also the button `action` = `cancel`.
  * - `recovery_codes`: a text node with the new codes in `values`. OathID shows
  *   the codes only one time. Value `action` = `done`.
  * - `delete_account`: a text node, the required checkbox input `confirm`, and
@@ -186,14 +268,14 @@ export type Step = {
  * A UI node. A UI shows the node types that it knows. A new node type occurs
  * only when the tenant enables the feature that uses it.
  */
-export type Node = InputNode | ButtonNode | PasskeyNode | TextNode | ImageNode;
+export type Node = InputNode | ButtonNode | PasskeyNode | TextNode | ImageNode | RedirectNode;
 
 /**
  * Optional. The group of the node. A UI can show each group as one section, for
  * example in the `settings` step. A node without a group belongs to the default
  * group. Values: `profile`, `email`, `passkey`, `security_key`, `totp`,
- * `recovery_code`, `recovery_codes`, `consent`, `delete`. Other values can
- * occur in a subsequent release.
+ * `recovery_code`, `recovery_codes`, `password`, `consent`, `delete`. Other
+ * values can occur in a subsequent release.
  */
 export type NodeGroup = string;
 
@@ -206,6 +288,12 @@ export type InputNode = {
   /** A value to show in the field, for example the identifier. */
   value?: string;
   label: Label;
+  /**
+   * Optional. An instruction for the field, for example the length of a new
+   * password. The UI shows it with the label, before an error occurs, and links
+   * it to the field with `aria-describedby`.
+   */
+  hint?: Label;
   /** HTML attributes for the field, for example `autocomplete`, `maxlength` or `pattern`. */
   attributes?: Record<string, string>;
   messages: Array<Message>;
@@ -274,6 +362,34 @@ export type ImageNode = {
   value?: string;
   value_label?: Label;
   messages: Array<Message>;
+};
+
+/**
+ * A link to an upstream provider: social sign-in, OIDC or SAML 2.0. The
+ * `identifier` step of the `sign_in` and `registration` flows has one `redirect`
+ * node for each enabled connection of the tenant, in browser mode only. A native flow has
+ * no `redirect` nodes. The UI opens `url` in the same window, as a top-level
+ * `GET`. The node is not a value of a submit.
+ */
+export type RedirectNode = {
+  type: "redirect";
+  name: string;
+  group?: NodeGroup;
+  /** The connection ID. */
+  value: string;
+  /**
+   * The start URL, an `https` URL with the issuer URL of the tenant as its base:
+   * `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. The UI accepts
+   * only an `https` URL, and `http` on `localhost`.
+   */
+  url: string;
+  /** The provider, for the icon. A UI shows a generic icon for a value that it does not know. */
+  provider: "google" | "apple" | "microsoft" | "facebook" | "github" | "oidc" | "oauth2" | "saml";
+  /**
+   * The key `button.connection` ("Continue with {name}"), with the name of the
+   * connection in the context value `name`.
+   */
+  label: Label;
 };
 
 export type Label = {
@@ -381,7 +497,7 @@ export type IdentityExport = {
   }>;
   credentials: Array<{
     id: string;
-    /** `passkey`, `security_key`, `totp` or `recovery_codes`. Other values can occur in a subsequent release. */
+    /** `passkey`, `security_key`, `totp`, `recovery_codes`, `password` or `connection`. Other values can occur in a subsequent release. */
     type: string;
     name: string | null;
     transports: Array<string>;
