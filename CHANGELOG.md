@@ -10,6 +10,18 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-14
+
+### Fixed
+
+- In a browser without WebAuthn, the screens do not tell the person to use a passkey. The
+  `passkey_enroll` step tells that this browser cannot use passkeys, and gives "Continue" as
+  the next action. The banner of `email_code_locked` tells the person to try again after
+  some time, or to recover the account.
+- A theme with translated texts must also translate the new keys `info.passkey_unsupported`,
+  `info.recovery.passkey_unsupported`, `error.email_code_locked.no_passkey` and
+  `error.email_code_locked.wait`.
+
 ## [0.11.0] - 2026-12-14
 
 ### Security
@@ -157,7 +169,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/oathid/sdk-node/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/oathid/sdk-node/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/oathid/sdk-node/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/oathid/sdk-node/compare/v0.8.0...v0.9.0
