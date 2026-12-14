@@ -34,9 +34,14 @@ export const env = {
  * IP address of the runner from 5 different identifiers, and blocks it from
  * 10 (rule ip_identifiers, 600 seconds). It also blocks one identifier from
  * 12 flow submits (rule identifier_velocity, 900 seconds).
+ *
+ * The gates in Firefox and WebKit use their own persons, because the submits
+ * of one person in three browsers are more than 12. Give the browserName
+ * fixture of the test. Chromium keeps the names without a suffix.
  */
-export function personEmail(name: string): string {
-  return `${name}-${env.runId}@example.com`;
+export function personEmail(name: string, browserName = 'chromium'): string {
+  const person = browserName === 'chromium' ? name : `${name}-${browserName}`;
+  return `${person}-${env.runId}@example.com`;
 }
 
 /** Makes an email address that no earlier test run used. */

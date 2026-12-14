@@ -24,7 +24,9 @@ export interface Expected {
 }
 
 export const expected: Record<'codeGuessing' | 'identifiersFromOneIp' | 'refreshTokenReuse', Expected> = {
-  // Rule code_guessing: after 5 incorrect codes, the engine locks the identity.
+  // Rule code_guessing: after max_failures incorrect codes, the engine locks the
+  // identifier (up to server release 0.2), or blocks the source IP address
+  // (from oathid/oathid issue #14). The action is `block` in the two cases.
   codeGuessing: { actions: ['block'], causeCodes: ['code_guessing'] },
   // Rule ip_identifiers: from 10 different identifiers from one IP address
   // in 600 seconds, the engine blocks the IP address.

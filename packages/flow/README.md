@@ -10,6 +10,10 @@ The TypeScript flow SDK of OathID. It contains no UI.
   have them, the SDK converts the values. Conditional mediation shows passkeys in the
   autofill.
 - An error response becomes a typed error with `code` and `traceId`.
+- `listSessions()`, `revokeSession()` and `signOut()` operate on the sessions of the
+  signed-in person. In browser mode, the two `DELETE` requests send the `csrf_token` of
+  `GET /v1/session` in the `X-OathID-CSRF` header. `exportData()` downloads the data of
+  the person.
 
 ## Example
 

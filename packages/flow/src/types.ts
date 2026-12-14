@@ -261,6 +261,40 @@ export interface Session {
   expires_at?: string;
   amr?: string[];
   acr?: string;
+  /** Browser mode: send this value in the `X-OathID-CSRF` header of the session `DELETE` requests. */
+  csrf_token?: string;
+  [extra: string]: unknown;
+}
+
+/** The device of a session. The server does not parse the user agent. Each value can be null. */
+export interface SessionDevice {
+  /** The `User-Agent` header of the sign-in. */
+  user_agent?: string | null;
+  /** The IP address of the sign-in. */
+  ip_address?: string | null;
+  [extra: string]: unknown;
+}
+
+/** An item of `GET /v1/sessions`: one session of the signed-in person. */
+export interface SessionItem {
+  id: string;
+  /** True for the session of this request. */
+  current: boolean;
+  created_at: string;
+  authenticated_at: string;
+  last_used_at?: string | null;
+  expires_at: string;
+  /** The authentication methods (RFC 8176), for example `["hwk", "user"]`. */
+  amr: string[];
+  acr: string;
+  device: SessionDevice;
+  [extra: string]: unknown;
+}
+
+/** A page of `GET /v1/sessions`. `next_cursor` is null on the last page. */
+export interface SessionPage {
+  data: SessionItem[];
+  next_cursor: string | null;
   [extra: string]: unknown;
 }
 

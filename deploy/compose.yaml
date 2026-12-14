@@ -24,6 +24,19 @@ x-oathid-env: &oathid-env
   OATHID_PUBLIC_ADDR: ":8080"
   OATHID_ADMIN_ADDR: ":8081"
   OATHID_DEV_ADMIN_KEY: ${OATHID_DEV_ADMIN_KEY:-oak_dev_local_only_0000000000000000}
+  # The server reads X-Forwarded-For only from these peers: the two UI containers,
+  # with fixed addresses on the network of this stack. Caddy in the UI images
+  # writes the address of the client into the header. The server ignores the
+  # variable until it supports it (oathid/oathid issue #14).
+  OATHID_TRUSTED_PROXIES: 172.30.57.10/32,172.30.57.11/32
+  # The fixed rate limits of the server (oathid/oathid issue #9) count the
+  # requests of each client address. All requests of the gates and of the load
+  # test come from one address, thus the test stack turns the limits off
+  # ("0"). The risk engine still applies. The present server ignores the
+  # variables.
+  OATHID_RATE_LIMIT_FLOW: "0"
+  OATHID_RATE_LIMIT_OAUTH: "0"
+  OATHID_RATE_LIMIT_ADMIN: "0"
 
 services:
   postgres:
@@ -101,6 +114,9 @@ services:
     image: oathid-account-ui:dev
     environment:
       OATHID_PUBLIC_UPSTREAM: oathid:8080
+    networks:
+      default:
+        ipv4_address: 172.30.57.10
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -117,6 +133,9 @@ services:
     image: oathid-admin-ui:dev
     environment:
       OATHID_ADMIN_UPSTREAM: oathid:8081
+    networks:
+      default:
+        ipv4_address: 172.30.57.11
     ports:
       - "127.0.0.1:8001:8001"
     depends_on:
@@ -142,6 +161,14 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+# A fixed subnet, thus the UI containers have fixed addresses for
+# OATHID_TRUSTED_PROXIES.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.57.0/24
 
 volumes:
   postgres-data:

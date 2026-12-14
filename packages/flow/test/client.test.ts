@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   CSRF_HEADER,
+  CsrfInvalidError,
+  ReauthenticationRequiredError,
   FLOW_TOKEN_HEADER,
   FlowClient,
   FlowExpiredError,
@@ -159,13 +161,161 @@ describe('FlowClient in browser mode', () => {
     await expect(client.session()).resolves.toBeNull();
   });
 
-  it('reads the session and signs out', async () => {
-    const fetch = mockFetch(json({ id: 'ses_1', identity: { id: 'idn_1' } }), new Response(null, { status: 204 }));
+  it('reads the session and signs out with its CSRF token', async () => {
+    const fetch = mockFetch(json({ id: 'ses_1', identity: { id: 'idn_1' }, csrf_token: 'c2Vzcw' }), new Response(null, { status: 204 }));
     const client = new FlowClient({ fetch });
     await expect(client.session()).resolves.toMatchObject({ id: 'ses_1' });
     await client.signOut();
     expect(fetch.mock.calls[1]![1]?.method).toBe('DELETE');
     expect(fetch.mock.calls[1]![0]).toBe('/v1/session');
+    expect(headersOf(fetch.mock.calls[1]![1])[CSRF_HEADER]).toBe('c2Vzcw');
+  });
+
+  it('lists the sessions with the cookie, and gives the next cursor', async () => {
+    const item = {
+      id: 'ses_1',
+      current: true,
+      created_at: '2026-12-14T08:00:00Z',
+      authenticated_at: '2026-12-14T08:00:00Z',
+      expires_at: '2026-12-28T08:00:00Z',
+      amr: ['hwk', 'user'],
+      acr: 'urn:oathid:aal2',
+      device: { user_agent: 'Mozilla/5.0 Firefox/140.0', ip_address: null, future: 1 },
+      future_member: true,
+    };
+    const fetch = mockFetch(json({ data: [item], next_cursor: 'cur_2' }), json({ data: [], next_cursor: null }));
+    const client = new FlowClient({ fetch });
+    const page = await client.listSessions();
+    expect(page.data).toEqual([item]);
+    expect(page.next_cursor).toBe('cur_2');
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('/v1/sessions');
+    expect(init?.method).toBe('GET');
+    expect(init?.credentials).toBe('include');
+
+    const last = await client.listSessions({ cursor: 'cur_2', limit: 20 });
+    expect(last).toEqual({ data: [], next_cursor: null });
+    expect(fetch.mock.calls[1]![0]).toBe('/v1/sessions?cursor=cur_2&limit=20');
+  });
+
+  it('gives an empty page if the server sends no data member', async () => {
+    const client = new FlowClient({ fetch: mockFetch(json({})) });
+    await expect(client.listSessions()).resolves.toEqual({ data: [], next_cursor: null });
+  });
+
+  it('throws a ProblemError with the status 401 when no session exists', async () => {
+    const client = new FlowClient({ fetch: mockFetch(problem('unauthenticated', 401)) });
+    const error = await client.listSessions().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProblemError);
+    expect((error as ProblemError).status).toBe(401);
+    expect((error as ProblemError).traceId).toBe('t1');
+  });
+
+  it('revokes a session with DELETE, the cookie and the CSRF token of GET /v1/session', async () => {
+    const fetch = mockFetch(
+      json({ id: 'ses_1', csrf_token: 'c2Vzcw' }),
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 204 }),
+    );
+    const client = new FlowClient({ fetch });
+    await expect(client.revokeSession('ses/2')).resolves.toBeUndefined();
+    expect(fetch.mock.calls[0]![0]).toBe('/v1/session');
+    const [url, init] = fetch.mock.calls[1]!;
+    expect(url).toBe('/v1/sessions/ses%2F2');
+    expect(init?.method).toBe('DELETE');
+    expect(init?.credentials).toBe('include');
+    expect(headersOf(init)[CSRF_HEADER]).toBe('c2Vzcw');
+
+    /* The SDK keeps the token: the second revoke does not read the session again. */
+    await client.revokeSession('ses_3');
+    expect(fetch.mock.calls).toHaveLength(3);
+    expect(headersOf(fetch.mock.calls[2]![1])[CSRF_HEADER]).toBe('c2Vzcw');
+  });
+
+  it('reads the CSRF token again one time after 403 csrf_invalid', async () => {
+    const fetch = mockFetch(
+      json({ id: 'ses_1', csrf_token: 'b2xk' }),
+      problem('csrf_invalid', 403),
+      json({ id: 'ses_1', csrf_token: 'bmV3' }),
+      new Response(null, { status: 204 }),
+    );
+    const client = new FlowClient({ fetch });
+    await client.revokeSession('ses_2');
+    expect(headersOf(fetch.mock.calls[1]![1])[CSRF_HEADER]).toBe('b2xk');
+    expect(headersOf(fetch.mock.calls[3]![1])[CSRF_HEADER]).toBe('bmV3');
+  });
+
+  it('signs out without the header if the read of the session fails', async () => {
+    const fetch = mockFetch(problem('unavailable', 503), new Response(null, { status: 204 }));
+    const client = new FlowClient({ fetch, tracing: false });
+    await expect(client.signOut()).resolves.toBeUndefined();
+    expect(fetch.mock.calls[1]![1]?.method).toBe('DELETE');
+    expect(headersOf(fetch.mock.calls[1]![1])[CSRF_HEADER]).toBeUndefined();
+  });
+
+  it('sends no CSRF header when the session has no csrf_token', async () => {
+    const fetch = mockFetch(json({ id: 'ses_1' }), new Response(null, { status: 204 }));
+    const client = new FlowClient({ fetch });
+    await client.signOut();
+    expect(fetch.mock.calls[1]![0]).toBe('/v1/session');
+    expect(headersOf(fetch.mock.calls[1]![1])[CSRF_HEADER]).toBeUndefined();
+  });
+
+  it('throws a CsrfInvalidError if the server refuses the token two times', async () => {
+    const fetch = mockFetch(
+      json({ id: 'ses_1', csrf_token: 'b2xk' }),
+      problem('csrf_invalid', 403),
+      json({ id: 'ses_1', csrf_token: 'b2xk' }),
+      problem('csrf_invalid', 403),
+    );
+    const error = await new FlowClient({ fetch }).revokeSession('ses_2').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CsrfInvalidError);
+    expect((error as CsrfInvalidError).status).toBe(403);
+  });
+
+  it('downloads the data export with the file name of the response', async () => {
+    const fetch = mockFetch(
+      new Response('{"traits":{}}', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="oathid-export.json"' },
+      }),
+    );
+    const result = await new FlowClient({ fetch }).exportData();
+    expect(result.filename).toBe('oathid-export.json');
+    expect(await result.data.text()).toBe('{"traits":{}}');
+    expect(fetch.mock.calls[0]![0]).toBe('/v1/session/export');
+    expect(fetch.mock.calls[0]![1]?.credentials).toBe('include');
+  });
+
+  it('throws a ReauthenticationRequiredError with max_age for an export without a recent sign-in', async () => {
+    const fetch = mockFetch(
+      new Response(JSON.stringify({ status: 403, code: 'reauthentication_required', title: 'Sign in again.', max_age: 300 }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    );
+    const error = await new FlowClient({ fetch }).exportData().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ReauthenticationRequiredError);
+    expect((error as ReauthenticationRequiredError).maxAge).toBe(300);
+  });
+
+  it('sends no CSRF header in native mode', async () => {
+    const fetch = mockFetch(new Response(null, { status: 204 }));
+    const client = new FlowClient({ mode: 'native', fetch });
+    await client.revokeSession('ses_2');
+    expect(fetch.mock.calls).toHaveLength(1);
+    expect(headersOf(fetch.mock.calls[0]![1])[CSRF_HEADER]).toBeUndefined();
+  });
+
+  it.each([
+    [401, 'unauthenticated'],
+    [404, 'session_not_found'],
+  ] as const)('throws a ProblemError with the status %i for a revoke', async (status, code) => {
+    const client = new FlowClient({ fetch: mockFetch(json({ id: 'ses_1', csrf_token: 'c2Vzcw' }), problem(code, status)) });
+    const error = await client.revokeSession('ses_x').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProblemError);
+    expect((error as ProblemError).status).toBe(status);
+    expect((error as ProblemError).code).toBe(code);
   });
 
   it('reads the theme of a client', async () => {

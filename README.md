@@ -15,7 +15,7 @@ OathID release 1.
 | Folder | Package | Contents |
 |---|---|---|
 | `packages/flow` | `@oathid/flow` | The TypeScript flow SDK. It starts, reads, submits and cancels flows. It does the passkey ceremonies and PKCE. It contains no UI. |
-| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery and error screens. |
+| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery, step-up and error screens. |
 | `packages/theme` | `@oathid/theme` | The design tokens for light and dark modes, the base CSS, the theme document type and its JSON Schema, and `applyTheme()` (record 0019). |
 | `apps/account` | `@oathid/account-app` | The standalone account app. It is static files around the web components. |
 | `apps/admin` | `@oathid/admin-app` | The admin app. It is a static React app on the Admin API. |
@@ -68,7 +68,7 @@ public transparency log. Thus you can examine them without access to the interne
   has no JavaScript source files (record 0015).
 - No global Yarn and no Corepack: `.yarnrc.yml` points to the Yarn release in
   `.yarn/releases/`. Each `yarn` command in this repository uses that release.
-- Google Chrome or the Chromium of Playwright, for the accessibility tests
+- The Chromium (or Google Chrome), Firefox and WebKit of Playwright, for the UI tests
 
 ## Commands
 
@@ -95,7 +95,7 @@ The build writes the apps to `apps/account/dist` and `apps/admin/dist`.
 3. The production build, and `yarn check:bundle` on it.
 4. A test build with the pseudo-locales (`dist-test/`), and then the accessibility tests of
    each screen and each admin page
-   (Playwright and axe-core). The tests use the WCAG 2.2 level A and AA rules and the
+   (Playwright and axe-core), in Chromium, Firefox and WebKit. The tests use the WCAG 2.2 level A and AA rules and the
    best practices of axe-core. They also move through each screen with the Tab key,
    and they make sure that you can see the focus indicator of each control.
 5. The license check of all installed packages.
@@ -228,17 +228,48 @@ shows the version in its header. The account app puts it in the attribute
 `yarn check:api` fails if the generated types do not agree with the copy in `openapi/`.
 Do not change the generated files or the copy by hand.
 
-## The browser of the accessibility tests
+## The browsers of the UI tests
 
-If the Chromium of Playwright is installed, the tests use it. If not, the tests use
-Google Chrome. To install the Chromium of Playwright, run this command:
+The UI tests run in Chromium, Firefox and WebKit (record 0023). A failure in one browser
+stops the release. Each app has one Playwright project for each browser:
+
+| App | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| Account app | `account` | `account-firefox` | `account-webkit` |
+| Admin app | `admin` | `admin-firefox` | `admin-webkit` |
+
+To install the three browsers, run this command:
 
 ```bash
-yarn playwright install --with-deps chromium
+yarn playwright install --with-deps chromium firefox webkit
 ```
 
-To select a browser channel, set `OATHID_BROWSER_CHANNEL`, for example to `chrome`.
-To do the tests of one app only, set `OATHID_A11Y_APPS` to `account` or `admin`.
+To run the tests in one browser, give the projects. For example, these commands run the
+tests in WebKit after `yarn test` or `yarn test:a11y` made the test build:
+
+```bash
+yarn playwright test --project=account-webkit --project=admin-webkit
+```
+
+```bash
+yarn playwright test --project='*-firefox'
+```
+
+`OATHID_BROWSERS` selects the browsers, for example `chromium` or `chromium webkit`. The
+default is the three browsers. CI sets the same variable in `.github/workflows/ci.yml`.
+
+The passkey tests run in Chromium only, because only Chromium has a virtual WebAuthn
+authenticator. `CONTRIBUTING.md` gives the rules for tests in three browsers.
+
+If the Chromium of Playwright is installed, the Chromium projects use it. If not, they use
+Google Chrome. To select a browser channel for the Chromium projects, set
+`OATHID_BROWSER_CHANNEL`, for example to `chrome`. To do the tests of one app only, set
+`OATHID_A11Y_APPS` to `account` or `admin`.
+
+The preview servers of the tests use the ports 4173 (account app) and 4174 (admin app).
+To use different ports, set `OATHID_ACCOUNT_PORT` and `OATHID_ADMIN_PORT`. Two worktrees
+on one computer can then run the tests at the same time. The tests get the addresses from
+`test/ui/servers.ts`. Do not write a port in a test.
 
 ## Development servers
 
@@ -265,6 +296,8 @@ The Flow API sends the browser to these routes:
 | `/registration?flow={flow_id}` | Registration |
 | `/verification?flow={flow_id}` | Verification of an email address or a phone number |
 | `/recovery?flow={flow_id}` | Account recovery: an email code or a recovery code, then a new passkey |
+| `/step-up?flow={flow_id}` | Step-up: a person with a session confirms that it is them with a second factor |
+| `/account?client_id={client_id}` | The account page: profile, email address, passkeys, second factors, consents, sessions, data export and account deletion (`<oathid-account>`, the `settings` flow) |
 | `/error?code={code}&trace_id={trace_id}` | The error screen, with a next action |
 
 - If the URL has no flow ID, the app starts a browser flow with the `client_id` and the
@@ -276,6 +309,8 @@ The Flow API sends the browser to these routes:
 - Each error state gives a next action: try again, start again, go back, or start the
   recovery. The sign-in screen and the error screen link to `/recovery` with the
   `client_id` and the `return_to` of the flow.
+- Each flow path accepts each flow type. The heading and the page title follow the type
+  of the flow. For example, a `step_up` flow on `/sign-in` has the title "Confirm that it is you".
 - The build writes `index.html` also into each route folder. Thus a static server
   without a fallback to `index.html` also serves each route.
 - The app must be on the same origin as the Flow API. The image `account-ui` sends the API
@@ -305,6 +340,10 @@ if (hasErrors(flow)) {
 - Browser mode sends the flow cookie and the `X-OathID-CSRF` header.
 - Native mode sends the `X-OathID-Flow-Token` header. Use `startNative()`: it makes the
   PKCE pair, and it returns the verifier for the token request.
+- `listSessions()` reads the sessions of the signed-in person (`GET /v1/sessions`), and
+  `revokeSession(id)` ends one session. `signOut()` and `revokeSession()` send the
+  `csrf_token` of `GET /v1/session` in the `X-OathID-CSRF` header. A custom UI must also
+  send this header. `exportData()` downloads the data of the person.
 - `runPasskeyNode()`, `createPasskey()` and `getPasskey()` use the JSON forms of
   WebAuthn Level 3. If the browser does not have them, the SDK converts the values.
   `getPasskey(options, { mediation: 'conditional' })` shows passkeys in the autofill.
@@ -323,6 +362,13 @@ if (hasErrors(flow)) {
 - One generic renderer shows the nodes `input`, `button`, `passkey`, `text`, `image` and `redirect` of each
   step. New code is not necessary for a new flow. The renderer ignores node types that it does not
   know.
+- If the nodes of a step have a `group`, the renderer shows one form for each group. The
+  sequence of the groups is the sequence of their first nodes. A submit sends only the inputs of its group and
+  the selected button.
+- `<oathid-account>` is the account page. It puts each group of the `settings` step into a
+  section with a heading. It adds the sessions (`GET /v1/sessions`) with a "Revoke" button
+  for each other session, and a download of the data. Without a session, it goes to the
+  sign-in page with the URL of the account page in `return_to`.
 - The `image` node shows the image with the text alternative of its label. If the node
   has a `value`, for example the secret of a TOTP key, the renderer also shows it as text
   with a copy button. The image source must be a base64 `data:` URL of an image or an
@@ -341,9 +387,10 @@ if (hasErrors(flow)) {
 - In the light mode, the components apply the colors of `tokens` of the theme. In the dark
   mode, they apply the colors of `tokens_dark`. If the theme has no `tokens_dark`, the dark
   colors of OathID apply. When the color scheme of the system or the attribute
-  `data-oathid-theme` changes, the components apply the theme again. The Admin API refuses a theme with too little contrast (WCAG 2.2
-  level AA). The form error of the admin app shows each color pair with too little
-  contrast, with its contrast ratio and the minimum ratio.
+  `data-oathid-theme` changes, the components apply the theme again. The Admin API
+  refuses a theme with too little contrast (WCAG 2.2 level AA). The form error of the
+  admin app shows each color pair with too little contrast, with its contrast ratio and
+  the minimum ratio.
 - Each text comes from a label key. The English default text is in `src/i18n.ts`. The
   theme can replace the text of each key.
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to

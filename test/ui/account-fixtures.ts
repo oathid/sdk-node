@@ -1,0 +1,429 @@
+import type { Page, Route } from '@playwright/test';
+import { settingsTotpEnroll as baseSettingsTotpEnroll } from './flow-fixtures';
+
+/*
+ * Mocks of the settings flow and the session endpoints for the tests of the account page.
+ * The nodes, keys and texts follow the Flow API contract of Preview 2 (the step `settings`).
+ */
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+export interface Credential {
+  id: string;
+  type: 'passkey' | 'security_key' | 'totp';
+  name: string;
+  created_at: string;
+}
+
+export interface Consent {
+  client_id: string;
+  client_name: string;
+  scopes: string[];
+}
+
+export interface AccountState {
+  name: string;
+  email: string;
+  credentials: Credential[];
+  consents: Consent[];
+  recoveryCodesLeft: number;
+}
+
+export function defaultState(): AccountState {
+  return {
+    name: 'Ada',
+    email: 'ada@example.com',
+    credentials: [
+      { id: 'crd_1', type: 'passkey', name: 'MacBook Pro', created_at: '1 Dec 2026' },
+      { id: 'crd_2', type: 'passkey', name: 'Pixel 9', created_at: '5 Dec 2026' },
+    ],
+    consents: [{ client_id: 'cli_notes', client_name: 'Notes', scopes: ['openid', 'email'] }],
+    recoveryCodesLeft: 8,
+  };
+}
+
+const message = (key: string, text: string, type = 'success') => ({ key, text, type });
+
+function credentialNodes(state: AccountState, type: Credential['type']) {
+  return state.credentials
+    .filter((c) => c.type === type)
+    .flatMap((c) => [
+      {
+        type: 'text',
+        name: `credential.${c.id}`,
+        group: type,
+        text: {
+          key: 'info.credential',
+          text: `${c.name}, added on ${c.created_at}`,
+          context: { credential_id: c.id, type, name: c.name, created_at: c.created_at, last_used_at: null },
+        },
+        messages: [],
+      },
+      {
+        type: 'button',
+        name: 'remove_credential',
+        value: c.id,
+        group: type,
+        label: { key: 'button.remove', text: 'Remove' },
+        messages: [],
+      },
+    ]);
+}
+
+/** The step `settings` of the settings flow. */
+export function settingsFlow(state: AccountState = defaultState(), messages: unknown[] = []) {
+  return {
+    id: 'flw_set',
+    type: 'settings',
+    mode: 'browser',
+    state: 'active',
+    locale: 'en',
+    csrf_token: 'Y3NyZi1zZXQ',
+    client_id: 'cli_sample',
+    return_to: null,
+    step: {
+      name: 'settings',
+      nodes: [
+        {
+          type: 'input',
+          name: 'traits.name',
+          input_type: 'text',
+          group: 'profile',
+          value: state.name,
+          label: { key: 'field.name', text: 'Name' },
+          attributes: { autocomplete: 'name' },
+          messages: [],
+        },
+        { type: 'button', name: 'action', value: 'save_profile', group: 'profile', label: { key: 'button.save', text: 'Save' }, messages: [] },
+        {
+          type: 'input',
+          name: 'email',
+          input_type: 'email',
+          group: 'email',
+          value: state.email,
+          label: { key: 'field.new_email', text: 'New email address' },
+          messages: [],
+        },
+        {
+          type: 'button',
+          name: 'action',
+          value: 'change_email',
+          group: 'email',
+          label: { key: 'button.change_email', text: 'Change the email address' },
+          messages: [],
+        },
+        ...credentialNodes(state, 'passkey'),
+        {
+          type: 'passkey',
+          name: 'passkey',
+          group: 'passkey',
+          ceremony: 'create',
+          mediation: 'optional',
+          label: { key: 'button.passkey_create', text: 'Add a passkey' },
+          options: {
+            rp: { id: 'localhost', name: 'OathID' },
+            user: { id: 'dXNlcg', name: 'ada@example.com', displayName: 'Ada' },
+            challenge: 'c2V0dGluZ3M',
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+            authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+          },
+          messages: [],
+        },
+        ...credentialNodes(state, 'totp'),
+        { type: 'button', name: 'action', value: 'add_totp', group: 'totp', label: { key: 'button.totp_add', text: 'Add an authenticator app' }, messages: [] },
+        {
+          type: 'text',
+          name: 'recovery_codes_left',
+          group: 'recovery_codes',
+          text: { key: 'info.recovery_codes_left', text: `${state.recoveryCodesLeft} recovery codes are left.`, context: { count: state.recoveryCodesLeft } },
+          messages: [],
+        },
+        {
+          type: 'button',
+          name: 'action',
+          value: 'new_recovery_codes',
+          group: 'recovery_codes',
+          label: { key: 'button.recovery_codes_new', text: 'Make new recovery codes' },
+          messages: [],
+        },
+        ...state.consents.flatMap((c) => [
+          {
+            type: 'text',
+            name: `consent.${c.client_id}`,
+            group: 'consent',
+            text: {
+              key: 'info.consent',
+              text: `${c.client_name} has access to: ${c.scopes.join(', ')}`,
+              context: { client_id: c.client_id, client_name: c.client_name, scopes: c.scopes },
+            },
+            messages: [],
+          },
+          { type: 'button', name: 'revoke_consent', value: c.client_id, group: 'consent', label: { key: 'button.revoke', text: 'Revoke' }, messages: [] },
+        ]),
+        {
+          type: 'text',
+          name: 'delete_info',
+          group: 'delete',
+          text: { key: 'info.delete_account', text: 'You can delete your account and all its data.' },
+          messages: [],
+        },
+        {
+          type: 'button',
+          name: 'action',
+          value: 'delete_account',
+          group: 'delete',
+          label: { key: 'button.delete_account', text: 'Delete the account' },
+          messages: [],
+        },
+        { type: 'button', name: 'action', value: 'done', label: { key: 'button.done', text: 'Done' }, messages: [] },
+      ],
+      messages,
+    },
+    result: null,
+  };
+}
+
+/** The TOTP enrollment step of the settings flow, in the flow of these mocks. */
+export function settingsTotpEnroll() {
+  return { ...baseSettingsTotpEnroll(), id: 'flw_set', csrf_token: 'Y3NyZi1zZXQ', client_id: 'cli_sample' };
+}
+
+/** The deletion confirmation step of the settings flow. */
+export function deleteAccountStep(withError = false) {
+  return {
+    id: 'flw_set',
+    type: 'settings',
+    mode: 'browser',
+    state: 'active',
+    csrf_token: 'Y3NyZi1zZXQ',
+    client_id: 'cli_sample',
+    step: {
+      name: 'delete_account',
+      nodes: [
+        {
+          type: 'text',
+          name: 'delete_warning',
+          text: { key: 'info.delete_warning', text: 'OathID deletes your account and all its data. You cannot undo this.', type: 'info' },
+          messages: [],
+        },
+        {
+          type: 'input',
+          name: 'confirm',
+          input_type: 'checkbox',
+          required: true,
+          label: { key: 'field.confirm_delete', text: 'I want to delete my account' },
+          messages: withError ? [message('error.confirm_required', 'Select the box to confirm.', 'error')] : [],
+        },
+        { type: 'button', name: 'action', value: 'delete', label: { key: 'button.delete', text: 'Delete' }, messages: [] },
+        { type: 'button', name: 'action', value: 'cancel', label: { key: 'button.cancel', text: 'Cancel' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
+  };
+}
+
+/** The flow after the deletion: the result `signed_out`. */
+export function accountDeleted() {
+  return { id: 'flw_set', type: 'settings', state: 'completed', client_id: 'cli_sample', step: null, result: { type: 'signed_out', redirect_to: null } };
+}
+
+const DESKTOP_FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0';
+const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36';
+const WINDOWS_EDGE = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0';
+
+/** A list of sessions. The first is the current session. */
+export function sessionItems(count: number) {
+  const agents = [DESKTOP_FIREFOX, ANDROID_CHROME, WINDOWS_EDGE, null];
+  return Array.from({ length: count }, (_, i) => ({
+    id: `ses_${i + 1}`,
+    current: i === 0,
+    created_at: `2026-12-0${i + 1}T08:00:00Z`,
+    authenticated_at: `2026-12-0${i + 1}T08:00:00Z`,
+    expires_at: '2026-12-31T08:00:00Z',
+    amr: i === 1 ? ['otp'] : ['hwk', 'user'],
+    acr: i === 1 ? 'urn:oathid:aal1' : 'urn:oathid:aal2',
+    device: { user_agent: agents[i % agents.length], ip_address: i === 3 ? null : `192.0.2.${10 + i}` },
+  }));
+}
+
+export interface Recorded {
+  submits: Array<{ step: string; values: Record<string, unknown> }>;
+  revoked: Array<{ id: string; csrf: string | null }>;
+  signOuts: Array<{ csrf: string | null }>;
+  starts: unknown[];
+  exports: number;
+}
+
+export interface AccountMockOptions {
+  state?: AccountState;
+  /** The flow that `GET /v1/flows/{id}` returns first. The default is the step `settings`. */
+  flow?: unknown;
+  /** The sessions of `GET /v1/sessions`. */
+  sessions?: ReturnType<typeof sessionItems>;
+  /** The page size of `GET /v1/sessions`. */
+  pageSize?: number;
+  /** `POST /v1/flows` returns 401 (no session). */
+  unauthenticated?: boolean;
+  /** `GET /v1/session/export` returns 403 `reauthentication_required` until a step_up flow completes. */
+  exportNeedsStepUp?: boolean;
+}
+
+/** The step `step_up` of a step_up flow: a code from the authenticator app. */
+export function stepUpFlow() {
+  return {
+    id: 'flw_up',
+    type: 'step_up',
+    mode: 'browser',
+    state: 'active',
+    csrf_token: 'Y3NyZi11cA',
+    client_id: 'cli_sample',
+    step: {
+      name: 'step_up',
+      nodes: [
+        { type: 'text', name: 'step_up_intro', text: { key: 'info.step_up', text: 'Confirm that it is you to continue.', type: 'info' }, messages: [] },
+        {
+          type: 'input',
+          name: 'totp_code',
+          input_type: 'code',
+          group: 'totp',
+          required: true,
+          label: { key: 'field.totp_code', text: 'Code from the authenticator app' },
+          messages: [],
+        },
+        { type: 'button', name: 'method', value: 'totp', group: 'totp', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
+        { type: 'button', name: 'action', value: 'cancel', label: { key: 'button.back_to_app', text: 'Back to the app' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
+  };
+}
+
+/**
+ * Mock the settings flow and the session endpoints. The mock changes the state as the
+ * server does, and records the requests.
+ */
+export async function mockAccountApi(page: Page, options: AccountMockOptions = {}): Promise<Recorded> {
+  const state = options.state ?? defaultState();
+  let sessions = options.sessions ?? sessionItems(3);
+  const pageSize = options.pageSize ?? 20;
+  let current: unknown = options.flow ?? settingsFlow(state);
+  const recorded: Recorded = { submits: [], revoked: [], signOuts: [], starts: [], exports: 0 };
+  let steppedUp = !options.exportNeedsStepUp;
+  let stepUpReturn: string | null = null;
+
+  await page.route('**/v1/theme**', (route) => route.fulfill(json({ id: 'default', tokens: {} })));
+  await page.route(/\/v1\/flows(\?.*)?$/, (route) => {
+    const start = route.request().postDataJSON() as { type?: string; return_to?: string };
+    recorded.starts.push(start);
+    if (start.type === 'step_up') {
+      stepUpReturn = start.return_to ?? null;
+      return route.fulfill(json(stepUpFlow(), 201));
+    }
+    if (options.unauthenticated) {
+      return route.fulfill({
+        status: 401,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ type: 'about:blank', title: 'You are not signed in.', status: 401, code: 'unauthenticated' }),
+      });
+    }
+    return route.fulfill(json(current, 201));
+  });
+  await page.route(/\/v1\/flows\/[^/]+$/, (route) =>
+    route.fulfill(json(route.request().url().endsWith('/flw_up') ? stepUpFlow() : current)),
+  );
+  await page.route('**/v1/flows/*/submit', (route) => {
+    const body = route.request().postDataJSON() as { step: string; values: Record<string, unknown> };
+    recorded.submits.push(body);
+    const v = body.values;
+    let next: unknown;
+    if (body.step === 'step_up') {
+      steppedUp = true;
+      return route.fulfill(
+        json({ id: 'flw_up', type: 'step_up', state: 'completed', step: null, result: { type: 'session', redirect_to: stepUpReturn } }),
+      );
+    }
+    if (body.step === 'settings') {
+      if (v.action === 'save_profile') {
+        state.name = String(v['traits.name'] ?? '');
+        next = settingsFlow(state, [message('success.profile_saved', 'The profile is saved.')]);
+      } else if (v.passkey) {
+        state.credentials.push({ id: 'crd_new', type: 'passkey', name: 'New passkey', created_at: '14 Dec 2026' });
+        next = settingsFlow(state, [message('success.credential_added', 'The credential is added.')]);
+      } else if (typeof v.remove_credential === 'string') {
+        state.credentials = state.credentials.filter((c) => c.id !== v.remove_credential);
+        next = settingsFlow(state, [message('success.credential_removed', 'The credential is removed.')]);
+      } else if (typeof v.revoke_consent === 'string') {
+        state.consents = state.consents.filter((c) => c.client_id !== v.revoke_consent);
+        next = settingsFlow(state, [message('success.consent_revoked', 'The consent is revoked.')]);
+      } else if (v.action === 'add_totp') {
+        next = settingsTotpEnroll();
+      } else if (v.action === 'delete_account') {
+        next = deleteAccountStep();
+      } else {
+        next = settingsFlow(state);
+      }
+    } else if (body.step === 'totp_enroll') {
+      if (v.action === 'submit') {
+        state.credentials.push({ id: 'crd_totp', type: 'totp', name: 'Authenticator app', created_at: '14 Dec 2026' });
+        next = settingsFlow(state, [message('success.credential_added', 'The credential is added.')]);
+      } else {
+        next = settingsFlow(state);
+      }
+    } else if (body.step === 'delete_account') {
+      if (v.action === 'cancel') {
+        next = settingsFlow(state);
+      } else if (v.confirm === true && v.action === 'delete') {
+        next = accountDeleted();
+      } else {
+        next = deleteAccountStep(true);
+        current = next;
+        return route.fulfill(json(next, 400));
+      }
+    }
+    current = next;
+    return route.fulfill(json(next));
+  });
+  await page.route(/\/v1\/sessions(\?.*)?$/, (route) => {
+    const url = new URL(route.request().url());
+    const start = Number(url.searchParams.get('cursor') ?? '0');
+    const size = Number(url.searchParams.get('limit') ?? pageSize);
+    const data = sessions.slice(start, start + size);
+    const nextCursor = start + size < sessions.length ? String(start + size) : null;
+    return route.fulfill(json({ data, next_cursor: nextCursor }));
+  });
+  await page.route(/\/v1\/sessions\/[^/?]+$/, async (route: Route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+    recorded.revoked.push({ id, csrf: await route.request().headerValue('x-oathid-csrf') });
+    if (!sessions.some((s) => s.id === id)) {
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'not_found', title: 'Not found.' }) });
+    }
+    sessions = sessions.filter((s) => s.id !== id);
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.route(/\/v1\/session\/export$/, (route) => {
+    recorded.exports++;
+    if (!steppedUp) {
+      return route.fulfill({
+        status: 403,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ status: 403, code: 'reauthentication_required', title: 'Sign in again.', max_age: 300 }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Content-Disposition': 'attachment; filename="oathid-export.json"' },
+      body: JSON.stringify({ traits: { name: state.name } }),
+    });
+  });
+  await page.route(/\/v1\/session$/, async (route: Route) => {
+    if (route.request().method() === 'DELETE') {
+      recorded.signOuts.push({ csrf: await route.request().headerValue('x-oathid-csrf') });
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill(json({ id: 'ses_1', identity: { id: 'idn_1' }, amr: ['hwk', 'user'], acr: 'urn:oathid:aal2', csrf_token: 'c2Vzc2lvbi1jc3Jm' }));
+  });
+  return recorded;
+}

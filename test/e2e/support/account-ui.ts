@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { env } from './env';
 import type { Inbox } from './mailpit';
 
@@ -37,9 +37,56 @@ export const labels = {
   recoveryLink: /recover your account/i,
   /** The h1 of the recovery screen. Default text: "Account recovery". */
   recoveryTitle: 'Account recovery',
-  /** The button of the identifier step of the recovery for a recovery code. */
+  /** The button for a recovery code: the identifier step of the recovery, and the step second_factor. */
   useRecoveryCode: 'Use a recovery code',
+  /** The TOTP field of the steps second_factor, step_up and totp_enroll. */
+  totpCode: /code from the authenticator app/i,
+  /** The passkey button of the steps second_factor and step_up. */
+  secondFactorPasskey: /passkey or a security key/i,
+  recoveryCode: /^recovery code$/i,
+  /** The buttons of the settings flow. */
+  addTotp: /^add an authenticator app$/i,
+  newRecoveryCodes: /^make new recovery codes$/i,
+  recoveryCodesSaved: /^i saved the codes$/i,
+  stepUpTitle: 'Confirm that it is you',
 };
+
+// The steps of the second factors (Flow API, Preview 2):
+//   second_factor   values totp_code and method (totp), or passkey, or method (recovery_code)
+//   recovery_code   values recovery_code and action (submit), or action (back)
+//   step_up         the values of second_factor, or action (cancel)
+//   totp_enroll     values totp_code and action (submit), or action (cancel)
+//   recovery_codes  values action (done)
+
+/** Presses Tab until the locator has the focus. The tests of the new flows use the keyboard only. */
+export async function tabTo(page: Page, target: Locator, maxTabs = 25): Promise<void> {
+  for (let i = 0; i < maxTabs; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
+/** Gives the TOTP secret of the image node of the totp_enroll step: the text of its code element. */
+export async function readTotpSecret(page: Page): Promise<string> {
+  const code = page.locator('.oathid-image code');
+  await expect(code).toBeVisible();
+  return ((await code.textContent()) ?? '').trim();
+}
+
+/** Gives the recovery codes of the recovery_codes step: the values of the text node. */
+export async function readRecoveryCodes(page: Page): Promise<string[]> {
+  const items = page.locator('ul.oathid-values li');
+  await expect(items.first()).toBeVisible();
+  return (await items.allTextContents()).map((c) => c.trim());
+}
+
+/** Moves the focus to the TOTP field with the Tab key, types the code and presses Enter. */
+export async function enterTotpCode(page: Page, code: string): Promise<void> {
+  await tabTo(page, page.getByLabel(labels.totpCode));
+  await page.keyboard.type(code);
+  await page.keyboard.press('Enter');
+}
 
 /**
  * Waits for the consent step of a third-party client, and accepts or denies it. If the
@@ -79,13 +126,18 @@ export async function signInWithEmailCode(page: Page, email: string, inbox: Inbo
  * After a sign-in with an email code, the account app offers to add a
  * passkey. With `create` true, the test adds the passkey. The virtual
  * authenticator answers the WebAuthn request.
+ *
+ * A browser without the WebAuthn API (the WebKit of Playwright on Linux)
+ * shows the offer with the skip button only. Thus the test finds the offer
+ * by its skip button.
  */
 export async function answerPasskeyOffer(page: Page, create: boolean): Promise<boolean> {
   // After the code step, the page shows the offer, or it leaves the account
   // app for the redirect URI. Wait for the first of the two.
   const createButton = page.getByRole('button', { name: labels.createPasskey });
+  const skipButton = page.getByRole('button', { name: labels.skipPasskey });
   const accountOrigin = new URL(env.issuer).origin;
-  const offer = createButton.waitFor({ state: 'visible', timeout: 30_000 }).then(
+  const offer = skipButton.waitFor({ state: 'visible', timeout: 30_000 }).then(
     () => true,
     () => false,
   );
@@ -95,8 +147,13 @@ export async function answerPasskeyOffer(page: Page, create: boolean): Promise<b
   );
   const offered = await Promise.race([offer, left]);
   if (!offered) return false;
-  if (create) await createButton.click();
-  else await page.getByRole('button', { name: labels.skipPasskey }).click();
+  if (!create) {
+    await skipButton.click();
+    return true;
+  }
+  // Without the WebAuthn API, the offer has no create button.
+  if (!(await createButton.isVisible())) return false;
+  await createButton.click();
   return true;
 }
 
@@ -110,7 +167,12 @@ export async function answerPasskeyOffer(page: Page, create: boolean): Promise<b
  * button.
  */
 export async function signInWithPasskey(page: Page): Promise<void> {
-  await expectSignInScreen(page);
+  // The autofill request can complete before the test sees the field. Then the
+  // browser is back in the app before expectSignInScreen() looks. Thus wait
+  // for the sign-in screen or for the signed-in page of the app (#signed-in).
+  const signedIn = page.locator('#signed-in');
+  await expect(page.getByLabel(labels.identifier).or(signedIn)).toBeVisible({ timeout: 15_000 });
+  if (await signedIn.isVisible()) return;
   const accountOrigin = new URL(env.issuer).origin;
   const leftAccount = page.waitForURL((url) => url.origin !== accountOrigin, { timeout: 45_000 });
   const enabledButton = page
