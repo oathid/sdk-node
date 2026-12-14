@@ -43,7 +43,9 @@ each image, and sends the API paths of that app to `oathid`.
 | `ghcr.io/oathid/admin-ui` | Admin app | 8001 | `/admin/v1` | `OATHID_ADMIN_UPSTREAM` (`oathid:8081`), the admin listener | Private network only |
 
 Do not publish `admin-ui` or the admin listener on the public edge. Each image has the
-tags of the version and `latest`, for `linux/amd64` and `linux/arm64`. The two images
+tags of the version and `latest`, for `linux/amd64` and `linux/arm64`. Each release also
+copies the two images to Docker Hub, as `docker.io/oathid/account-ui` and
+`docker.io/oathid/admin-ui`, with the same digests and tags. The two images
 come from the targets `account-ui` and `admin-ui` of `deploy/ui.Dockerfile`. Each image
 has its own Caddyfile in `deploy/`. To build an image, run this command at the root of
 the repository:
@@ -94,7 +96,7 @@ Thus also set the variable in `admin-ui` when a load balancer is in front of it.
 ### Signatures
 
 The release workflow signs the two images with cosign and a key, by digest, for all
-platforms. The GitHub release also has `checksums.txt` with the SHA-256 checksums of the
+platforms, on `ghcr.io` and on Docker Hub. The GitHub release also has `checksums.txt` with the SHA-256 checksums of the
 package files, its signature `checksums.txt.sig`, and the public key `cosign.pub`. The
 reference copy of the public key is `deploy/cosign.pub`. The signatures are not in the
 public transparency log. Thus you can examine them without access to the internet. Read
@@ -192,10 +194,12 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
 
 ## Packages for npm
 
-Each release publishes `@oathid/theme`, `@oathid/flow` and `@oathid/elements` to GitHub
-Packages, at `https://npm.pkg.github.com`. Each package has its own package page in the
-organization `oathid`, and the page links to this repository. The packages have the
-visibility of this repository. The three packages have the version of the release (record
+Each release publishes `@oathid/theme`, `@oathid/flow` and `@oathid/elements` to
+npmjs.com and to GitHub Packages, at `https://npm.pkg.github.com`. On npmjs.com, each
+version has a provenance attestation.
+
+On GitHub, each package has its own package page in the organization `oathid`, and the
+page links to this repository. The packages have the visibility of this repository. The three packages have the version of the release (record
 0018). Each package ships only `dist/`, `README.md` and `LICENSE`. The apps and the
 workspace root are private.
 
@@ -210,6 +214,20 @@ workspace root are private.
   consumer project, imports each package with `node`, and type-checks a consumer with
   `tsc` (`nodenext` and `bundler`). First it makes sure that the checks find a package
   with an extensionless relative import. `yarn test` also runs it.
+
+### Install from npmjs.com
+
+The packages are public on npmjs.com. A token is not necessary:
+
+```bash
+npm install @oathid/flow @oathid/theme
+```
+
+To examine the provenance attestations of the installed packages, run this command:
+
+```bash
+npm audit signatures
+```
 
 ### Install from GitHub Packages
 
@@ -230,8 +248,14 @@ npmScopes:
     npmAuthToken: "${GITHUB_TOKEN}"
 ```
 
-The packages also have the configuration for a publish to the npm organization `oathid`
-on npmjs.com. That publish is off until the maintainers turn it on.
+### Publish to npmjs.com
+
+The job `npm` of the release workflow publishes the `.tgz` files of the GitHub release
+to npmjs.com with npm trusted publishing (OIDC). The workflow has no npm token. The job
+runs only if the repository variable `NPM_PUBLISH` is `true`. The trusted publisher of
+each package is the workflow `ci.yml` of `oathid/sdk-node`, with the environment
+`release`. A release that starts with `workflow_dispatch` cannot publish to npmjs.com.
+Then publish the `.tgz` files of the release with `npm publish`.
 
 ## Versions
 

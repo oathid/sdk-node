@@ -32,8 +32,17 @@
 #      field "repository" of each package links the page to oathid/sdk-node.
 #      The packages have the visibility of the repository. If this step fails,
 #      the GitHub release has the .tgz files: publish them with npm publish.
-#   7. Publishes the three packages to npm only if the repository variable
-#      NPM_PUBLISH is "true" and the secret NPM_TOKEN exists.
+#   7. The job "npm" publishes the three .tgz files of the GitHub release to
+#      npmjs.com with npm trusted publishing and provenance, only if the
+#      repository variable NPM_PUBLISH is "true". Read the comment of that job.
+#   8. The job "docker-hub" copies the two images to Docker Hub
+#      (docker.io/oathid), with the same digests and tags, and signs them.
+#      Only if the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist. Read
+#      the comment of that job.
+#   The jobs "npm" and "docker-hub" start after the job "release". If one of
+#   them fails, the GitHub release, the images on ghcr.io and the packages on
+#   GitHub Packages exist. Use "Re-run failed jobs" of the CI run. The two jobs
+#   do not do again the work that is done.
 # The only commit of a release on main is the changelog commit (record 0022).
 # The tag is the version: no other file in the repository has it.
 #
@@ -82,8 +91,14 @@ jobs:
     # The environment "release" holds RELEASE_DEPLOY_KEY and the cosign secrets.
     # Only the branch main can use it.
     environment: release
-    env:
-      NPM_ENABLED: ${{ vars.NPM_PUBLISH == 'true' && secrets.NPM_TOKEN != '' }}
+    # For the jobs "npm" and "docker-hub".
+    outputs:
+      release: ${{ steps.push.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
+      number: ${{ steps.version.outputs.number }}
+      signed: ${{ steps.sign.outputs.enabled }}
+      images: ${{ steps.images.outputs.images }}
+      tags: ${{ steps.images.outputs.tags }}
     steps:
       # A manual run (workflow_dispatch) releases only the branch main, and only a
       # commit whose CI run on main ended with success. CI calls this workflow
@@ -326,10 +341,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push the UI images
+        id: images
         if: steps.push.outputs.release == 'true'
         env:
           NUMBER: ${{ steps.version.outputs.number }}
         run: |
+          # The tags of each image. The job "docker-hub" gives the same tags
+          # on Docker Hub.
+          tags="$NUMBER latest"
           # One target of deploy/ui.Dockerfile for each image. The metadata
           # file gives the digest of the pushed image index.
           # The step "Set the version, build and pack the packages" built the
@@ -347,14 +366,29 @@ jobs:
             mkdir -p "$ctx/src/apps/$app"
             cp -R "apps/$app/dist" "$ctx/src/apps/$app/dist"
           done
+          images=""
           for image in account-ui admin-ui; do
+            tag_args=""
+            for tag in $tags; do
+              tag_args="$tag_args -t ghcr.io/oathid/$image:$tag"
+            done
+            # shellcheck disable=SC2086 # $tag_args is a list of flags.
             docker buildx build --platform linux/amd64,linux/arm64 \
               --build-context build="$ctx" \
               -f deploy/ui.Dockerfile --target "$image" --build-arg "VERSION=$NUMBER" \
-              -t "ghcr.io/oathid/$image:$NUMBER" -t "ghcr.io/oathid/$image:latest" \
+              $tag_args \
               --metadata-file "$RUNNER_TEMP/$image.metadata.json" \
               --push .
+            digest=$(jq -r '."containerimage.digest" // empty' "$RUNNER_TEMP/$image.metadata.json")
+            if ! printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+              echo "::error::The metadata of $image has no image digest."
+              exit 1
+            fi
+            images="$images $image@$digest"
           done
+          # Example: "account-ui@sha256:<hex> admin-ui@sha256:<hex>".
+          echo "images=${images# }" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
       - name: Sign the UI images
         if: steps.push.outputs.release == 'true' && steps.sign.outputs.enabled == 'true'
         env:
@@ -437,18 +471,244 @@ jobs:
             npm publish "$file" --registry https://npm.pkg.github.com \
               --access restricted --tag "$tag"
           done
-      - name: Publish to npm (off by default)
-        if: steps.push.outputs.release == 'true'
+
+  # Publishes the three .tgz files of the GitHub release to npmjs.com. The job
+  # uses npm trusted publishing (https://docs.npmjs.com/trusted-publishers): npm
+  # gets a short-lived token for each package with the OIDC token of this job.
+  # The workflow has no npm token. Only this job has id-token: write.
+  # The job runs only if the repository variable NPM_PUBLISH is "true". Set it
+  # only after each package exists on npmjs.com with a trusted publisher:
+  #   Organization: oathid, Repository: sdk-node, Workflow filename: ci.yml,
+  #   Environment name: release.
+  # The workflow filename is ci.yml, because CI calls this workflow
+  # (workflow_call), and npm examines the name of the calling workflow. Thus a
+  # run of this workflow with workflow_dispatch cannot publish to npmjs.com.
+  # Then publish the .tgz files of the release with npm publish.
+  # npm makes a provenance attestation for each package. The tag is latest, or
+  # next for a version with a hyphen, as on GitHub Packages. The job does not
+  # publish a version that npmjs.com has. Thus "Re-run failed jobs" publishes
+  # only the remaining packages.
+  npm:
+    name: Publish to npmjs.com
+    needs: release
+    if: needs.release.outputs.release == 'true' && vars.NPM_PUBLISH == 'true'
+    runs-on: ubuntu-24.04
+    # The trusted publisher of each package names this environment.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Only .nvmrc is necessary.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
+      # No registry-url: npm must not read a token from an .npmrc file.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Download and examine the package files
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
         run: |
-          if [ "$NPM_ENABLED" != true ]; then
-            echo "::notice::npm publish is off: the variable NPM_PUBLISH is not \"true\", or the secret NPM_TOKEN is not set."
-            exit 0
+          dir="$RUNNER_TEMP/npm"
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
+            --pattern '*.tgz' --pattern checksums.txt
+          cd "$dir"
+          sha256sum --strict -c checksums.txt
+      - name: Publish to npmjs.com
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          NUMBER: ${{ needs.release.outputs.number }}
+          REGISTRY: https://registry.npmjs.org
+        run: |
+          # npm 11.5.1 is the first version with trusted publishing.
+          min=11.5.1
+          npm_version=$(npm --version)
+          if [ "$(printf '%s\n%s\n' "$min" "$npm_version" | sort -V | head -n 1)" != "$min" ]; then
+            echo "::error::npm $npm_version cannot use trusted publishing. npm $min or a newer version is necessary."
+            exit 1
           fi
           tag=latest
-          case "$VERSION" in v0.* | *-*) tag=next ;; esac
+          case "$VERSION" in *-*) tag=next ;; esac
+          published=""
           for pkg in $PACKAGES; do
-            .github/scripts/hooks/yarn.sh workspace "$pkg" npm publish --access public --tag "$tag"
+            file="$RUNNER_TEMP/npm/$(echo "$pkg" | tr -d '@' | tr '/' '-')-$NUMBER.tgz"
+            if [ ! -f "$file" ]; then
+              echo "::error::The release $VERSION has no file $(basename "$file")."
+              exit 1
+            fi
+            # npm view gives nothing for a version that does not exist, and an
+            # error for a package that does not exist.
+            existing=$(npm view "$pkg@$NUMBER" version --registry "$REGISTRY" --prefer-online 2> /dev/null || true)
+            if [ "$existing" = "$NUMBER" ]; then
+              echo "::notice::npmjs.com has $pkg@$NUMBER. The job does not publish it again."
+              continue
+            fi
+            if ! npm publish "$file" --registry "$REGISTRY" --access public --tag "$tag" --provenance; then
+              echo "::error::npm cannot publish $pkg@$NUMBER to npmjs.com. Make sure that the package exists on npmjs.com and has the trusted publisher oathid/sdk-node, ci.yml, environment release (read the comment of this job)."
+              exit 1
+            fi
+            published="$published $pkg"
+          done
+          # Each published version must show a provenance attestation. The
+          # registry can show a new version after some seconds.
+          for pkg in $published; do
+            found=""
+            for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+              found=$(npm view "$pkg@$NUMBER" dist.attestations.provenance.predicateType \
+                --registry "$REGISTRY" --prefer-online 2> /dev/null || true)
+              [ -z "$found" ] || break
+              echo "npmjs.com does not show $pkg@$NUMBER with provenance yet (attempt $attempt)."
+              sleep 10
+            done
+            if [ "$found" != "https://slsa.dev/provenance/v1" ]; then
+              echo "::error::npmjs.com shows no provenance attestation for $pkg@$NUMBER."
+              exit 1
+            fi
+            echo "Published $pkg@$NUMBER with provenance: https://www.npmjs.com/package/$pkg/v/$NUMBER"
+          done
+
+  # Copies the two images to Docker Hub, docker.io/oathid/account-ui and
+  # docker.io/oathid/admin-ui. The job copies each image index by digest from
+  # ghcr.io: one build, two registries, the same digest. Then it signs each
+  # Docker Hub image with cosign (the index and each manifest of the index, as
+  # on ghcr.io), and examines the signature with the cosign.pub of the release.
+  # The job runs its steps only if the secrets DOCKERHUB_USERNAME and
+  # DOCKERHUB_TOKEN of the environment "release" exist: a Docker Hub user that
+  # can push to the namespace oathid, and its access token with the
+  # permission "Read & Write". Without the two secrets, the job ends with a
+  # notice. With only one of them, it fails.
+  # The job copies the tag latest only if ghcr.io/oathid/<image>:latest has the
+  # digest of this release. Thus a run of an earlier release does not move
+  # latest back.
+  docker-hub:
+    name: Copy the UI images to Docker Hub
+    needs: release
+    if: needs.release.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    # It holds the Docker Hub secrets and the cosign secrets.
+    environment: release
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Docker Hub mode
+        id: mode
+        env:
+          # Step level, thus the secrets of the environment "release" apply.
+          HAS_USERNAME: ${{ secrets.DOCKERHUB_USERNAME != '' }}
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+          SIGNED: ${{ needs.release.outputs.signed }}
+        run: |
+          case "$HAS_USERNAME:$HAS_TOKEN" in
+            true:true) ;;
+            false:false)
+              echo "::notice::The secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not set. The images are not copied to Docker Hub."
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            *)
+              echo "::error::Only one of the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN is set. Set the two secrets, or remove the two secrets."
+              exit 1
+              ;;
+          esac
+          if [ "$SIGNED" != true ]; then
+            echo "::warning::The release is not signed. The images on Docker Hub get no signatures."
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.mode.outputs.enabled == 'true'
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.mode.outputs.enabled == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # No registry: the default registry is Docker Hub.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.mode.outputs.enabled == 'true'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Copy the images to Docker Hub
+        if: steps.mode.outputs.enabled == 'true'
+        env:
+          NUMBER: ${{ needs.release.outputs.number }}
+          IMAGES: ${{ needs.release.outputs.images }}
+          TAGS: ${{ needs.release.outputs.tags }}
+        run: |
+          if [ -z "$IMAGES" ] || [ -z "$TAGS" ]; then
+            echo "::error::The job release gave no images or no tags."
+            exit 1
+          fi
+          for ref in $IMAGES; do
+            image=${ref%%@*}
+            digest=${ref#*@}
+            if ! printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+              echo "::error::$ref has no valid digest."
+              exit 1
+            fi
+            tag_args=""
+            copied=""
+            for tag in $TAGS; do
+              current=$(docker buildx imagetools inspect "ghcr.io/oathid/$image:$tag" --format '{{.Manifest.Digest}}')
+              if [ "$current" = "$digest" ]; then
+                tag_args="$tag_args --tag docker.io/oathid/$image:$tag"
+                copied="$copied $tag"
+              elif [ "$tag" = "$NUMBER" ]; then
+                echo "::error::ghcr.io/oathid/$image:$tag has the digest $current, not $digest."
+                exit 1
+              else
+                echo "::notice::ghcr.io/oathid/$image:$tag has the digest $current of a more recent release. The job does not copy the tag $tag."
+              fi
+            done
+            # With one source that is an image index, imagetools create makes
+            # a "carbon copy" in the other registry, thus the digest does not
+            # change (https://docs.docker.com/build/ci/github-actions/copy-image-registries/).
+            # The check after the copy makes sure of it.
+            # shellcheck disable=SC2086 # $tag_args is a list of flags.
+            docker buildx imagetools create $tag_args "ghcr.io/oathid/$image@$digest"
+            for tag in $copied; do
+              current=$(docker buildx imagetools inspect "docker.io/oathid/$image:$tag" --format '{{.Manifest.Digest}}')
+              if [ "$current" != "$digest" ]; then
+                echo "::error::docker.io/oathid/$image:$tag has the digest $current, not $digest."
+                exit 1
+              fi
+              echo "Copied ghcr.io/oathid/$image@$digest to docker.io/oathid/$image:$tag"
+            done
+          done
+      - name: Sign and examine the images on Docker Hub
+        if: steps.mode.outputs.enabled == 'true' && needs.release.outputs.signed == 'true'
+        env:
+          # The same cosign binary as in the job release.
+          COSIGN_VERSION: v2.6.6
+          COSIGN_SHA256: 5fa3aa8eb78b8bdb29f129ee080a7581b411fa2240e270174f8b0ce18ef78905
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+          IMAGES: ${{ needs.release.outputs.images }}
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          curl -fsSL --retry 3 -o "$bin/cosign" \
+            "https://github.com/sigstore/cosign/releases/download/$COSIGN_VERSION/cosign-linux-amd64"
+          echo "$COSIGN_SHA256  $bin/cosign" | sha256sum -c -
+          chmod +x "$bin/cosign"
+          # The public key of the release, as the users get it. The job
+          # release made sure that it is the key of COSIGN_PRIVATE_KEY.
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/key" \
+            --pattern cosign.pub
+          # Sign by digest, never by tag. Cosign pushes each signature to the
+          # tag sha256-<hex>.sig of the same Docker Hub repository.
+          for ref in $IMAGES; do
+            "$bin/cosign" sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
+              "docker.io/oathid/$ref"
+            "$bin/cosign" verify --key "$RUNNER_TEMP/key/cosign.pub" --insecure-ignore-tlog=true \
+              "docker.io/oathid/$ref" > /dev/null
+            echo "Signed and verified docker.io/oathid/$ref"
           done
