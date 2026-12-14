@@ -745,6 +745,12 @@ input[type='checkbox'] {
     color: LinkText;
   }
 
+  /* The hover colors of the buttons are not system colors. Keep ButtonFace, else the text has too little contrast. */
+  .button-primary:hover,
+  .button-secondary:hover {
+    background: ButtonFace;
+  }
+
   .button:disabled {
     border-color: GrayText;
     color: GrayText;

@@ -15,7 +15,7 @@ import {
   type Role,
 } from './admin-roles-fixtures';
 import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
-import { pressTab } from './browsers';
+import { emulateForcedColors, pressTab } from './browsers';
 import { describeScreenGates } from './screen-gates';
 
 // The admin app shows only the actions that the role of the API key can do
@@ -404,6 +404,15 @@ test.describe('the credential of the session', () => {
     await expect(page.getByRole('link', { name: 'Create tenant' })).toBeVisible();
     await expect(page.getByRole('banner').locator('.principal')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  });
+
+  test('a hovered button keeps its contrast in the forced-colors mode', async ({ page }) => {
+    await emulateForcedColors(page);
+    await signIn(page);
+    await mockRolesApi(page, principal('support_agent'));
+    await go(page, '#/tenants');
+    await page.getByRole('button', { name: 'Open tenant' }).hover();
+    await expectNoAxeViolations(page);
   });
 
   test('an unknown role shows its value, and gets no action', async ({ page }) => {
