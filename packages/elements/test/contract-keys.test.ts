@@ -3,7 +3,7 @@ import { DEFAULT_TEXTS } from '../src/i18n';
 
 /*
  * The label and message keys of the Flow API contract, with the English texts of the server:
- * release 0.1 and Preview 2 (oathid/oathid internal/flow, and the Preview 2 flow contract for the
+ * release 0.1, Preview 2 and Preview 3 (oathid/oathid internal/flow, and the Preview 2 flow contract for the
  * logout flow). The server sends the English text with each label. The UI shows DEFAULT_TEXTS for a
  * label without a text, and translators start from DEFAULT_TEXTS. Thus each key must have a
  * default text with the same placeholders. Add each new key of the contract to this list.
@@ -86,6 +86,30 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'success.credential_removed': 'The credential is removed.',
   'success.email_changed': 'The email address is changed.',
   'success.profile_saved': 'The profile is saved.',
+  /* The passwords and the SMS codes (Preview 3, part A). */
+  'button.password': 'Sign in with a password',
+  'button.password_change': 'Change the password',
+  'button.password_register': 'Register with a password',
+  'button.password_set': 'Set a password',
+  'button.password_show': 'Show the password',
+  'button.sign_in': 'Sign in',
+  'button.sms_code': 'Text me a code',
+  'error.identifier_any_invalid': 'Enter a valid email address or phone number.',
+  'error.password_breached': 'This password is in a list of breached passwords. Use a different password.',
+  'error.password_identifier': 'Do not use your email address or phone number in the password.',
+  'error.password_invalid': 'The identifier or the password is not correct.',
+  'error.password_length': 'Use {min} to {max} characters.',
+  'error.phone_country': 'You cannot use a phone number from this country.',
+  'error.phone_invalid': 'Enter the phone number in the international format, for example +44 20 7946 0000.',
+  'error.sign_in_unavailable': 'You cannot sign in at this time. Try again later.',
+  'field.identifier_any': 'Email address or phone number',
+  'field.identifier_phone': 'Phone number',
+  'field.new_password': 'New password',
+  'field.password': 'Password',
+  'hint.identifier_phone': 'Use the international format, for example +44 20 7946 0000.',
+  'hint.password_length': 'Use {min} to {max} characters.',
+  'link.forgot_password': 'Forgot your password?',
+  'success.password_saved': 'The password is saved.',
 };
 
 /*
