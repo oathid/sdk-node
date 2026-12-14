@@ -22,12 +22,15 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.code_invalid': 'The code is not correct.',
   'error.code_expired': 'The code expired. Ask for a new code.',
   'error.resend_limit': 'You cannot get a new code now. Try again later.',
+  /* The wait before a new code for one identifier (oathid/oathid#14). The context has `minutes`. */
+  'error.code_wait': 'Wait {minutes} minutes before you ask for a new code.',
   'error.passkey_invalid': 'The passkey is not valid. Try again.',
   'error.registration_failed': 'The registration failed. Try again later.',
   'error.registration_denied': 'The registration is not permitted.',
+  'error.token_denied': 'The token issue is not permitted.',
   /* The label keys of the image and redirect nodes (Flow API 1.0). */
   'image.default': 'Image from the server',
-  'image.totp_qr': 'QR code for your authenticator app',
+  'image.totp_qr': 'QR code with the key for the authenticator app',
   'label.totp_secret': 'Setup key',
   'button.redirect': 'Continue with {provider}',
   /* The keys of the consent step of a third-party client (Flow API, Preview 2). */
@@ -50,6 +53,7 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'field.totp_code': 'Code from the authenticator app',
   'info.recovery_codes': 'Keep these recovery codes in a safe place. Each code works one time.',
   'button.recovery_codes_saved': 'I saved the codes',
+  'info.recovery_codes_shown': 'OathID showed the codes one time. If you did not save them, make new codes.',
   'info.step_up': 'Confirm that it is you to continue.',
   'button.back_to_app': 'Back to the app',
   'button.cancel': 'Cancel',

@@ -101,7 +101,7 @@ describe('image node', () => {
 
   it('gives a text alternative from the key of the node name if the label is missing', () => {
     const root = renderStep([imageNode({ label: undefined })]);
-    expect(root.querySelector('img')!.getAttribute('alt')).toBe('QR code for your authenticator app');
+    expect(root.querySelector('img')!.getAttribute('alt')).toBe('QR code with the key for the authenticator app');
   });
 
   it('gives a default text alternative, not a key, for an unknown node name without a label', () => {
