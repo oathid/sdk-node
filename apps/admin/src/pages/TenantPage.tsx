@@ -47,6 +47,12 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
               <li>
                 <a href={routeHref({ name: 'audit-events', tenantId })}>{t('nav.auditEvents')}</a>
               </li>
+              <li>
+                <a href={routeHref({ name: 'schemas', tenantId })}>{t('nav.schemas')}</a>
+              </li>
+              <li>
+                <a href={routeHref({ name: 'signing-keys', tenantId })}>{t('nav.signingKeys')}</a>
+              </li>
               {/* The configuration resources (oathid/sdk-node#14, part A). */}
               <li>
                 <a href={routeHref({ name: 'themes', tenantId })}>{t('nav.themes')}</a>

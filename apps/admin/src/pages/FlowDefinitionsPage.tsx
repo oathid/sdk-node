@@ -47,9 +47,7 @@ export function FlowDefinitionsPage({ tenantId }: { tenantId: string }) {
       {state.status === 'loading' && <Loading>{t('flowDefinitions.loading')}</Loading>}
       {state.status === 'error' && <ErrorAlert error={state.error} heading={t('flowDefinitions.error')} />}
       {state.status === 'ok' && (
-        <div className="table-scroll">
-          <DataTable caption={t('flowDefinitions.caption')} columns={columns} items={state.data} rowKey={(row) => row.type} />
-        </div>
+        <DataTable caption={t('flowDefinitions.caption')} columns={columns} items={state.data} rowKey={(row) => row.type} scrollable />
       )}
     </>
   );

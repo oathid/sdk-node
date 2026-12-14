@@ -15,6 +15,12 @@ export type Route =
   | { name: 'identity-new'; tenantId: string }
   | { name: 'identity'; tenantId: string; identityId: string }
   | { name: 'audit-events'; tenantId: string }
+  | { name: 'schemas'; tenantId: string }
+  | { name: 'schema-new'; tenantId: string }
+  | { name: 'schema'; tenantId: string; schemaId: string }
+  | { name: 'signing-keys'; tenantId: string }
+  | { name: 'api-keys' }
+  | { name: 'api-key-new' }
   | { name: 'not-found' }
   // The configuration resources (oathid/sdk-node#14, part A).
   | { name: 'themes'; tenantId: string }
@@ -45,6 +51,8 @@ export function parseHash(hash: string): Route {
   if (parts.some((p) => p === null || p === '')) return { name: 'not-found' };
   const [a, t, b, c, extra] = parts as string[];
   if (a === 'sign-in' && t === undefined) return { name: 'sign-in' };
+  if (a === 'api-keys' && t === undefined) return { name: 'api-keys' };
+  if (a === 'api-keys' && t === 'new' && b === undefined) return { name: 'api-key-new' };
   if (a !== 'tenants') return { name: 'not-found' };
   if (t === undefined) return { name: 'tenants' };
   if (t === 'new' && b === undefined) return { name: 'tenant-new' };
@@ -61,6 +69,12 @@ export function parseHash(hash: string): Route {
     return { name: 'identity', tenantId: t, identityId: c };
   }
   if (b === 'audit-events' && c === undefined) return { name: 'audit-events', tenantId: t };
+  if (b === 'schemas') {
+    if (c === undefined) return { name: 'schemas', tenantId: t };
+    if (c === 'new') return { name: 'schema-new', tenantId: t };
+    return { name: 'schema', tenantId: t, schemaId: c };
+  }
+  if (b === 'keys' && c === undefined) return { name: 'signing-keys', tenantId: t };
   // The configuration resources (oathid/sdk-node#14, part A).
   if (b === 'themes') {
     if (c === undefined) return { name: 'themes', tenantId: t };
@@ -107,6 +121,18 @@ export function routeHref(route: Route): string {
       return `#/tenants/${e(route.tenantId)}/identities/${e(route.identityId)}`;
     case 'audit-events':
       return `#/tenants/${e(route.tenantId)}/audit-events`;
+    case 'schemas':
+      return `#/tenants/${e(route.tenantId)}/schemas`;
+    case 'schema-new':
+      return `#/tenants/${e(route.tenantId)}/schemas/new`;
+    case 'schema':
+      return `#/tenants/${e(route.tenantId)}/schemas/${e(route.schemaId)}`;
+    case 'signing-keys':
+      return `#/tenants/${e(route.tenantId)}/keys`;
+    case 'api-keys':
+      return '#/api-keys';
+    case 'api-key-new':
+      return '#/api-keys/new';
     case 'not-found':
       return '#/not-found';
     // The configuration resources (oathid/sdk-node#14, part A).

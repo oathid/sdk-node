@@ -199,6 +199,59 @@ export interface ListQuery {
   [filter: string]: string | undefined;
 }
 
+/** An identity schema. A schema does not change after its creation. */
+export interface IdentitySchema extends ApiObject {
+  id: string;
+  name: string;
+  /** A JSON Schema (draft 2020-12) for the traits. */
+  schema: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface IdentitySchemaCreate {
+  /** Optional. The API makes an ID if the request has none. */
+  id?: string;
+  name: string;
+  schema: Record<string, unknown>;
+}
+
+export type SigningKeyState = 'next' | 'current' | 'previous' | 'retired';
+
+/** A signing key of a tenant. The API never sends the private key. */
+export interface SigningKey extends ApiObject {
+  kid: string;
+  alg: 'RS256' | 'ES256';
+  state: SigningKeyState;
+  created_at: string;
+  activated_at?: string | null;
+  public_jwk: Record<string, unknown>;
+}
+
+export type ApiKeyRole = 'owner' | 'tenant_admin' | 'support_agent' | 'auditor';
+
+/** An API key of the Admin API. The list never has the secret part. */
+export interface ApiKey extends ApiObject {
+  id: string;
+  name: string;
+  role: ApiKeyRole;
+  /** The assigned tenants. Empty for the role owner, and for access to all tenants. */
+  tenant_ids: string[];
+  created_at: string;
+  last_used_at?: string | null;
+  revoked_at?: string | null;
+}
+
+/** The create response. The API shows the key one time only. */
+export interface ApiKeyWithSecret extends ApiKey {
+  key: string;
+}
+
+export interface ApiKeyCreate {
+  name: string;
+  role: ApiKeyRole;
+  tenant_ids?: string[];
+}
+
 // The configuration resources of a tenant (oathid/sdk-node#14, part A): themes, the risk
 // policy, flow definitions and webhooks. Each read gives an ETag, and each update sends If-Match.
 

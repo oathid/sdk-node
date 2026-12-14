@@ -44,9 +44,7 @@ export function ThemesPage({ tenantId }: { tenantId: string }) {
         <ButtonLink to={{ name: 'theme-new', tenantId }}>{t('themes.create')}</ButtonLink>
       </div>
       <p className="lead">{t('themes.lead')}</p>
-      <div className="table-scroll">
-        <PagedTable list={list} caption={t('themes.caption')} columns={columns} rowKey={(theme) => theme.id} texts="themes" />
-      </div>
+      <PagedTable list={list} caption={t('themes.caption')} columns={columns} rowKey={(theme) => theme.id} texts="themes" scrollable />
     </>
   );
 }

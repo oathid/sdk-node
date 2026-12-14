@@ -37,9 +37,7 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
         <ButtonLink to={{ name: 'webhook-new', tenantId }}>{t('webhooks.create')}</ButtonLink>
       </div>
       <p className="lead">{t('webhooks.lead')}</p>
-      <div className="table-scroll">
-        <PagedTable list={list} caption={t('webhooks.caption')} columns={columns} rowKey={(hook) => hook.id} texts="webhooks" />
-      </div>
+      <PagedTable list={list} caption={t('webhooks.caption')} columns={columns} rowKey={(hook) => hook.id} texts="webhooks" scrollable />
     </>
   );
 }
