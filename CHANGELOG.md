@@ -19,6 +19,16 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   not in the public transparency log. Thus a site without access to the internet can
   examine them. Read `docs/how-to/verify-signatures.md`.
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- The account app and `@oathid/elements` show the consent step of a third-party client.
+  The screen shows the name of the client, the requested scopes as one list and the
+  buttons "Allow" and "Deny". It also shows the legal links of the theme. In a language
+  other than English, the texts of the standard scopes come from the translation files.
+  A scope of a tenant without a key in the files shows the text of the server. "Deny" sends only its value and the hidden inputs.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
@@ -63,7 +73,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/oathid/sdk-node/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/oathid/sdk-node/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/oathid/sdk-node/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/oathid/sdk-node/releases/tag/v0.1.0

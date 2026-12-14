@@ -121,7 +121,13 @@ export interface RedirectProvider {
   [extra: string]: unknown;
 }
 
-/** A link to an upstream provider, for social sign-in. A GET of `url` starts the sign-in at the provider. */
+/**
+ * A link to an upstream provider, for social sign-in. A GET of `url` starts the sign-in at the provider.
+ *
+ * This type is hand-written. The Flow API of Preview 2 does not have the node type, and the
+ * server does not send it before the social sign-in of Preview 3. Issue oathid/sdk-node#38
+ * aligns this type and `RedirectProvider` with the generated type of the Preview 3 contract.
+ */
 export interface RedirectNode extends NodeBase {
   type: 'redirect';
   name: string;
