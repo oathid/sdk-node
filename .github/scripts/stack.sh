@@ -17,6 +17,12 @@ compose="docker compose -f deploy/compose.yaml"
 
 case "${1:-}" in
   start)
+    # One start for each job: a second start must not remove the files of a
+    # start that still runs.
+    if [ -f "$dir/log" ] && [ ! -f "$dir/status" ]; then
+      echo "stack.sh: a start of the stack still runs. Run \"stack.sh wait\" first." >&2
+      exit 1
+    fi
     rm -rf "$dir"
     mkdir -p "$dir"
     # The background shell must not keep the output of the step open, thus
