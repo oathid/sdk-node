@@ -6,13 +6,23 @@ import type {
   ClientCreate,
   ClientWithSecret,
   Credential,
+  FlowDefinition,
+  FlowDefinitionUpdate,
   Identity,
   IdentityCreate,
   ListResponse,
   ProblemDetails,
+  RiskPolicy,
+  RiskPolicyWrite,
   Session,
   Tenant,
   TenantCreate,
+  Theme,
+  ThemeWrite,
+  Webhook,
+  WebhookCreate,
+  WebhookUpdate,
+  WebhookWithSecret,
 } from './types';
 import type {
   ApiKey,
@@ -54,6 +64,14 @@ export const fromServer = {
   apiKey: (v: AdminApi.ApiKey): ApiKey => v,
   apiKeyWithSecret: (v: AdminApi.ApiKeyWithSecret): ApiKeyWithSecret => v,
   apiKeyList: (v: AdminApi.ApiKeyList): ListResponse<ApiKey> => v,
+  // The configuration resources (oathid/sdk-node#14, part A).
+  theme: (v: AdminApi.Theme): Theme => v,
+  themeList: (v: AdminApi.ThemeList): ListResponse<Theme> => v,
+  riskPolicy: (v: AdminApi.RiskPolicy): RiskPolicy => v,
+  flowDefinition: (v: AdminApi.FlowDefinition): FlowDefinition => v,
+  webhook: (v: AdminApi.Webhook): Webhook => v,
+  webhookWithSecret: (v: AdminApi.WebhookWithSecret): WebhookWithSecret => v,
+  webhookList: (v: AdminApi.WebhookList): ListResponse<Webhook> => v,
 };
 
 export const toServer = {
@@ -62,4 +80,11 @@ export const toServer = {
   identityCreate: (v: IdentityCreate): AdminApi.IdentityCreate => v,
   identitySchemaCreate: (v: IdentitySchemaCreate): AdminApi.IdentitySchemaCreate => v,
   apiKeyCreate: (v: ApiKeyCreate): AdminApi.ApiKeyCreate => v,
+  // The configuration resources (oathid/sdk-node#14, part A). A theme update is a JSON
+  // Merge Patch: the result of the patch is a ThemeWrite.
+  themeWrite: (v: ThemeWrite): AdminApi.ThemeWrite => v,
+  riskPolicyWrite: (v: RiskPolicyWrite): AdminApi.RiskPolicy => v,
+  flowDefinitionUpdate: (v: FlowDefinitionUpdate): AdminApi.FlowDefinitionUpdate => v,
+  webhookCreate: (v: WebhookCreate): AdminApi.WebhookCreate => v,
+  webhookUpdate: (v: WebhookUpdate): AdminApi.WebhookUpdate => v,
 };

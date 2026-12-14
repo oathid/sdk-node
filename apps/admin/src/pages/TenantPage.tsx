@@ -53,6 +53,19 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
               <li>
                 <RouteLink to={{ name: 'signing-keys', tenantId }}>{t('nav.signingKeys')}</RouteLink>
               </li>
+              {/* The configuration resources (oathid/sdk-node#14, part A). */}
+              <li>
+                <RouteLink to={{ name: 'themes', tenantId }}>{t('nav.themes')}</RouteLink>
+              </li>
+              <li>
+                <RouteLink to={{ name: 'risk-policy', tenantId }}>{t('nav.riskPolicy')}</RouteLink>
+              </li>
+              <li>
+                <RouteLink to={{ name: 'flow-definitions', tenantId }}>{t('nav.flowDefinitions')}</RouteLink>
+              </li>
+              <li>
+                <RouteLink to={{ name: 'webhooks', tenantId }}>{t('nav.webhooks')}</RouteLink>
+              </li>
             </ul>
           </section>
           <OtherFields fields={unknownFields(tenant, KNOWN)} />

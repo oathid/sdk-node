@@ -29,6 +29,16 @@ export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly Operati
   'signing-keys': ['listKeys'],
   'api-keys': ['listApiKeys'],
   'api-key-new': ['createApiKey'],
+  themes: ['listThemes'],
+  'theme-new': ['createTheme'],
+  theme: ['getTheme'],
+  'risk-policy': ['getRiskPolicy'],
+  // The page reads the definition of each flow type.
+  'flow-definitions': ['getFlowDefinition'],
+  'flow-definition': ['getFlowDefinition'],
+  webhooks: ['listWebhooks'],
+  'webhook-new': ['createWebhook'],
+  webhook: ['getWebhook'],
   'not-found': [],
 };
 

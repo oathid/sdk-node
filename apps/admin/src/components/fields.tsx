@@ -55,10 +55,12 @@ interface TextFieldProps {
   autoComplete?: string;
   spellCheck?: boolean;
   inputRef?: Ref<HTMLInputElement>;
+  /** The virtual keyboard, for example "numeric" for a whole number. */
+  inputMode?: 'text' | 'numeric' | 'url';
 }
 
 export function TextField(props: TextFieldProps) {
-  const { id, label, value, onChange, type = 'text', required, hint, error, autoComplete, spellCheck, inputRef } = props;
+  const { id, label, value, onChange, type = 'text', required, hint, error, autoComplete, spellCheck, inputRef, inputMode } = props;
   return (
     <FieldShell id={id} label={label} required={required} hint={hint} error={error}>
       <input
@@ -73,6 +75,7 @@ export function TextField(props: TextFieldProps) {
         aria-describedby={describedBy(id, hint, error)}
         autoComplete={autoComplete}
         spellCheck={spellCheck}
+        inputMode={inputMode}
       />
     </FieldShell>
   );

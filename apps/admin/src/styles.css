@@ -931,3 +931,254 @@ input[type='checkbox'] {
     color: GrayText;
   }
 }
+
+/* The configuration resources (oathid/sdk-node#14, part A): themes, the risk policy, flow definitions and webhooks. */
+.form-wide {
+  max-width: 52rem;
+}
+
+.field-group {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  min-inline-size: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.field-group legend {
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+
+.field-group.field-invalid {
+  border: 2px solid var(--color-error);
+}
+
+.field-group .field:last-child {
+  margin-bottom: 0;
+}
+
+.color-set {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  min-inline-size: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.color-set legend {
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0 1rem;
+}
+
+.color-field label span {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+}
+
+.color-input {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.color-input input {
+  min-width: 0;
+}
+
+.swatch {
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: 4px;
+}
+
+.check-list li + li {
+  margin-block-start: 0.5rem;
+}
+
+.check-list label {
+  font-weight: 400;
+}
+
+.method-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.method-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.method-check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.method-move {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.button-small {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.button-danger {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: var(--color-bg);
+}
+
+.danger-zone {
+  margin-block-start: 2.5rem;
+  padding-block-start: 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.confirm-question {
+  font-weight: 600;
+}
+
+/* The theme preview. Its colors come from the tokens of the form, not from the colors of the admin app. */
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.preview {
+  margin: 0;
+}
+
+.preview figcaption {
+  margin-block-end: 0.5rem;
+  font-weight: 600;
+}
+
+.preview-blocked {
+  padding: 1rem;
+  border: 2px dashed var(--color-control-border);
+  border-radius: 8px;
+}
+
+.preview-blocked p {
+  margin: 0 0 0.5rem;
+}
+
+.preview-page {
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--oathid-color-background);
+  color: var(--oathid-color-text);
+  font-family: var(--oathid-font-family);
+}
+
+.preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--oathid-color-border-subtle);
+  border-radius: var(--oathid-radius);
+  background: var(--oathid-color-surface);
+  color: var(--oathid-color-text);
+}
+
+.preview-card p {
+  margin: 0;
+}
+
+.preview-logo {
+  align-self: flex-start;
+  max-block-size: 2rem;
+  max-inline-size: 100%;
+}
+
+.preview-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.preview-muted {
+  color: var(--oathid-color-muted);
+}
+
+.preview-label {
+  font-weight: 600;
+}
+
+.preview-input {
+  display: block;
+  block-size: 2.5rem;
+  border: 1px solid var(--oathid-color-border);
+  border-radius: var(--oathid-radius);
+  background: var(--oathid-color-surface);
+}
+
+.preview-error {
+  padding: 0.5rem;
+  border-radius: var(--oathid-radius);
+  background: var(--oathid-color-error-surface);
+  color: var(--oathid-color-error);
+}
+
+.preview-button {
+  padding: 0.5rem 1rem;
+  border-radius: var(--oathid-radius);
+  background: var(--oathid-color-primary);
+  color: var(--oathid-color-primary-contrast);
+  font-weight: 600;
+  text-align: center;
+}
+
+.preview-link,
+.preview-page-link {
+  color: var(--oathid-color-primary);
+  text-decoration: underline;
+}
+
+.preview-success {
+  padding: 0.5rem;
+  border-radius: var(--oathid-radius);
+  background: var(--oathid-color-success-surface);
+  color: var(--oathid-color-success);
+}
+
+.preview-footer {
+  margin: 0.75rem 0 0;
+  color: var(--oathid-color-muted);
+}
+
+@media (forced-colors: active) {
+  .field-group,
+  .color-set,
+  .preview-blocked {
+    border-color: CanvasText;
+  }
+
+  /* The preview and the swatches show the colors of the theme. Each text pair of the preview has the contrast of WCAG 2.2 level AA. */
+  .swatch,
+  .preview-page {
+    forced-color-adjust: none;
+  }
+}
