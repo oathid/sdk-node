@@ -10,10 +10,11 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | A standard OIDC client library (openid-client) signs in | `yarn workspace @oathid/e2e e2e:oidc` | `specs/oidc-client.spec.ts` |
 | axe-core finds no WCAG 2.2 AA violation on each screen of the account app | `yarn workspace @oathid/e2e e2e:a11y` | `specs/a11y.spec.ts` |
 | The traceparent of the account app gets to the server log, and the log has no email address | `yarn workspace @oathid/e2e e2e:trace` | `specs/trace.spec.ts` |
+| A third-party client gets a code after the consent, and `access_denied` after a denied consent. It runs only with `OATHID_E2E_PREVIEW2` | `yarn workspace @oathid/e2e e2e:consent` | `specs/consent.spec.ts` |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` |
 
-`yarn workspace @oathid/e2e e2e` runs the six Playwright gates in this sequence. The
+`yarn workspace @oathid/e2e e2e` runs the seven Playwright gates in this sequence. The
 attack simulator runs last, because its last attack blocks the IP address of the test
 computer for some minutes.
 

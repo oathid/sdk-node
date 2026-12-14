@@ -198,6 +198,24 @@ function renderText(node: TextNode, ctx: RenderContext): TemplateResult {
   return html`<p class="oathid-text">${label ? ctx.t(label) : ''}</p>`;
 }
 
+/**
+ * Return true if a node is the text of a requested scope, for example in the `consent`
+ * step. The name of the node starts with `scope.`.
+ */
+export function isScopeText(node: FlowNode): node is TextNode {
+  return node.type === 'text' && !!node.name?.startsWith('scope.');
+}
+
+/* Render a sequence of scope texts as one list. */
+function renderScopes(nodes: TextNode[], ctx: RenderContext): TemplateResult {
+  return html`<ul class="oathid-scopes">
+    ${nodes.map((node) => {
+      const label = node.text ?? node.label;
+      return html`<li data-scope=${ifDefined(node.name?.replace(/^scope\./, ''))}>${label ? ctx.t(label) : ''}</li>`;
+    })}
+  </ul>`;
+}
+
 /* The image types that an image node can have in a `data:` URL. */
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/;
 
@@ -300,12 +318,15 @@ function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult 
   >`;
 }
 
-/* Button values of actions that do not send the fields of the step, for example "Send a new code". */
-const SECONDARY_ACTIONS = new Set(['resend', 'skip', 'cancel', 'back']);
+/*
+ * Button values of actions that do not send the fields of the step, for example "Send a
+ * new code", or "Deny" in the `consent` step.
+ */
+const SECONDARY_ACTIONS = new Set(['resend', 'skip', 'cancel', 'back', 'deny']);
 
 /**
  * Return true if a button is a secondary action. The attribute `variant` of the node
- * decides first. Else the values `resend`, `skip`, `cancel` and `back` are secondary.
+ * decides first. Else the values `resend`, `skip`, `cancel`, `back` and `deny` are secondary.
  */
 export function isSecondaryButton(node: ButtonNode): boolean {
   const variant = node.attributes?.variant;
@@ -324,6 +345,7 @@ export function isSecondaryButton(node: ButtonNode): boolean {
  * If the step has fields but only secondary buttons or no button, the renderer adds a
  * "Continue" submit button before the other buttons. The Enter key in a field uses the
  * first submit button, thus Enter sends the fields and not, for example, "resend".
+ * A sequence of scope texts (see `isScopeText`) shows as one list.
  */
 export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const nodes = step.nodes.filter(isKnownNode);
@@ -342,7 +364,25 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
       ${ctx.t('button.continue')}
     </button>`;
   };
-  const parts = nodes.map((node) => {
+  const parts: unknown[] = [];
+  let scopes: TextNode[] = [];
+  for (const node of nodes) {
+    if (isScopeText(node)) {
+      scopes.push(node);
+      continue;
+    }
+    if (scopes.length) {
+      parts.push(renderScopes(scopes, ctx));
+      scopes = [];
+    }
+    parts.push(renderNode(node));
+  }
+  if (scopes.length) {
+    parts.push(renderScopes(scopes, ctx));
+  }
+  return html`${parts}${needsContinue ? continueButton() : nothing}`;
+
+  function renderNode(node: FlowNode): TemplateResult | typeof nothing {
     switch (node.type) {
       case 'input':
         return renderInput(node as InputNode, ctx);
@@ -369,8 +409,7 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
       default:
         return nothing;
     }
-  });
-  return html`${parts}${needsContinue ? continueButton() : nothing}`;
+  }
 }
 
 /**
