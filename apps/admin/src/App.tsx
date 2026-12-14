@@ -15,6 +15,12 @@ import { SignInPage } from './pages/SignInPage';
 import { TenantNewPage } from './pages/TenantNewPage';
 import { TenantPage } from './pages/TenantPage';
 import { TenantsPage } from './pages/TenantsPage';
+import { ApiKeyNewPage } from './pages/ApiKeyNewPage';
+import { ApiKeysPage } from './pages/ApiKeysPage';
+import { SchemaNewPage } from './pages/SchemaNewPage';
+import { SchemaPage } from './pages/SchemaPage';
+import { SchemasPage } from './pages/SchemasPage';
+import { SigningKeysPage } from './pages/SigningKeysPage';
 import { navigate, parseHash, replaceUrl, routeHref, useHash, type Route } from './router';
 
 
@@ -40,6 +46,18 @@ function Page({ route }: { route: Route }) {
       return <IdentityPage tenantId={route.tenantId} identityId={route.identityId} />;
     case 'audit-events':
       return <AuditEventsPage tenantId={route.tenantId} />;
+    case 'schemas':
+      return <SchemasPage tenantId={route.tenantId} />;
+    case 'schema-new':
+      return <SchemaNewPage tenantId={route.tenantId} />;
+    case 'schema':
+      return <SchemaPage tenantId={route.tenantId} schemaId={route.schemaId} />;
+    case 'signing-keys':
+      return <SigningKeysPage tenantId={route.tenantId} />;
+    case 'api-keys':
+      return <ApiKeysPage />;
+    case 'api-key-new':
+      return <ApiKeyNewPage />;
     default:
       return <NotFoundPage />;
   }
