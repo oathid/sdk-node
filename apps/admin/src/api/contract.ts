@@ -20,7 +20,6 @@ import type {
   ThemeWrite,
   Webhook,
   WebhookCreate,
-  WebhookTestResult,
   WebhookUpdate,
   WebhookWithSecret,
 } from './types';
@@ -56,7 +55,6 @@ export const fromServer = {
   webhook: (v: AdminApi.Webhook): Webhook => v,
   webhookWithSecret: (v: AdminApi.WebhookWithSecret): WebhookWithSecret => v,
   webhookList: (v: AdminApi.WebhookList): ListResponse<Webhook> => v,
-  webhookTest: (v: { event_id: string }): WebhookTestResult => v,
 };
 
 export const toServer = {
