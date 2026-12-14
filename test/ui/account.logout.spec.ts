@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resolveRoute } from '../../apps/account/src/routes';
 import { expectKeyboardFocusVisible } from './axe';
+import { pressTab } from './browsers';
 import { LOGOUT_CSRF, logout, logoutCompleted } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
 
@@ -153,7 +154,7 @@ test.describe('logout screen', () => {
       }),
     });
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeFocused();
     await page.keyboard.press('Enter');
     await page.waitForURL(`${CALLBACK}?state=s1`);
@@ -167,7 +168,7 @@ test.describe('logout screen', () => {
       ...stepWithoutClientScreen,
       mock: mockLogout({ flow: logout(false), submit: () => logoutCompleted({ type: 'signed_out', redirect_to: null }, false) }),
     });
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'You are signed out.' })).toBeVisible();
@@ -189,8 +190,8 @@ test.describe('logout screen', () => {
       }),
     });
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    await pressTab(page);
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'You are still signed in.' })).toBeVisible();
@@ -202,7 +203,7 @@ test.describe('logout screen', () => {
     /* The next actions: "Back" to the app (in a tab with history), and the account page of the client. */
     await expect(page.locator('button[data-action="back"]')).toBeVisible();
     await expectAccountLink(page);
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.locator('.oathid-actions').locator('button, a[href]').first()).toBeFocused();
     await expectKeyboardFocusVisible(page);
   });
@@ -215,7 +216,7 @@ test.describe('logout screen', () => {
     await expect(page.getByRole('alert')).toHaveText('The link is not complete. Go back to the app and try again.');
     await expect(page.locator('[data-action="start_again"]')).toHaveCount(0);
     await expectAccountLink(page);
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.locator('.oathid-actions').locator('button, a[href]').first()).toBeFocused();
     await expectKeyboardFocusVisible(page);
     expect(starts).toEqual([]);
