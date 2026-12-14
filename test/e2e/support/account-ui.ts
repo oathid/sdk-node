@@ -78,11 +78,21 @@ export const labels = {
 //   totp_enroll     values totp_code and action (submit), or action (cancel)
 //   recovery_codes  values action (done)
 
+/**
+ * Moves the focus to the next control, as a keyboard user does. WebKit on macOS moves the
+ * focus with Tab to the text fields only. A Safari user then uses Option+Tab
+ * (CONTRIBUTING.md, "Tests in three browsers").
+ */
+export async function pressTab(page: Page): Promise<void> {
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  await page.keyboard.press(process.platform === 'darwin' && webkit ? 'Alt+Tab' : 'Tab');
+}
+
 /** Presses Tab until the locator has the focus. The tests of the new flows use the keyboard only. */
 export async function tabTo(page: Page, target: Locator, maxTabs = 25): Promise<void> {
   for (let i = 0; i < maxTabs; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) return;
-    await page.keyboard.press('Tab');
+    await pressTab(page);
   }
   await expect(target).toBeFocused();
 }
@@ -255,8 +265,8 @@ export async function expectLogoutScreen(page: Page): Promise<void> {
  */
 export async function answerLogoutWithKeyboard(page: Page, confirm: boolean): Promise<void> {
   await expectLogoutScreen(page);
-  await page.keyboard.press('Tab');
-  if (!confirm) await page.keyboard.press('Tab');
+  await pressTab(page);
+  if (!confirm) await pressTab(page);
   await expect(page.getByRole('button', { name: confirm ? labels.confirmLogout : labels.cancelLogout })).toBeFocused();
   await page.keyboard.press('Enter');
 }

@@ -87,6 +87,22 @@ export type RiskPolicy = Record<string, unknown> & {
   delay_ms?: number;
 };
 
+/** The velocity rules of the risk policy. */
+export const VELOCITY_RULES = ['ip_velocity', 'identifier_velocity', 'ip_identifiers'] as const;
+
+/**
+ * Gives a copy of the policy with the velocity rules turned off: their thresholds become
+ * too high to reach. The rules in `keep` stay as they are.
+ */
+export function withoutVelocityRules(policy: RiskPolicy, keep: ReadonlyArray<(typeof VELOCITY_RULES)[number]> = []): RiskPolicy {
+  const out: RiskPolicy = { ...policy };
+  for (const rule of VELOCITY_RULES) {
+    if (keep.includes(rule)) continue;
+    out[rule] = { ...(policy[rule] as Record<string, unknown> | undefined), delay_threshold: 1_000_000, block_threshold: 1_000_000 };
+  }
+  return out;
+}
+
 /**
  * Changes the risk policy of the dev tenant for one test, and gives a function that
  * restores the original policy. `change` gets a copy of the policy and returns the new

@@ -1,4 +1,4 @@
-import { withRiskPolicy } from './admin-api';
+import { withRiskPolicy, withoutVelocityRules } from './admin-api';
 import { env } from './env';
 
 // Waits until each part of the Compose stack answers. The first start of the
@@ -37,11 +37,19 @@ export default async function globalSetup(): Promise<void> {
   // The persons of the suite ask for many email codes in 24 hours. The server
   // delays each code send after the free codes of an identifier (oathid/oathid
   // issue #14), thus the suite turns that delay off for the dev tenant:
-  // code_guessing.max_code_wait_seconds = 0. The other values of the policy
-  // stay. A server before issue #14 ignores the field. The test stack is only
-  // for tests, thus the suite does not restore the policy.
+  // code_guessing.max_code_wait_seconds = 0. A server before issue #14 ignores
+  // the field.
+  //
+  // All gates send their flow submits from the IP address of the runner. With
+  // the gates of the Preview 2 server features, these submits are more than the
+  // velocity rules of the default policy permit (ip_velocity, ip_identifiers and
+  // identifier_velocity). Thus the suite turns the velocity rules off: their
+  // thresholds become too high to reach. The attack simulator sets the
+  // thresholds of the rule of each attack itself (specs/attacks.spec.ts). The
+  // other values of the policy stay. The test stack is only for tests, thus the
+  // suite does not restore the policy.
   await withRiskPolicy((policy) => ({
-    ...policy,
+    ...withoutVelocityRules(policy),
     code_guessing: { ...policy.code_guessing, max_code_wait_seconds: 0 },
   }));
 }

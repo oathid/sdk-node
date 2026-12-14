@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 9b6687f05f474e35ce3a306937f9fb69021e4a2c)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 3bb3894bb23814e22c3b6b56bc122977b69e9e09)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -41,6 +41,12 @@ export type TenantSettings = {
   session_ttl_seconds?: number;
   flow_ttl_seconds?: number;
   code_ttl_seconds?: number;
+  /**
+   * The maximum age of the last authentication of a session for a change of a
+   * credential in the `settings` flow. If the session is older, the flow asks
+   * for an authentication first.
+   */
+  reauthentication_max_age_seconds?: number;
   email_from?: string;
   /** The locale (BCP 47) of a flow when the request gives no locale that OathID supports. */
   default_locale?: string;
@@ -116,9 +122,11 @@ export type TenantList = {
 export type ClientFields = {
   name?: string;
   /**
-   * Only a first-party client can start native flows. Release 0.1 has no
-   * consent screen: the authorize endpoint gives codes to each client of the
-   * tenant without a consent step.
+   * Only a first-party client can start native flows and use the session
+   * endpoints with an access token. A client without this flag gets the codes
+   * and the tokens of a person only after the consent of the person: the
+   * sign-in flow then has the step `consent`. The person can revoke the
+   * consent in the `settings` flow.
    */
   first_party?: boolean;
   redirect_uris?: Array<string>;
@@ -140,14 +148,26 @@ export type ClientFields = {
    */
   id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
+  /**
+   * The version of the consent policy text of the client. A consent of a person
+   * applies to one version. After a change of the version, the next
+   * authorization request of the client shows the consent step again. The
+   * tokens of the previous consent stay valid until the person accepts the new
+   * version. Then a token is valid only if the new consent contains its
+   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
+   * merge patch sets the default.
+   */
+  consent_policy_version?: string;
 };
 
 export type ClientCreate = {
   name: string;
   /**
-   * Only a first-party client can start native flows. Release 0.1 has no
-   * consent screen: the authorize endpoint gives codes to each client of the
-   * tenant without a consent step.
+   * Only a first-party client can start native flows and use the session
+   * endpoints with an access token. A client without this flag gets the codes
+   * and the tokens of a person only after the consent of the person: the
+   * sign-in flow then has the step `consent`. The person can revoke the
+   * consent in the `settings` flow.
    */
   first_party?: boolean;
   redirect_uris?: Array<string>;
@@ -169,6 +189,16 @@ export type ClientCreate = {
    */
   id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
+  /**
+   * The version of the consent policy text of the client. A consent of a person
+   * applies to one version. After a change of the version, the next
+   * authorization request of the client shows the consent step again. The
+   * tokens of the previous consent stay valid until the person accepts the new
+   * version. Then a token is valid only if the new consent contains its
+   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
+   * merge patch sets the default.
+   */
+  consent_policy_version?: string;
   /** An optional fixed client ID. If it is not given, OathID makes one. */
   id?: string;
 };
@@ -178,9 +208,11 @@ export type ClientUpdate = ClientFields;
 export type Client = {
   name: string;
   /**
-   * Only a first-party client can start native flows. Release 0.1 has no
-   * consent screen: the authorize endpoint gives codes to each client of the
-   * tenant without a consent step.
+   * Only a first-party client can start native flows and use the session
+   * endpoints with an access token. A client without this flag gets the codes
+   * and the tokens of a person only after the consent of the person: the
+   * sign-in flow then has the step `consent`. The person can revoke the
+   * consent in the `settings` flow.
    */
   first_party: boolean;
   redirect_uris: Array<string>;
@@ -202,6 +234,16 @@ export type Client = {
    */
   id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
+  /**
+   * The version of the consent policy text of the client. A consent of a person
+   * applies to one version. After a change of the version, the next
+   * authorization request of the client shows the consent step again. The
+   * tokens of the previous consent stay valid until the person accepts the new
+   * version. Then a token is valid only if the new consent contains its
+   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
+   * merge patch sets the default.
+   */
+  consent_policy_version?: string;
   id: string;
   type: "public" | "confidential";
   created_at: string;
@@ -211,9 +253,11 @@ export type Client = {
 export type ClientWithSecret = {
   name: string;
   /**
-   * Only a first-party client can start native flows. Release 0.1 has no
-   * consent screen: the authorize endpoint gives codes to each client of the
-   * tenant without a consent step.
+   * Only a first-party client can start native flows and use the session
+   * endpoints with an access token. A client without this flag gets the codes
+   * and the tokens of a person only after the consent of the person: the
+   * sign-in flow then has the step `consent`. The person can revoke the
+   * consent in the `settings` flow.
    */
   first_party: boolean;
   redirect_uris: Array<string>;
@@ -235,6 +279,16 @@ export type ClientWithSecret = {
    */
   id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
+  /**
+   * The version of the consent policy text of the client. A consent of a person
+   * applies to one version. After a change of the version, the next
+   * authorization request of the client shows the consent step again. The
+   * tokens of the previous consent stay valid until the person accepts the new
+   * version. Then a token is valid only if the new consent contains its
+   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
+   * merge patch sets the default.
+   */
+  consent_policy_version?: string;
   id: string;
   type: "public" | "confidential";
   created_at: string;
@@ -299,7 +353,7 @@ export type IdentityList = {
 
 export type Credential = {
   id: string;
-  type: "passkey";
+  type: "passkey" | "security_key" | "totp" | "recovery_codes";
   name?: string | null;
   aaguid?: string | null;
   transports?: Array<string>;
@@ -325,6 +379,103 @@ export type Session = {
   ip_address?: string | null;
   user_agent?: string | null;
   created_at?: string;
+};
+
+/**
+ * All data of one identity, without secrets: no token hashes, no TOTP secret, no
+ * hashes of recovery codes and no key material of passkeys. An audit event has
+ * `ip_address` only if the identity is its actor.
+ */
+export type IdentityExport = {
+  exported_at: string;
+  identity: {
+    id: string;
+    schema_id: string;
+    state: string;
+    traits: {
+      [key: string]: unknown;
+    };
+    created_at: string;
+    updated_at: string;
+  };
+  identifiers: Array<{
+    type: string;
+    value: string;
+    verified: boolean;
+    verified_at: string | null;
+    created_at: string;
+  }>;
+  credentials: Array<{
+    id: string;
+    /** `passkey`, `security_key`, `totp` or `recovery_codes`. Other values can occur in a subsequent release. */
+    type: string;
+    name: string | null;
+    transports: Array<string>;
+    created_at: string;
+    last_used_at: string | null;
+  }>;
+  /** All sessions of the identity, also the revoked and the expired sessions that the database keeps. */
+  sessions: Array<{
+    id: string;
+    created_at: string;
+    authenticated_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+    revoke_cause: string | null;
+    amr: Array<string>;
+    acr: string;
+    methods: Array<string>;
+    device: {
+      user_agent: string | null;
+      ip_address: string | null;
+    };
+  }>;
+  /**
+   * All known devices of the identity (browsers with a device cookie of the
+   * identity), also the revoked and the expired devices that the database keeps.
+   * The export never gives the device cookie.
+   */
+  devices: Array<{
+    id: string;
+    created_at: string;
+    last_used_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+    user_agent: string | null;
+  }>;
+  /** The consent records of the identity, also the revoked records. */
+  consents: Array<{
+    client_id: string;
+    client_name: string;
+    purpose: string;
+    policy_version: string;
+    scopes: Array<string>;
+    granted_at: string;
+    updated_at: string;
+    revoked_at: string | null;
+  }>;
+  /**
+   * The audit events with the identity as the actor or the target, and the events of
+   * its sessions and credentials, the oldest first.
+   */
+  audit_events: Array<{
+    id: string;
+    time: string;
+    action: string;
+    actor: {
+      type: string;
+      id: string | null;
+    };
+    target: {
+      type: string;
+      id: string | null;
+    };
+    cause_codes: Array<string>;
+    details: {
+      [key: string]: unknown;
+    };
+    ip_address: string | null;
+  }>;
 };
 
 export type SessionList = {
@@ -364,8 +515,13 @@ export type SchemaList = {
 
 export type FlowDefinitionUpdate = {
   enabled: boolean;
-  /** The sign-in methods of the flow, in the sequence of the UI. */
-  methods: Array<"passkey" | "email_code">;
+  /**
+   * The sign-in methods of the flow, in the sequence of the UI: `passkey` and
+   * `email_code`. For the `settings` flow: the credentials that a person can
+   * manage, `passkey`, `security_key`, `totp` and `recovery_code`. For the
+   * `recovery` flow: the recovery methods, `email_code` and `recovery_code`.
+   */
+  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code">;
   /** `sign_in` only. If `true`, an unknown identifier starts a registration. */
   registration_enabled?: boolean;
   /** After a registration, `offer` adds the step `passkey_enroll`. */
@@ -375,14 +531,19 @@ export type FlowDefinitionUpdate = {
 
 export type FlowDefinition = {
   enabled: boolean;
-  /** The sign-in methods of the flow, in the sequence of the UI. */
-  methods: Array<"passkey" | "email_code">;
+  /**
+   * The sign-in methods of the flow, in the sequence of the UI: `passkey` and
+   * `email_code`. For the `settings` flow: the credentials that a person can
+   * manage, `passkey`, `security_key`, `totp` and `recovery_code`. For the
+   * `recovery` flow: the recovery methods, `email_code` and `recovery_code`.
+   */
+  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code">;
   /** `sign_in` only. If `true`, an unknown identifier starts a registration. */
   registration_enabled?: boolean;
   /** After a registration, `offer` adds the step `passkey_enroll`. */
   passkey_enrollment?: "offer" | "skip";
   schema_id?: string;
-  type: "sign_in" | "registration" | "verification";
+  type: "sign_in" | "registration" | "verification" | "recovery" | "settings";
   updated_at: string;
 };
 
@@ -474,7 +635,15 @@ export type RiskPolicy = {
     /** From this count in the window, the action is `block`. */
     block_threshold: number;
   };
-  /** Flow submits for one identifier. */
+  /**
+   * Flow submits for one identifier. This rule never blocks a submit that can
+   * sign in, because anybody who knows the identifier could then stop the
+   * sign-ins of its owner (record 0023). For these submits, the action is
+   * `delay` from `delay_threshold`, and also from `block_threshold`. Only the
+   * request of the `settings` flow that sends a code to a new email address gets
+   * `block` from `block_threshold`. That block protects the owner of the address
+   * against emails, and it stops no sign-in.
+   */
   identifier_velocity: {
     window_seconds: number;
     /** From this count in the window, the action is `delay`. */
@@ -490,12 +659,49 @@ export type RiskPolicy = {
     /** From this count in the window, the action is `block`. */
     block_threshold: number;
   };
-  /** After `max_failures` incorrect codes for one identity, the risk engine locks the identity. */
+  /**
+   * Incorrect email codes and new codes. The rule never locks an identifier
+   * (record 0023).
+   *
+   * - Each source: after `max_failures` incorrect codes from one IP address in
+   *   `lock_seconds`, the risk engine blocks the email codes of that IP address
+   *   for `lock_seconds` (at most one day). After 3 x `max_failures` incorrect
+   *   codes from one network (the /24 of an IPv4 address, the /64 of an IPv6
+   *   address), it blocks the email codes of that network. Then each code
+   *   submit and each resend of a code from that source gets `429`
+   *   `rate_limited` with the cause code `code_guessing`. The start of a flow,
+   *   the identifier step and the other methods stay possible. Other sources
+   *   stay possible for the same identifier.
+   * - Each identifier, incorrect codes: after 3 incorrect codes for one
+   *   identifier in `lock_seconds`, each code submit for that identifier gets
+   *   the action `delay` with the cause code `code_guessing`. The delay is
+   *   `delay_ms`, and it doubles for each more incorrect code, to a maximum of
+   *   10 seconds.
+   * - Each identifier, new codes: the first `free_codes` codes for one
+   *   identifier in 24 hours have no wait. Before code number `free_codes` + k
+   *   (k >= 1), at least 2^k minutes must pass after the previous code, to a
+   *   maximum of `max_code_wait_seconds`. During the wait, the request for a
+   *   code gets `400` with the message `error.code_wait` or
+   *   `error.resend_limit`, and OathID sends no email. When an identifier
+   *   passes `free_codes`, the risk engine records the action `delay` with the
+   *   cause code `code_send_velocity`. With the defaults, one identifier gets
+   *   at most 19 codes in 24 hours (3 free, then waits of 2, 4, 8, 16, 32, 64
+   *   and 120 minutes). Each code has 5 tries, thus a person can guess at most
+   *   95 times in 24 hours, from 1,000,000 possible codes.
+   */
   code_guessing: {
     max_failures: number;
     lock_seconds: number;
+    /** Optional. The codes for one identifier in 24 hours without a wait. */
+    free_codes?: number;
+    /** Optional. The maximum wait before a new code for one identifier. 0 gives no wait. */
+    max_code_wait_seconds?: number;
   };
-  /** The time that the action `delay` adds to a response. */
+  /**
+   * The time that the action `delay` adds to a response. For incorrect codes
+   * for one identifier, the delay starts at this time and doubles (see
+   * `code_guessing`).
+   */
   delay_ms: number;
   updated_at?: string;
 };

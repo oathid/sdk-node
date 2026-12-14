@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 9b6687f05f474e35ce3a306937f9fb69021e4a2c)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 3bb3894bb23814e22c3b6b56bc122977b69e9e09)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -14,6 +14,13 @@ export type Problem = {
   code: string;
   trace_id?: string;
   errors?: Array<FieldError>;
+  /**
+   * Only in the problem `reauthentication_required`: the maximum age of the last
+   * authentication of the session, in seconds (the tenant value
+   * `reauthentication_max_age_seconds`). Start a `step_up` flow with this
+   * `max_age`.
+   */
+  max_age?: number;
 };
 
 export type FieldError = {
@@ -78,7 +85,9 @@ export type StartFlowRequest = {
   /**
    * Optional, for the `step_up` flow. The maximum age of the last
    * authentication of the session, in seconds, as the OIDC parameter
-   * `max_age`. If the session is older, the person authenticates again.
+   * `max_age`. OathID validates the value. In a `step_up` flow, the person
+   * always authenticates again. Only the authorize endpoint uses `max_age`:
+   * it starts a `step_up` flow if the session is older.
    */
   max_age?: number;
 };
@@ -346,6 +355,103 @@ export type AuthorizationCodeResult = {
   state?: string | null;
 };
 
+/**
+ * All data of one identity, without secrets: no token hashes, no TOTP secret, no
+ * hashes of recovery codes and no key material of passkeys. An audit event has
+ * `ip_address` only if the identity is its actor.
+ */
+export type IdentityExport = {
+  exported_at: string;
+  identity: {
+    id: string;
+    schema_id: string;
+    state: string;
+    traits: {
+      [key: string]: unknown;
+    };
+    created_at: string;
+    updated_at: string;
+  };
+  identifiers: Array<{
+    type: string;
+    value: string;
+    verified: boolean;
+    verified_at: string | null;
+    created_at: string;
+  }>;
+  credentials: Array<{
+    id: string;
+    /** `passkey`, `security_key`, `totp` or `recovery_codes`. Other values can occur in a subsequent release. */
+    type: string;
+    name: string | null;
+    transports: Array<string>;
+    created_at: string;
+    last_used_at: string | null;
+  }>;
+  /** All sessions of the identity, also the revoked and the expired sessions that the database keeps. */
+  sessions: Array<{
+    id: string;
+    created_at: string;
+    authenticated_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+    revoke_cause: string | null;
+    amr: Array<string>;
+    acr: string;
+    methods: Array<string>;
+    device: {
+      user_agent: string | null;
+      ip_address: string | null;
+    };
+  }>;
+  /**
+   * All known devices of the identity (browsers with a device cookie of the
+   * identity), also the revoked and the expired devices that the database keeps.
+   * The export never gives the device cookie.
+   */
+  devices: Array<{
+    id: string;
+    created_at: string;
+    last_used_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+    user_agent: string | null;
+  }>;
+  /** The consent records of the identity, also the revoked records. */
+  consents: Array<{
+    client_id: string;
+    client_name: string;
+    purpose: string;
+    policy_version: string;
+    scopes: Array<string>;
+    granted_at: string;
+    updated_at: string;
+    revoked_at: string | null;
+  }>;
+  /**
+   * The audit events with the identity as the actor or the target, and the events of
+   * its sessions and credentials, the oldest first.
+   */
+  audit_events: Array<{
+    id: string;
+    time: string;
+    action: string;
+    actor: {
+      type: string;
+      id: string | null;
+    };
+    target: {
+      type: string;
+      id: string | null;
+    };
+    cause_codes: Array<string>;
+    details: {
+      [key: string]: unknown;
+    };
+    ip_address: string | null;
+  }>;
+};
+
 export type Session = {
   id: string;
   identity: SessionIdentity;
@@ -396,6 +502,25 @@ export type SessionList = {
   next_cursor: string | null;
 };
 
+/** A known device of the identity. The list never shows the device cookie. */
+export type DeviceSummary = {
+  id: string;
+  /** True for the device of the device cookie of this request. */
+  current: boolean;
+  created_at: string;
+  /** The last sign-in or email code with this device. */
+  last_used_at: string;
+  /** The User-Agent header of the last sign-in with this device. */
+  user_agent: string | null;
+};
+
+/** One page of known devices. */
+export type DeviceList = {
+  data: Array<DeviceSummary>;
+  /** If `null`, the list has no more items. */
+  next_cursor: string | null;
+};
+
 export type ThemeDocument = {
   /** The theme ID, or `default` for the built-in theme. */
   id: string;
@@ -422,4 +547,12 @@ export type ThemeDocument = {
 export type Health = {
   status: "ok" | "unavailable";
   checks?: Record<string, string>;
+  /**
+   * Optional. Problems of the configuration that do not change the status.
+   * `x_forwarded_for_ignored`: the process got X-Forwarded-For from a loopback,
+   * private or link-local peer that is not in `OATHID_TRUSTED_PROXIES`, and
+   * ignored it. The metric `oathid_forwarded_header_ignored_total` counts these
+   * requests.
+   */
+  warnings?: Array<string>;
 };

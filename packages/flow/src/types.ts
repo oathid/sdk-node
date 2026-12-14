@@ -345,6 +345,109 @@ export interface Problem {
   code?: string;
   trace_id?: string;
   errors?: FieldError[];
+  /**
+   * Only in the problem `reauthentication_required`: the maximum age of the last
+   * authentication of the session, in seconds. Start a `step_up` flow with this `max_age`.
+   */
+  max_age?: number;
+  [extra: string]: unknown;
+}
+
+/** An identifier of the identity in a data export. */
+export interface ExportIdentifier {
+  type: 'email' | 'phone' | (string & {});
+  value: string;
+  verified: boolean;
+  verified_at: string | null;
+  created_at: string;
+  [extra: string]: unknown;
+}
+
+/** A credential of the identity in a data export, without its secret or key material. */
+export interface ExportCredential {
+  id: string;
+  type: 'passkey' | 'security_key' | 'totp' | 'recovery_codes' | (string & {});
+  name: string | null;
+  transports: string[];
+  created_at: string;
+  last_used_at: string | null;
+  [extra: string]: unknown;
+}
+
+/** A session of the identity in a data export. The export also has the revoked and the expired sessions. */
+export interface ExportSession {
+  id: string;
+  created_at: string;
+  authenticated_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  revoke_cause: string | null;
+  amr: string[];
+  acr: string;
+  methods: string[];
+  device: SessionDevice;
+  [extra: string]: unknown;
+}
+
+/** A consent record of the identity in a data export. The export also has the revoked records. */
+export interface ExportConsent {
+  client_id: string;
+  client_name: string;
+  purpose: string;
+  policy_version: string;
+  scopes: string[];
+  granted_at: string;
+  updated_at: string;
+  revoked_at: string | null;
+  [extra: string]: unknown;
+}
+
+/** A known device of the identity in a data export. The export never gives the device cookie. */
+export interface ExportDevice {
+  id: string;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  user_agent: string | null;
+  [extra: string]: unknown;
+}
+
+/** An audit event of the identity in a data export. */
+export interface ExportAuditEvent {
+  id: string;
+  time: string;
+  action: string;
+  actor: { type: string; id: string | null; [extra: string]: unknown };
+  target: { type: string; id: string | null; [extra: string]: unknown };
+  cause_codes: string[];
+  details: Record<string, unknown>;
+  ip_address: string | null;
+  [extra: string]: unknown;
+}
+
+/**
+ * The JSON document of `GET /v1/session/export`: all data of the identity of the session,
+ * without secrets. `exportData()` gives this document as a file in `DataExport.data`.
+ */
+export interface IdentityExport {
+  exported_at: string;
+  identity: {
+    id: string;
+    schema_id: string;
+    state: string;
+    traits: Record<string, unknown>;
+    created_at: string;
+    updated_at: string;
+    [extra: string]: unknown;
+  };
+  identifiers: ExportIdentifier[];
+  credentials: ExportCredential[];
+  sessions: ExportSession[];
+  consents: ExportConsent[];
+  /** The known devices, also the revoked and the expired devices. */
+  devices: ExportDevice[];
+  audit_events: ExportAuditEvent[];
   [extra: string]: unknown;
 }
 

@@ -44,6 +44,7 @@ export interface ListSessionsOptions {
 
 /** The result of `exportData`: the file and its name. */
 export interface DataExport {
+  /** The JSON document of the export (`IdentityExport`), as a file. */
   data: Blob;
   /** The file name from `Content-Disposition`, else `oathid-export.json`. */
   filename: string;

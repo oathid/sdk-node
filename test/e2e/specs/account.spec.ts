@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
+import { createThirdPartyClient, requireServerFeatures } from '../support/capabilities';
 import { env, personEmail, uniqueEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { authorize, client, discover } from '../support/oidc';
@@ -12,12 +12,12 @@ import { addVirtualAuthenticator } from '../support/webauthn';
 // the account. A revocation of a session on the page ends that session. The
 // deletion signs the person out, and the identity does not exist after it.
 //
-// The Preview 2 server has the settings flow and the session endpoints. The
-// image of CI does not have them yet. Thus the suite runs only with
-// OATHID_E2E_PREVIEW2=1.
+// The settings flow, the session endpoints, the consent and the deletion are server
+// features of Preview 2. A test skips if the server of the stack does not have its
+// feature (support/capabilities.ts).
 
-test.skip(!process.env.OATHID_E2E_PREVIEW2, 'needs the Preview 2 server');
 test.describe.configure({ mode: 'serial' });
+test.beforeAll(() => requireServerFeatures('settings'));
 
 const ACCOUNT = `${env.issuer}/account?client_id=${encodeURIComponent(env.clientId)}`;
 
@@ -25,7 +25,9 @@ const ACCOUNT = `${env.issuer}/account?client_id=${encodeURIComponent(env.client
 async function openAccount(page: Page, email: string, inbox: Inbox): Promise<void> {
   await page.goto(ACCOUNT);
   const heading = page.getByRole('heading', { level: 1, name: 'Your account' });
-  const signIn = page.getByLabel(ui.labels.identifier);
+  // The account page also has the section "Email address" and the field "New email
+  // address". Thus find the field of the sign-in by its exact name.
+  const signIn = page.getByRole('textbox', { name: ui.labels.identifier, exact: true });
   await expect(heading.or(signIn)).toBeVisible();
   if (await signIn.isVisible()) {
     await ui.signInWithEmailCode(page, email, inbox);
@@ -79,20 +81,7 @@ test('passkeys: a person adds a passkey and removes it', async ({ page, browserN
 
 test('consents: a person revokes the consent of a third-party app', async ({ page, browserName }) => {
   // A third-party client: the authorize endpoint shows the consent step.
-  const tenant = await devTenantId();
-  const created = await admin<{ id: string }>(`/tenants/${tenant}/clients`, {
-    method: 'POST',
-    headers: { 'Idempotency-Key': randomUUID() },
-    body: JSON.stringify({
-      name: `Notes ${env.runId}`,
-      token_endpoint_auth_method: 'none',
-      first_party: false,
-      redirect_uris: [env.redirectUri],
-      grant_types: ['authorization_code', 'refresh_token'],
-    }),
-  });
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
-  const thirdParty = created.body.id;
+  const thirdParty = (await createThirdPartyClient({ name: `Notes ${env.runId}`, redirectUri: env.redirectUri })).id;
 
   const email = personEmail('account-a', browserName);
   const inbox = await Inbox.open(email);
@@ -108,10 +97,11 @@ test('consents: a person revokes the consent of a third-party app', async ({ pag
     code_challenge_method: 'S256',
     state: 'consent-test',
   }).toString();
-  const callback = page.waitForRequest((req) => req.url().startsWith(env.redirectUri));
   await page.goto(url.href);
   await page.getByRole('button', { name: 'Allow' }).click();
-  await callback;
+  // Wait for the end of the navigation to the redirect URI. A new navigation before it
+  // interrupts it.
+  await page.waitForURL((u) => u.href.startsWith(env.redirectUri));
 
   await openAccount(page, email, inbox);
   const consents = section(page, 'group:consent');
@@ -125,6 +115,7 @@ test('consents: a person revokes the consent of a third-party app', async ({ pag
 });
 
 test('sessions: a revocation on the page ends that session', async ({ page, browser, browserName }) => {
+  await requireServerFeatures('sessions');
   const email = personEmail('account-a', browserName);
   const inbox = await Inbox.open(email);
 
@@ -164,6 +155,7 @@ test('sessions: a revocation on the page ends that session', async ({ page, brow
 });
 
 test('deletion: the person is signed out, and the identity does not exist after it', async ({ page, context }) => {
+  await requireServerFeatures('account_deletion');
   const email = uniqueEmail('account-del');
   const inbox = await Inbox.open(email);
   await openAccount(page, email, inbox);

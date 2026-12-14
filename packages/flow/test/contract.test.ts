@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { FlowApi } from '../src/index';
+import { ReauthenticationRequiredError, type FlowApi } from '../src/index';
 import type {
   Flow,
   FlowNode,
+  IdentityExport,
+  Label,
   PasskeyCreationOptionsJSON,
   PasskeyRequestOptionsJSON,
   FlowResult,
@@ -45,6 +47,7 @@ export const fromServer = {
   sessionPage: (v: FlowApi.SessionList): SessionPage => v,
   sessionCsrf: (v: FlowApi.Session): string | undefined => v.csrf_token,
   theme: (v: FlowApi.ThemeDocument): Theme => v,
+  identityExport: (v: FlowApi.IdentityExport): IdentityExport => v,
 };
 
 export const toServer = {
@@ -59,15 +62,42 @@ export const preview2 = {
   image: (v: FlowApi.ImageNode): FlowNode => v,
   textValues: (v: FlowApi.TextNode): FlowNode => v,
   stepUpStart: (v: StartFlowRequest & { type: FlowApi.FlowType }): FlowApi.StartFlowRequest => ({ ...v, acr_values: v.acr_values, max_age: v.max_age }),
+  /* The problem reauthentication_required has max_age. The two checks make sure that the SDK member has the server type. */
+  maxAge: (v: FlowApi.Problem): Problem['max_age'] => v.max_age,
+  maxAgeBack: (v: Problem['max_age']): FlowApi.Problem['max_age'] => v,
+  /* The groups of the settings step and the consent group. */
+  nodeGroup: (v: FlowApi.NodeGroup): NonNullable<FlowNode['group']> => v,
+  /* The step messages of the settings flow have the type success. */
+  messageType: (v: FlowApi.Message['type']): NonNullable<Message['type']> => v,
+  /* The placeholder values of the consent, scope and credential texts, for example client_name and scopes. */
+  labelContext: (v: NonNullable<FlowApi.Label['context']>): NonNullable<Label['context']> => v,
+  messageContext: (v: NonNullable<FlowApi.Message['context']>): NonNullable<Message['context']> => v,
+  /* The recovery and step_up flows give the result session. */
+  sessionResult: (v: FlowApi.SessionResult): FlowResult => v,
 };
 
 describe('contract with flow.yaml', () => {
   it('has the checks for the type checker', () => {
-    expect(Object.keys(fromServer)).toHaveLength(11);
+    expect(Object.keys(fromServer)).toHaveLength(12);
     expect(toServer.submit('identifier', { identifier: 'ada@example.com' })).toEqual({
       step: 'identifier',
       values: { identifier: 'ada@example.com' },
     });
+  });
+});
+
+describe('problem reauthentication_required', () => {
+  it('gives the max_age of the server problem to the error', () => {
+    const problem: FlowApi.Problem = {
+      type: 'https://oathid.dev/problems/reauthentication_required',
+      title: 'A recent sign-in is necessary.',
+      status: 403,
+      code: 'reauthentication_required',
+      max_age: 900,
+    };
+    const error = new ReauthenticationRequiredError(problem, 403);
+    expect(error.maxAge).toBe(900);
+    expect(error.problem.max_age).toBe(900);
   });
 });
 
