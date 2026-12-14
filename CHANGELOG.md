@@ -17,6 +17,12 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   The sign-in screen links to the recovery (attribute `recovery-href`). Each error state
   of the sign-in flow gives a next action: try again, start again, go back, or start the
   recovery.
+- Cosign signatures. Each release signs the images `ghcr.io/oathid/account-ui` and
+  `ghcr.io/oathid/admin-ui` by digest, for all platforms. The release also has
+  `checksums.txt` with the SHA-256 checksums of the package files, its signature
+  `checksums.txt.sig`, and the public key `cosign.pub`. The signatures use a key and are
+  not in the public transparency log. Thus a site without access to the internet can
+  examine them. Read `docs/how-to/verify-signatures.md`.
 - The account app has the route `/logout` and the component `<oathid-logout>`. The end
   session endpoint sends the browser to this screen if the request has no `id_token_hint`.
   The screen shows the name of the app if the server gives it. "Sign out" ends the
