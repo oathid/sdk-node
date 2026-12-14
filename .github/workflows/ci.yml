@@ -137,6 +137,9 @@ jobs:
         run: |
           .github/scripts/hooks/yarn.sh install --immutable
           .github/scripts/hooks/yarn.sh playwright install --with-deps chromium
+      - name: "Gate: each UI image sends only its own API paths (account-ui, admin-ui)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:images
       - name: "Gate: quickstart (passkey and email code through the sample app)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:quickstart

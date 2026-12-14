@@ -1,11 +1,15 @@
-# Caddy configuration of the development stack.
+# Caddy configuration of the image ghcr.io/oathid/account-ui, for the public
+# edge.
 #
 # :8000 is the public site. The API paths go to the public listener of
 # oathid, and all other paths go to the account app. The account app and the
 # API are on the same host, thus the session cookie is a first-party cookie.
 #
-# :8001 is the admin site. /admin/v1/* goes to the admin listener of oathid,
-# and all other paths go to the admin app.
+# Environment variables:
+#   OATHID_PUBLIC_UPSTREAM  the public listener of oathid (default oathid:8080)
+#
+# The global options and the snippets are the same in admin-ui.Caddyfile.
+# Change the two files together.
 {
 	admin off
 	auto_https off
@@ -41,20 +45,6 @@
 
 	handle {
 		root * /srv/account
-		import spa
-	}
-}
-
-:8001 {
-	import security_headers
-	log
-
-	handle /admin/v1/* {
-		reverse_proxy {$OATHID_ADMIN_UPSTREAM:oathid:8081}
-	}
-
-	handle {
-		root * /srv/admin
 		import spa
 	}
 }

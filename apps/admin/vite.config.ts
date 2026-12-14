@@ -7,7 +7,7 @@ const version =
   (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 // The dev server sends Admin API calls to this address.
-// Set OATHID_ADMIN_API to change it. The default is the Compose proxy.
+// Set OATHID_ADMIN_API to change it. The default is admin-ui of the Compose stack.
 const adminApi = process.env.OATHID_ADMIN_API ?? 'http://localhost:8001';
 
 /*

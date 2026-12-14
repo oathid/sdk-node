@@ -8,9 +8,9 @@ function value(name: string, fallback: string): string {
 }
 
 export const env = {
-  /** The issuer of the dev tenant. The public site of the proxy. */
+  /** The issuer of the dev tenant. The public site: the image account-ui. */
   issuer: value('OATHID_ISSUER', 'http://localhost:8000'),
-  /** The admin site of the proxy. The Admin API is at /admin/v1. */
+  /** The admin site: the image admin-ui. The Admin API is at /admin/v1. */
   adminUrl: value('OATHID_ADMIN_URL', 'http://localhost:8001'),
   /** The sample app. */
   sampleUrl: value('OATHID_SAMPLE_URL', 'http://localhost:3001'),

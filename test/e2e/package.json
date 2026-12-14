@@ -10,6 +10,7 @@
   },
   "scripts": {
     "e2e": "playwright test",
+    "e2e:images": "playwright test --project=images",
     "e2e:quickstart": "playwright test --project=quickstart",
     "e2e:oidc": "playwright test --project=oidc-client",
     "e2e:a11y": "playwright test --project=a11y",

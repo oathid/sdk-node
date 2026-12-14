@@ -1,0 +1,49 @@
+# Caddy configuration of the image ghcr.io/oathid/admin-ui. Run this image
+# only on the private network. Do not publish it on the public edge.
+#
+# :8001 is the admin site. /admin/v1/* goes to the admin listener of oathid,
+# and all other paths go to the admin app. The admin app and the Admin API
+# are on the same origin.
+#
+# Environment variables:
+#   OATHID_ADMIN_UPSTREAM  the admin listener of oathid (default oathid:8081)
+#
+# The global options and the snippets are the same in account-ui.Caddyfile.
+# Change the two files together.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+}
+
+(spa) {
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html not path /assets/*
+	header @html Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
+
+:8001 {
+	import security_headers
+	log
+
+	handle /admin/v1/* {
+		reverse_proxy {$OATHID_ADMIN_UPSTREAM:oathid:8081}
+	}
+
+	handle {
+		root * /srv/admin
+		import spa
+	}
+}

@@ -31,7 +31,7 @@ const version =
   process.env.OATHID_VERSION ??
   (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
-/* In development, the API paths go to the server. The default is the Compose proxy. */
+/* In development, the API paths go to the server. The default is account-ui of the Compose stack. */
 const api = process.env.OATHID_API_URL ?? 'http://localhost:8000';
 const proxy = Object.fromEntries(
   ['/v1', '/oauth2', '/.well-known', '/health'].map((path) => [path, { target: api, changeOrigin: false }]),

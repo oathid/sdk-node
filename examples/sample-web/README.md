@@ -13,7 +13,7 @@ app on <http://localhost:3001>. Read the quickstart in that repository
 1. In the `oathid` repository, start the stack without the sample app:
 
    ```bash
-   docker compose -f deploy/compose.yaml up --build --detach --wait proxy mailpit
+   docker compose -f deploy/compose.yaml up --build --detach --wait account-ui mailpit
    ```
 
 2. In this repository, install the workspace and start the app:

@@ -5,6 +5,7 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 
 | Gate | Command | File |
 |---|---|---|
+| Each UI image sends only its own API paths: `account-ui` the public paths, `admin-ui` the Admin API | `yarn workspace @oathid/e2e e2e:images` | `specs/images.spec.ts` |
 | The quickstart: the sample app signs in with an email code and with a passkey | `yarn workspace @oathid/e2e e2e:quickstart` | `specs/quickstart.spec.ts` |
 | A standard OIDC client library (openid-client) signs in | `yarn workspace @oathid/e2e e2e:oidc` | `specs/oidc-client.spec.ts` |
 | axe-core finds no WCAG 2.2 AA violation on each screen of the account app | `yarn workspace @oathid/e2e e2e:a11y` | `specs/a11y.spec.ts` |
@@ -12,7 +13,7 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` |
 
-`yarn workspace @oathid/e2e e2e` runs the five Playwright gates in this sequence. The
+`yarn workspace @oathid/e2e e2e` runs the six Playwright gates in this sequence. The
 attack simulator runs last, because its last attack blocks the IP address of the test
 computer for some minutes.
 

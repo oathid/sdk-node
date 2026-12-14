@@ -114,7 +114,7 @@ The release workflow moves the unreleased entries to the new version, commits
 together. Then the workflow does these steps:
 
 1. It packs the npm packages.
-2. It pushes the image `ghcr.io/oathid/ui`.
+2. It pushes the images `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`.
 3. It makes the GitHub release with the section of the version and the package files.
 4. It publishes the packages to GitHub Packages.
 

@@ -1,16 +1,26 @@
 # syntax=docker/dockerfile:1
 #
-# Image of the first-party UIs (ghcr.io/oathid/ui). Caddy serves the account
-# app on :8000 and the admin app on :8001, and sends the API paths to oathid.
-# The build context is the root of this repository:
+# Images of the first-party UIs. Each target is one image:
 #
-#   docker build -f deploy/ui.Dockerfile -t oathid-proxy:dev .
+#   account-ui  ghcr.io/oathid/account-ui, for the public edge. Caddy serves the
+#               account app on :8000. It sends the API paths /v1, /oauth2,
+#               /.well-known and /health to the public listener of oathid
+#               (OATHID_PUBLIC_UPSTREAM, default oathid:8080).
+#   admin-ui    ghcr.io/oathid/admin-ui, for the private network only. Caddy
+#               serves the admin app on :8001. It sends /admin/v1 to the admin
+#               listener of oathid (OATHID_ADMIN_UPSTREAM, default oathid:8081).
+#
+# The build context is the root of this repository. Give the target each time:
+#
+#   docker build -f deploy/ui.Dockerfile --target account-ui -t oathid-account-ui:dev .
+#   docker build -f deploy/ui.Dockerfile --target admin-ui -t oathid-admin-ui:dev .
 
 ARG NODE_VERSION=26
 ARG CADDY_VERSION=2.11
 
 # The build output is static files. The build stage runs on the platform of
-# the builder, also for an image of a different platform.
+# the builder, also for an image of a different platform. The two targets use
+# the same build stage, thus BuildKit builds the apps one time.
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS build
 WORKDIR /src
 COPY . .
@@ -23,19 +33,33 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache \
  && node "$yarn_js" install --immutable \
  && node "$yarn_js" build
 
-FROM caddy:${CADDY_VERSION}-alpine
+# The parts that the two images share.
+FROM caddy:${CADDY_VERSION}-alpine AS caddy
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="oathid-ui" \
-      org.opencontainers.image.description="OathID first-party UIs: the account app and the admin app" \
-      org.opencontainers.image.source="https://github.com/oathid/sdk-node" \
+LABEL org.opencontainers.image.source="https://github.com/oathid/sdk-node" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${VERSION}"
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /src/apps/account/dist /srv/account
-COPY --from=build /src/apps/admin/dist /srv/admin
 # Caddy does not need root to listen on ports more than 1024.
 USER 1000:1000
 ENV XDG_DATA_HOME=/tmp/caddy-data XDG_CONFIG_HOME=/tmp/caddy-config
-EXPOSE 8000 8001
+
+FROM caddy AS admin-ui
+LABEL org.opencontainers.image.title="oathid-admin-ui" \
+      org.opencontainers.image.description="OathID admin app, for the private network only. It sends /admin/v1 to the admin listener of oathid."
+COPY deploy/admin-ui.Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /src/apps/admin/dist /srv/admin
+EXPOSE 8001
+# The admin app uses hash routes, thus "/" is the full app.
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=30 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8001/ || exit 1
+
+# The last stage is the default target.
+FROM caddy AS account-ui
+LABEL org.opencontainers.image.title="oathid-account-ui" \
+      org.opencontainers.image.description="OathID account app, for the public edge. It sends the API paths to the public listener of oathid."
+COPY deploy/account-ui.Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /src/apps/account/dist /srv/account
+EXPOSE 8000
+# The image is healthy when Caddy and the public listener of oathid are ready.
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=30 \
   CMD wget -q -O /dev/null http://127.0.0.1:8000/health/ready || exit 1

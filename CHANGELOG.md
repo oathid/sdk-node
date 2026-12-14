@@ -14,6 +14,17 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 - Each release publishes `@oathid/flow`, `@oathid/elements` and `@oathid/theme` to
   GitHub Packages (`https://npm.pkg.github.com`). Each package has its own package page.
+- The image `ghcr.io/oathid/account-ui`: the account app for the public edge, on port
+  8000. It sends `/v1`, `/oauth2`, `/.well-known` and `/health` to
+  `OATHID_PUBLIC_UPSTREAM` (default `oathid:8080`).
+- The image `ghcr.io/oathid/admin-ui`: the admin app for the private network, on port
+  8001. It sends `/admin/v1` to `OATHID_ADMIN_UPSTREAM` (default `oathid:8081`).
+
+### Removed
+
+- The image `ghcr.io/oathid/ui`. It had the two apps in one image. Use
+  `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`. Version 0.1.0 of the
+  removed image stays available.
 
 ## [0.1.0] - 2026-12-13
 

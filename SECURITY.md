@@ -43,7 +43,8 @@ A developer preview is not for production use.
 These items are in scope:
 
 - The npm packages `@oathid/flow`, `@oathid/elements` and `@oathid/theme`
-- The first-party UIs and the image `ghcr.io/oathid/ui`
+- The first-party UIs and the images `ghcr.io/oathid/account-ui` and
+  `ghcr.io/oathid/admin-ui`
 - The sample app and the test stack in `deploy/`, but not the public development
   secrets of the test stack
 

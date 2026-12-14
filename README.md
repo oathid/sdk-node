@@ -32,6 +32,26 @@ Other folders:
 The UIs use only the public APIs: the account app uses the Flow API, and the admin app
 uses the Admin API. The contract is the copy of the OpenAPI documents in `openapi/`.
 
+## Images
+
+Each release pushes two images of the UIs. Caddy serves the static files of one app in
+each image, and sends the API paths of that app to `oathid`.
+
+| Image | App | Port | Paths to `oathid` | Upstream (default) | Network |
+|---|---|---|---|---|---|
+| `ghcr.io/oathid/account-ui` | Account app | 8000 | `/v1`, `/oauth2`, `/.well-known`, `/health` | `OATHID_PUBLIC_UPSTREAM` (`oathid:8080`), the public listener | Public edge |
+| `ghcr.io/oathid/admin-ui` | Admin app | 8001 | `/admin/v1` | `OATHID_ADMIN_UPSTREAM` (`oathid:8081`), the admin listener | Private network only |
+
+Do not publish `admin-ui` or the admin listener on the public edge. Each image has the
+tags of the version and `latest`, for `linux/amd64` and `linux/arm64`. The two images
+come from the targets `account-ui` and `admin-ui` of `deploy/ui.Dockerfile`. Each image
+has its own Caddyfile in `deploy/`. To build an image, run this command at the root of
+the repository:
+
+```bash
+docker build -f deploy/ui.Dockerfile --target account-ui -t oathid-account-ui:dev .
+```
+
 ## Requirements
 
 - Node.js 26 or a more recent version. Node.js 26 runs the TypeScript files in `scripts/`
@@ -222,7 +242,9 @@ yarn workspace @oathid/admin-app dev
 ```
 
 The account app sends `/v1`, `/oauth2`, `/.well-known` and `/health` to
-`OATHID_API_URL`. The default is `http://localhost:8000`, the Compose proxy.
+`OATHID_API_URL`. The default is `http://localhost:8000`, the service `account-ui` of the
+Compose stack. The admin app sends `/admin/v1` to `OATHID_ADMIN_API`. The default is
+`http://localhost:8001`, the service `admin-ui`.
 
 ## Account app
 
@@ -243,8 +265,8 @@ The Flow API sends the browser to these routes:
   "Start again" can start a new flow after the flow expired.
 - The build writes `index.html` also into each route folder. Thus a static server
   without a fallback to `index.html` also serves each route.
-- The app must be on the same origin as the Flow API. The proxy sends the API paths to
-  the server and all other paths to the app.
+- The app must be on the same origin as the Flow API. The image `account-ui` sends the API
+  paths to the server and all other paths to the app.
 
 ## Admin app
 

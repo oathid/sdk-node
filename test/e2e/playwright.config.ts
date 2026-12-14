@@ -35,6 +35,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   projects: [
+    { name: 'images', testMatch: /images\.spec\.ts/ },
     { name: 'quickstart', testMatch: /quickstart\.spec\.ts/ },
     { name: 'oidc-client', testMatch: /oidc-client\.spec\.ts/ },
     { name: 'a11y', testMatch: /a11y\.spec\.ts/ },
