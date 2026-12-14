@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isAbortError, toApiError, type AdminApiError } from './api/client';
+import { AdminApiError, isAbortError, toApiError } from './api/client';
 import { readPrincipal, type Principal } from './api/principal';
 
 /**
@@ -40,6 +40,8 @@ export function usePrincipal(apiKey: string | null): PrincipalSession {
       },
       (error: unknown) => {
         if (controller.signal.aborted || isAbortError(error)) return;
+        // The 401 handler of the API client signs out and forgets the credential. Keep that state.
+        if (error instanceof AdminApiError && error.status === 401) return;
         setState({ status: 'error', error: toApiError(error) });
       },
     );

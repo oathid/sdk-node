@@ -10,7 +10,8 @@ interface PrincipalStatusPageProps {
 
 /**
  * The page before the app knows the role of the API key, for example after a reload. The app
- * shows no action until then. If the app cannot read it, the person can try again or sign out.
+ * shows no action until then. The person can sign out at each time. If the app cannot read
+ * the role, the person can also try again.
  */
 export function PrincipalStatusPage({ state, onRetry, onSignOut }: PrincipalStatusPageProps) {
   usePageTitle(t('principal.title'));
@@ -18,19 +19,17 @@ export function PrincipalStatusPage({ state, onRetry, onSignOut }: PrincipalStat
     <div className="sign-in">
       <PageHeading>{t('principal.title')}</PageHeading>
       {state.status === 'loading' && <Loading>{t('principal.loading')}</Loading>}
-      {state.status === 'error' && (
-        <>
-          <ErrorAlert error={state.error} heading={t('principal.error')} />
-          <div className="form-actions">
-            <button type="button" className="button button-primary" onClick={onRetry}>
-              {t('principal.retry')}
-            </button>
-            <button type="button" className="button button-secondary" onClick={onSignOut}>
-              {t('app.signOut')}
-            </button>
-          </div>
-        </>
-      )}
+      {state.status === 'error' && <ErrorAlert error={state.error} heading={t('principal.error')} />}
+      <div className="form-actions">
+        {state.status === 'error' && (
+          <button type="button" className="button button-primary" onClick={onRetry}>
+            {t('principal.retry')}
+          </button>
+        )}
+        <button type="button" className="button button-secondary" onClick={onSignOut}>
+          {t('app.signOut')}
+        </button>
+      </div>
     </div>
   );
 }

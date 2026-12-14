@@ -118,6 +118,21 @@ export function App() {
     (heading ?? document.getElementById('main'))?.focus();
   }, [href]);
 
+  // "Try again" on the status page of the credential goes away after the click. Then move the
+  // focus to the h1 of the page that the app shows now: the status page or the page of the route.
+  const retried = useRef(false);
+  const status = principal.state.status;
+  useEffect(() => {
+    if (!retried.current) return;
+    if (status === 'ok') retried.current = false;
+    document.querySelector<HTMLElement>('main h1')?.focus();
+  }, [status]);
+
+  function retry(): void {
+    retried.current = true;
+    principal.retry();
+  }
+
   function signedIn(key: string, credential: Principal | null): void {
     setApiKey(key);
     setKey(key);
@@ -132,7 +147,7 @@ export function App() {
         {route.name === 'sign-in' ? (
           <SignInPage message={message} onSignedIn={signedIn} />
         ) : principal.state.status !== 'ok' ? (
-          <PrincipalStatusPage state={principal.state} onRetry={principal.retry} onSignOut={() => signOut(t('app.signedOut'))} />
+          <PrincipalStatusPage state={principal.state} onRetry={retry} onSignOut={() => signOut(t('app.signedOut'))} />
         ) : (
           <Page key={href} route={route} />
         )}

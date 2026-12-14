@@ -357,8 +357,23 @@ test.describe('the credential of the session', () => {
 
     await tabTo(page, page.getByRole('button', { name: 'Try again' }));
     await page.keyboard.press('Enter');
-    await expect(h1(page, 'Tenants')).toBeVisible();
+    await expect(h1(page, 'Tenants')).toBeFocused();
     await expectHeader(page, 'tenant admin desk', 'Tenant admin');
+  });
+
+  test('the person can sign out while the app reads the credential', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, principal('owner'));
+    // GET /me gets no response: the app stays on the status page.
+    await page.route('**/admin/v1/me', () => undefined);
+    await page.goto('/#/tenants');
+    await expect(h1(page, 'Signing in')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Loading the role of the API key.');
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
+    await tabTo(page, page.getByRole('main').getByRole('button', { name: 'Sign out' }));
+    await page.keyboard.press('Enter');
+    await expect(h1(page, 'Sign in')).toBeFocused();
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
   });
 
   test('the person can sign out when the app cannot read the credential', async ({ page }) => {
