@@ -1,3 +1,4 @@
+import { withRiskPolicy } from './admin-api';
 import { env } from './env';
 
 // Waits until each part of the Compose stack answers. The first start of the
@@ -32,4 +33,15 @@ export default async function globalSetup(): Promise<void> {
   });
   await waitFor('sample app', `${env.sampleUrl}/config.json`);
   await waitFor('Mailpit', `${env.mailpitUrl}/api/v1/info`);
+
+  // The persons of the suite ask for many email codes in 24 hours. The server
+  // delays each code send after the free codes of an identifier (oathid/oathid
+  // issue #14), thus the suite turns that delay off for the dev tenant:
+  // code_guessing.max_code_wait_seconds = 0. The other values of the policy
+  // stay. A server before issue #14 ignores the field. The test stack is only
+  // for tests, thus the suite does not restore the policy.
+  await withRiskPolicy((policy) => ({
+    ...policy,
+    code_guessing: { ...policy.code_guessing, max_code_wait_seconds: 0 },
+  }));
 }

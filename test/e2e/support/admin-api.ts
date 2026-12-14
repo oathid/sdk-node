@@ -83,7 +83,7 @@ export async function createClient(options: { name: string; redirectUri: string;
 export { admin };
 
 export type RiskPolicy = Record<string, unknown> & {
-  code_guessing?: { max_failures?: number; lock_seconds?: number };
+  code_guessing?: { max_failures?: number; lock_seconds?: number; free_codes?: number; max_code_wait_seconds?: number };
   delay_ms?: number;
 };
 
