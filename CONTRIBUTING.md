@@ -63,6 +63,11 @@ lefthook runs these hooks (`lefthook.yml`):
 
 CI runs the same checks again, because a person can skip a hook.
 
+A docs-only change has only Markdown files (`*.md`) and files in `docs/`. For a
+docs-only push or pull request, CI skips the build job, the e2e job and the load test.
+Their checks show "skipped". Thus a docs-only push to `main` makes no
+release. The commit, changelog, workflow and license checks always run.
+
 ## Developer Certificate of Origin (DCO)
 
 Each commit must have a DCO sign-off. With the sign-off, you certify that you have the
