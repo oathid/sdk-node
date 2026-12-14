@@ -26,6 +26,7 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.registration_failed': 'The registration failed. Try again later.',
   'error.registration_denied': 'The registration is not permitted.',
   /* The label keys of the image and redirect nodes (Flow API 1.0). */
+  'image.default': 'Image from the server',
   'image.totp_qr': 'QR code for your authenticator app',
   'label.totp_secret': 'Setup key',
   'button.redirect': 'Continue with {provider}',

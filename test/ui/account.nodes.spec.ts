@@ -39,7 +39,8 @@ test.describe('image node', () => {
   test('the image has the text alternative of its label, and the secret shows as text', async ({ page }) => {
     await openScreen(page, imageScreen);
     await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
-    await expect(page.getByLabel('Setup key')).toHaveText('JBSWY3DPEHPK3PXP');
+    await expect(page.locator('.oathid-image-value')).toContainText('Setup key');
+    await expect(page.locator('.oathid-image-value code')).toHaveText('JBSWY3DPEHPK3PXP');
     await expect(page.locator('code')).toHaveAttribute('translate', 'no');
     await expectKeyboardFocusVisible(page);
   });

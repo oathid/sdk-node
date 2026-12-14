@@ -88,8 +88,8 @@ describe('image node', () => {
     const code = root.querySelector('code')!;
     expect(code.textContent).toBe('JBSWY3DPEHPK3PXP');
     expect(code.getAttribute('translate')).toBe('no');
-    const labelId = code.getAttribute('aria-labelledby')!.split(' ')[0]!;
-    expect(root.querySelector(`#${labelId}`)!.textContent).toBe('Setup key');
+    expect(code.previousElementSibling!.textContent).toBe('Setup key');
+    expect(code.hasAttribute('aria-labelledby')).toBe(false);
   });
 
   it('uses the translation of the label key, and the default label of the value', () => {
@@ -102,6 +102,11 @@ describe('image node', () => {
   it('gives a text alternative from the key of the node name if the label is missing', () => {
     const root = renderStep([imageNode({ label: undefined })]);
     expect(root.querySelector('img')!.getAttribute('alt')).toBe('QR code for your authenticator app');
+  });
+
+  it('gives a default text alternative, not a key, for an unknown node name without a label', () => {
+    const root = renderStep([imageNode({ name: 'device_qr', label: undefined })]);
+    expect(root.querySelector('img')!.getAttribute('alt')).toBe('Image from the server');
   });
 
   it('copies the value with the copy button', () => {

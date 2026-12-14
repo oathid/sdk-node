@@ -13,7 +13,7 @@ import {
   type TextNode,
   type UnknownNode,
 } from '@oathid/flow';
-import type { Translate } from './i18n';
+import { DEFAULT_TEXTS, type Translate } from './i18n';
 
 /** The data that the renderer needs from the component. */
 export interface RenderContext {
@@ -251,7 +251,8 @@ function positiveSize(value: unknown): number | undefined {
  */
 function renderImage(node: ImageNode, ctx: RenderContext): TemplateResult {
   const id = fieldId(ctx.idPrefix, node.name);
-  const alt = ctx.t(node.label ?? `image.${node.name}`);
+  const nameKey = `image.${node.name}`;
+  const alt = ctx.t(node.label ?? (nameKey in DEFAULT_TEXTS ? nameKey : 'image.default'));
   const src = safeImageSrc(node.src);
   const value = typeof node.value === 'string' && node.value ? node.value : undefined;
   const valueId = `${id}-value`;
@@ -262,7 +263,7 @@ function renderImage(node: ImageNode, ctx: RenderContext): TemplateResult {
     ${value
       ? html`<figcaption class="oathid-image-value">
           <span id=${`${valueId}-label`}>${ctx.t(node.value_label ?? 'label.image_value')}</span>
-          <code id=${valueId} translate="no" aria-labelledby=${`${valueId}-label ${valueId}`}>${value}</code>
+          <code id=${valueId} translate="no">${value}</code>
           ${ctx.onCopy
             ? html`<button
                 type="button"
