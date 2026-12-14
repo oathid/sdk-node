@@ -16,7 +16,6 @@ import { env } from '../support/env';
 
 // The injection of axe-core must not depend on the Content Security Policy of the UI.
 test.use({ bypassCSP: true });
-test.describe.configure({ mode: 'serial' });
 
 interface ApiKeyItem {
   id: string;
@@ -35,9 +34,13 @@ const KEY_MARK = `admin-keys gate ${env.runId}`;
 
 let tenantId = '';
 
-/** A slug of 2 to 63 lowercase letters, digits and hyphens for the tenant of one engine. */
+/**
+ * A slug of 2 to 63 lowercase letters, digits and hyphens. After a failed test, the next
+ * worker makes a new tenant, thus each slug has a random part.
+ */
 function tenantSlug(browserName: string): string {
-  return `keys-${browserName}-${env.runId}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 63);
+  const random = Math.random().toString(36).slice(2, 8);
+  return `keys-${browserName}-${env.runId}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 55) + `-${random}`;
 }
 
 /** Put the API key of the dev stack in sessionStorage before the admin app starts. */
