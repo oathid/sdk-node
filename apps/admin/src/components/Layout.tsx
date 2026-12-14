@@ -23,8 +23,14 @@ export function Layout({ route, signedIn, onSignOut, children }: LayoutProps) {
       </a>
       <header className="site-header">
         <span className="brand">
-          {/* The OathID lockup. Its alt text is the product name, which is the same in each language. */}
-          <img className="brand-logo" src="/oathid-lockup.svg" alt="OathID" width={198} height={64} />{' '}
+          {/*
+            The OathID lockup, and the reverse lockup in the dark mode. Its alt text is the
+            product name, which is the same in each language.
+          */}
+          <picture>
+            <source srcSet="/oathid-lockup-reverse.svg" media="(prefers-color-scheme: dark)" />
+            <img className="brand-logo" src="/oathid-lockup.svg" alt="OathID" width={198} height={64} />
+          </picture>{' '}
           <span className="brand-area">{t('app.area')}</span>{' '}
           <span className="version">{t('app.version', { version: import.meta.env.VITE_OATHID_VERSION as string })}</span>
         </span>
