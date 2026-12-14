@@ -119,10 +119,16 @@ The release workflow moves the unreleased entries to the new version, commits
 `docs(changelog): release x.y.z`, and tags that commit. It pushes the commit and the tag
 together. Then the workflow does these steps:
 
-1. It packs the npm packages.
+1. It packs the npm packages, and writes `checksums.txt` with their SHA-256 checksums.
 2. It pushes the images `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`.
-3. It makes the GitHub release with the section of the version and the package files.
-4. It publishes the packages to GitHub Packages.
+3. It signs the images and `checksums.txt` with cosign, if the secrets
+   `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` exist.
+4. It makes the GitHub release with the section of the version, the package files and
+   `checksums.txt`. A signed release also has `checksums.txt.sig` and `cosign.pub`.
+5. It publishes the packages to GitHub Packages.
+
+If `deploy/cosign.pub` exists, the workflow must sign each release with its key. Without
+the two secrets, or with a different key, the release stops before the tag.
 
 A 0.x release is a prerelease. The publish to npmjs.com is off until the maintainers turn
 it on. Do not commit version changes yourself: the tag is the version.

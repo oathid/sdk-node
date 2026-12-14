@@ -52,6 +52,15 @@ the repository:
 docker build -f deploy/ui.Dockerfile --target account-ui -t oathid-account-ui:dev .
 ```
 
+### Signatures
+
+The release workflow signs the two images with cosign and a key, by digest, for all
+platforms. The GitHub release also has `checksums.txt` with the SHA-256 checksums of the
+package files, its signature `checksums.txt.sig`, and the public key `cosign.pub`. The
+reference copy of the public key is `deploy/cosign.pub`. The signatures are not in the
+public transparency log. Thus you can examine them without access to the internet. Read
+[Examine the signatures of a release](docs/how-to/verify-signatures.md).
+
 ## Requirements
 
 - Node.js 26 or a more recent version. Node.js 26 runs the TypeScript files in `scripts/`
