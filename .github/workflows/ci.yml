@@ -9,7 +9,8 @@
 # The job "changes" classifies the change. If each changed file is a Markdown
 # file (*.md) or a file in docs/, the jobs build, e2e and load skip, and thus
 # the release job skips too. Their checks show "skipped", thus a required
-# check does not stay pending. The other jobs always run.
+# check does not stay pending. If the job "changes" fails, the three jobs run.
+# The other jobs always run.
 
 name: CI
 
@@ -90,7 +91,9 @@ jobs:
   build:
     name: Build, test and pack
     needs: [commits, changes]
-    if: needs.changes.outputs.code == 'true'
+    # Run the job unless the classifier said "docs only". Thus a failed classifier
+    # runs the gates, and a skipped check never hides untested code.
+    if: ${{ always() && needs.commits.result == 'success' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,7 +140,9 @@ jobs:
   e2e:
     name: E2E gates on the test stack
     needs: [commits, changes]
-    if: needs.changes.outputs.code == 'true'
+    # Run the job unless the classifier said "docs only". Thus a failed classifier
+    # runs the gates, and a skipped check never hides untested code.
+    if: ${{ always() && needs.commits.result == 'success' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -205,7 +210,9 @@ jobs:
   load:
     name: "Gate: load test of the flow steps"
     needs: [commits, changes]
-    if: needs.changes.outputs.code == 'true'
+    # Run the job unless the classifier said "docs only". Thus a failed classifier
+    # runs the gates, and a skipped check never hides untested code.
+    if: ${{ always() && needs.commits.result == 'success' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
