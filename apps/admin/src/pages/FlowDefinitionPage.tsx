@@ -12,7 +12,7 @@ import { t } from '../i18n';
 
 const KNOWN = ['type', 'enabled', 'methods', 'registration_enabled', 'passkey_enrollment', 'schema_id', 'updated_at'] as const;
 
-interface FlowValues {
+export interface FlowValues {
   enabled: boolean;
   /** The selected methods, in the sequence of the UI. */
   methods: FlowMethod[];
@@ -30,7 +30,7 @@ const POINTERS: Record<string, (typeof FIELDS)[number]> = {
   schema_id: 'schema_id',
 };
 
-function toValues(definition: FlowDefinition): FlowValues {
+export function toValues(definition: FlowDefinition): FlowValues {
   return {
     enabled: definition.enabled === true,
     methods: Array.isArray(definition.methods) ? [...definition.methods] : [],
@@ -47,15 +47,20 @@ function validate(values: FlowValues): Partial<Record<keyof FlowValues, string>>
   return errors;
 }
 
-/** The PUT request: the complete definition. The fields that the page does not show keep their values. */
-function toRequest(values: FlowValues): FlowDefinitionUpdate {
-  const body: FlowDefinitionUpdate = {
-    enabled: values.enabled,
-    methods: values.methods,
-    registration_enabled: values.registration_enabled,
-  };
+/**
+ * The PUT request: the definition of the read with the values of the form. The PUT replaces
+ * the definition, thus the request keeps the members that the page does not show. The request
+ * sends registration_enabled only if the read has it or the person selects it, because it
+ * applies to the sign_in flow only.
+ */
+export function flowDefinitionRequest(values: FlowValues, base: FlowDefinition): FlowDefinitionUpdate {
+  const { type: _type, updated_at: _readOnly, ...definition } = base;
+  const body: FlowDefinitionUpdate = { ...definition, enabled: values.enabled, methods: values.methods };
+  if (base.registration_enabled !== undefined || values.registration_enabled) body.registration_enabled = values.registration_enabled;
   if (values.passkey_enrollment) body.passkey_enrollment = values.passkey_enrollment;
+  else delete body.passkey_enrollment;
   if (values.schema_id.trim()) body.schema_id = values.schema_id.trim();
+  else delete body.schema_id;
   return body;
 }
 
@@ -159,7 +164,7 @@ function FlowDefinitionEditor({
     fields: FIELDS,
     validate,
     pointers: POINTERS,
-    submit: (values, base) => api.updateFlowDefinition(tenantId, type, toRequest(values), base.etag),
+    submit: (values, base) => api.updateFlowDefinition(tenantId, type, flowDefinitionRequest(values, base.data), base.etag),
     reload: resource.reload,
     onVersion: resource.replace,
   });

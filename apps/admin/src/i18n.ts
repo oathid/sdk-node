@@ -321,6 +321,9 @@ const en: Record<string, string> = {
   'edit.conflict.reloadText':
     'Reload the current version of the item to continue. The reload replaces the values in the form, thus your changes are lost. Copy your changes first if you need them.',
   'edit.conflict.reloadFailed': 'The reload failed: {title}',
+  'edit.noVersion.title': 'The server did not give the version of this item.',
+  'edit.noVersion.text':
+    'The app sends the version (the ETag header) with each change, thus it does not overwrite the change of a different person. If the problem stays after the reload, a proxy can remove the ETag header. Tell the operator.',
   'edit.reload': 'Reload the current version',
   'edit.reloading': 'Reloading',
   'edit.reloaded': 'The current version is loaded. Make your changes again, then save them.',

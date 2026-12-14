@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { AdminApiError, isConflict, toApiError, type Tagged } from '../api/client';
+import { AdminApiError, isConflict, isVersionMissing, toApiError, type Tagged } from '../api/client';
 import { t } from '../i18n';
 import { mapProblem } from './problem';
 
@@ -32,8 +32,12 @@ export interface EditForm<V, T> {
   apiError: AdminApiError | null;
   unmatched: string[];
   busy: boolean;
-  /** True after a 412 response: a different person changed the resource after the read. */
-  conflict: boolean;
+  /**
+   * The problem of the version, or null:
+   * - "changed": a 412 response. A different person changed the resource after the read.
+   * - "unknown": the read gave no ETag, or the update got a 428 response.
+   */
+  conflict: 'changed' | 'unknown' | null;
   reloading: boolean;
   reloadError: AdminApiError | null;
   /** The text of the status region, for example "The changes are saved." */
@@ -43,7 +47,7 @@ export interface EditForm<V, T> {
   reloadCurrent: () => void;
 }
 
-/** The id of the alert of a 412 response. It gets the focus. */
+/** The id of the alert of a 412 or 428 response. It gets the focus. */
 export const CONFLICT_ALERT_ID = 'conflict-alert';
 
 /**
@@ -59,7 +63,7 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
   const [apiError, setApiError] = useState<AdminApiError | null>(null);
   const [unmatched, setUnmatched] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<EditForm<V, T>['conflict']>(null);
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState<AdminApiError | null>(null);
   const [status, setStatus] = useState('');
@@ -94,13 +98,21 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
       setFocusId(first);
       return;
     }
+    if (!base.etag) {
+      // Without the ETag of the read, the update cannot send If-Match. The server refuses it with 428.
+      clearProblems();
+      setConflict('unknown');
+      setReloadError(null);
+      setFocusId(CONFLICT_ALERT_ID);
+      return;
+    }
     setBusy(true);
     submit(values, base).then(
       (next) => {
         setBusy(false);
         setBase(next);
         setValues(toValues(next.data));
-        setConflict(false);
+        setConflict(null);
         setReloadError(null);
         setStatus(t('edit.saved'));
         onVersion(next);
@@ -108,10 +120,10 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
       (err: unknown) => {
         setBusy(false);
         const error = toApiError(err);
-        if (isConflict(error)) {
+        if (isConflict(error) || isVersionMissing(error)) {
           // Keep the values. The alert tells the person that the reload replaces them.
           clearProblems();
-          setConflict(true);
+          setConflict(isConflict(error) ? 'changed' : 'unknown');
           setReloadError(null);
           setFocusId(CONFLICT_ALERT_ID);
           return;
@@ -135,7 +147,7 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
         setBase(next);
         setValues(toValues(next.data));
         clearProblems();
-        setConflict(false);
+        setConflict(null);
         setStatus(t('edit.reloaded'));
         onVersion(next);
         setFocusId(fields[0] ?? null);

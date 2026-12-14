@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyMergePatch, mergePatchOf } from '../src/api/merge-patch';
 import type { Theme, Webhook } from '../src/api/types';
 import { webhookPatch, webhookToValues } from '../src/components/WebhookFields';
+import { flowDefinitionRequest, toValues as flowValues } from '../src/pages/FlowDefinitionPage';
+import { riskPolicyRequest, toValues as riskValues } from '../src/pages/RiskPolicyPage';
 import { contrastErrorText, contrastRatio, isHexColor, lowContrastPairs } from '../src/contrast';
 import { FLOW_METHODS, methodList, moveMethod, toggleMethod } from '../src/flow-definitions';
 import { parseHash, routeHref, type Route } from '../src/router';
@@ -172,6 +174,43 @@ describe('webhook patch', () => {
   it('sends only the changed members', () => {
     expect(webhookPatch(hook, webhookToValues(hook))).toEqual({});
     expect(webhookPatch(hook, { ...webhookToValues(hook), enabled: false, description: 'x' })).toEqual({ enabled: false, description: 'x' });
+  });
+});
+
+describe('the PUT requests keep the members that the page does not show', () => {
+  it('sends the risk policy with the unknown members and without updated_at', () => {
+    const base = {
+      ip_velocity: { window_seconds: 60, delay_threshold: 20, block_threshold: 60, burst: 3 },
+      identifier_velocity: { window_seconds: 900, delay_threshold: 6, block_threshold: 12 },
+      ip_identifiers: { window_seconds: 600, delay_threshold: 5, block_threshold: 10 },
+      code_guessing: { max_failures: 5, lock_seconds: 900, free_codes: 3, max_code_wait_seconds: 7200 },
+      delay_ms: 1500,
+      ip_velocity_v6: { window_seconds: 60, delay_threshold: 10, block_threshold: 20 },
+      updated_at: '2026-12-01T09:00:00Z',
+    };
+    const values = { ...riskValues(base), delay_ms: '2000', 'code_guessing-free_codes': '' };
+    const body = riskPolicyRequest(values, base);
+    expect(body).not.toHaveProperty('updated_at');
+    expect(body).toMatchObject({ delay_ms: 2000, ip_velocity_v6: base.ip_velocity_v6, ip_velocity: { burst: 3 } });
+    expect(body.code_guessing).toEqual({ max_failures: 5, lock_seconds: 900, max_code_wait_seconds: 7200 });
+  });
+
+  it('sends the flow definition with the unknown members, and registration_enabled only when the read has it', () => {
+    const base = {
+      type: 'recovery' as const,
+      enabled: true,
+      methods: ['email_code' as const],
+      passkey_enrollment: 'offer' as const,
+      max_attempts: 3,
+      updated_at: '2026-12-01T09:00:00Z',
+    };
+    const body = flowDefinitionRequest({ ...flowValues(base), passkey_enrollment: '' }, base);
+    expect(body).toEqual({ enabled: true, methods: ['email_code'], max_attempts: 3 });
+    const signIn = { ...base, type: 'sign_in' as const, registration_enabled: true };
+    expect(flowDefinitionRequest({ ...flowValues(signIn), registration_enabled: false }, signIn)).toMatchObject({
+      registration_enabled: false,
+      passkey_enrollment: 'offer',
+    });
   });
 });
 

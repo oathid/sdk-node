@@ -6,16 +6,18 @@ import { FormError } from './FormError';
 import { CONFLICT_ALERT_ID, type EditForm } from './useEditForm';
 
 /**
- * The alert of a 412 response: a different person changed the resource after the read. The values
- * of the form stay until the person selects the reload action. The text tells that the reload
- * replaces them.
+ * The alert of a 412 response: a different person changed the resource after the read. The alert
+ * also shows when the update cannot send If-Match: the read gave no ETag, or the response is 428.
+ * The values of the form stay until the person selects the reload action. The text tells that
+ * the reload replaces them.
  */
 export function ConflictAlert<V, T>({ form }: { form: EditForm<V, T> }) {
   if (!form.conflict) return null;
   return (
     <div id={CONFLICT_ALERT_ID} role="alert" tabIndex={-1} className="alert alert-error">
-      <p className="alert-title">{t('edit.conflict.title')}</p>
+      <p className="alert-title">{form.conflict === 'unknown' ? t('edit.noVersion.title') : t('edit.conflict.title')}</p>
       <p>{t('edit.conflict.notSaved')}</p>
+      {form.conflict === 'unknown' && <p>{t('edit.noVersion.text')}</p>}
       <p>{t('edit.conflict.reloadText')}</p>
       {form.reloadError && (
         <p>

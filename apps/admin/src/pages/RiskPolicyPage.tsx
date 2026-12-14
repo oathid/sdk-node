@@ -40,7 +40,7 @@ const SPECS: NumberSpec[] = [
 ];
 
 /** The form values: the text of each number field, by field id. */
-interface RiskValues {
+export interface RiskValues {
   [field: string]: string;
 }
 
@@ -55,7 +55,7 @@ const POINTERS: Record<string, string> = {
 
 const text = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? String(value) : '');
 
-function toValues(policy: RiskPolicy): RiskValues {
+export function toValues(policy: RiskPolicy): RiskValues {
   const values: RiskValues = {};
   for (const rule of VELOCITY_RULES) {
     for (const field of VELOCITY_FIELDS) values[ruleField(rule, field)] = text(policy[rule]?.[field]);
@@ -88,23 +88,34 @@ function validate(values: RiskValues): Partial<Record<string, string>> {
   return errors;
 }
 
-/** The PUT request: all members of the policy. An empty optional field is not sent, thus the Admin API uses its default. */
-function toRequest(values: RiskValues): RiskPolicyWrite {
+/**
+ * The PUT request: the policy of the read with the values of the form. The PUT replaces the
+ * policy, thus the request keeps the members that the form does not show. An empty optional
+ * field is not sent, thus the Admin API uses its default.
+ */
+export function riskPolicyRequest(values: RiskValues, base: RiskPolicy): RiskPolicyWrite {
+  const { updated_at: _readOnly, ...policy } = base;
   const number = (id: string) => Number((values[id] ?? '').trim());
   const rule = (name: VelocityRuleName) => ({
+    ...base[name],
     window_seconds: number(ruleField(name, 'window_seconds')),
     delay_threshold: number(ruleField(name, 'delay_threshold')),
     block_threshold: number(ruleField(name, 'block_threshold')),
   });
   const code: RiskPolicyWrite['code_guessing'] = {
+    ...base.code_guessing,
     max_failures: number('code_guessing-max_failures'),
     lock_seconds: number('code_guessing-lock_seconds'),
   };
-  if ((values['code_guessing-free_codes'] ?? '').trim()) code.free_codes = number('code_guessing-free_codes');
-  if ((values['code_guessing-max_code_wait_seconds'] ?? '').trim()) {
-    code.max_code_wait_seconds = number('code_guessing-max_code_wait_seconds');
+  for (const [field, id] of [
+    ['free_codes', 'code_guessing-free_codes'],
+    ['max_code_wait_seconds', 'code_guessing-max_code_wait_seconds'],
+  ] as const) {
+    if ((values[id] ?? '').trim()) code[field] = number(id);
+    else delete code[field];
   }
   return {
+    ...policy,
     ip_velocity: rule('ip_velocity'),
     identifier_velocity: rule('identifier_velocity'),
     ip_identifiers: rule('ip_identifiers'),
@@ -120,7 +131,7 @@ function RiskPolicyEditor({ tenantId, resource, initial }: { tenantId: string; r
     fields: FIELDS,
     validate,
     pointers: POINTERS,
-    submit: (values, base) => api.updateRiskPolicy(tenantId, toRequest(values), base.etag),
+    submit: (values, base) => api.updateRiskPolicy(tenantId, riskPolicyRequest(values, base.data), base.etag),
     reload: resource.reload,
     onVersion: resource.replace,
   });

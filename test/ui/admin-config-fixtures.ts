@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { pressTab } from './browsers';
+import { browserEngine, pressTab } from './browsers';
 
 /*
  * The fixtures and the mocked Admin API of the configuration pages of the admin app
@@ -324,12 +324,36 @@ export async function openConfigPage(page: Page, path: string, overrides: Overri
   return api;
 }
 
-/** Push the Tab key until the locator has the focus, as a keyboard user does. */
+/** Move the focus to the previous control, as a keyboard user does (Shift+Tab). */
+async function pressShiftTab(page: Page): Promise<void> {
+  await page.keyboard.press(process.platform === 'darwin' && browserEngine(page) === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab');
+}
+
+/**
+ * Push Tab until the locator has the focus, as a keyboard user does. For a control before the
+ * focus, push Shift+Tab. If no control of the page has the focus, start at the top of the page.
+ * After the last control, Firefox moves the focus to the browser, and Tab does not come back.
+ */
 export async function tabTo(page: Page, target: Locator, maxTabs = 80): Promise<void> {
-  for (let i = 0; i < maxTabs; i++) {
-    if (await target.evaluate((el) => el === document.activeElement)) return;
-    await pressTab(page);
+  const position = await target.evaluate((el) => {
+    const active = document.activeElement;
+    if (!active || active === document.body || active === document.documentElement) return 'none';
+    return active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING ? 'before' : 'after';
+  });
+  if (position === 'none') {
+    await page.evaluate(() => {
+      const start = document.createElement('span');
+      start.id = 'oathid-test-tab-start';
+      start.tabIndex = -1;
+      document.body.prepend(start);
+      start.focus();
+    });
   }
+  for (let i = 0; i < maxTabs; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) break;
+    await (position === 'before' ? pressShiftTab(page) : pressTab(page));
+  }
+  await page.evaluate(() => document.getElementById('oathid-test-tab-start')?.remove());
   await expect(target).toBeFocused();
 }
 

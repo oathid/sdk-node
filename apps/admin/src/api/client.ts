@@ -39,6 +39,9 @@ export const PAGE_SIZE = '50';
 /** The status of the problem `precondition_failed`: the resource changed after the read. */
 export const PRECONDITION_FAILED = 412;
 
+/** The status of the problem `precondition_required`: the update did not send If-Match. */
+export const PRECONDITION_REQUIRED = 428;
+
 /** An error from the Admin API. It holds the fields of the problem. */
 export class AdminApiError extends Error {
   readonly status: number;
@@ -141,6 +144,11 @@ export interface Tagged<T> {
 /** Tell if an error is a 412 response: a different person changed the resource after the read. */
 export function isConflict(error: unknown): boolean {
   return error instanceof AdminApiError && error.status === PRECONDITION_FAILED;
+}
+
+/** Tell if an error is a 428 response: the update did not send the ETag of the resource. */
+export function isVersionMissing(error: unknown): boolean {
+  return error instanceof AdminApiError && error.status === PRECONDITION_REQUIRED;
 }
 
 /** Send a request to the Admin API. Return the body and the ETag. Throw an AdminApiError if the request is not successful. */

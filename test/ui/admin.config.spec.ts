@@ -564,14 +564,34 @@ test.describe('webhooks', () => {
   });
 });
 
-test('without an ETag, the update sends no If-Match, and the form shows the problem of the server', async ({ page }) => {
-  // A proxy removed the ETag of the read: the mock answers the update with 428, as the server does.
-  const api = await openConfigPage(page, 'risk-policy', [{ method: 'GET', path: /risk-policy$/, status: 200, body: riskPolicyFixture() }]);
+test('without an ETag, the page sends no update and shows the reload action', async ({ page }) => {
+  // A proxy removed the ETag of the first read. The update cannot send If-Match, thus the page does not send it.
+  const api = await openConfigPage(page, 'risk-policy', [{ method: 'GET', path: /risk-policy$/, status: 200, body: riskPolicyFixture(), times: 1 }]);
+  await page.getByLabel('Delay (milliseconds)').fill('2500');
   await page.getByRole('button', { name: 'Save changes' }).press('Enter');
-  const alert = page.locator('#form-error');
+  const alert = page.getByRole('alert');
   await expect(alert).toBeFocused();
-  await expect(alert).toContainText('precondition_required');
-  expect(requestsOf(api, 'PUT', RISK)[0]?.headers).not.toHaveProperty('if-match');
+  await expect(alert).toContainText('The server did not give the version of this item.');
+  await expect(page.getByLabel('Delay (milliseconds)')).toHaveValue('2500');
+  expect(requestsOf(api, 'PUT', RISK)).toHaveLength(0);
+  await expectNoAxeViolations(page);
+
+  // The reload gets the ETag. The save after it sends If-Match.
+  await page.getByRole('button', { name: 'Reload the current version' }).press('Enter');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save changes' }).press('Enter');
+  await expect(page.getByText('The changes are saved.')).toBeVisible();
+  expect(requestsOf(api, 'PUT', RISK)[0]?.headers['if-match']).toBe('"v1"');
+});
+
+test('a 428 response shows the reload action', async ({ page }) => {
+  await openConfigPage(page, 'webhooks/whk_01JCRM', [
+    { method: 'PATCH', path: /webhooks/, status: 428, body: problem(428, 'The request must send the If-Match header.', 'precondition_required') },
+  ]);
+  await page.getByRole('button', { name: 'Save changes' }).press('Enter');
+  await expect(page.getByRole('alert')).toBeFocused();
+  await expect(page.getByRole('alert')).toContainText('The server did not give the version of this item.');
+  await expect(page.getByRole('button', { name: 'Reload the current version' })).toBeVisible();
 });
 
 // The gates of each new screen (screen-gates.ts): axe-core in the light, dark and

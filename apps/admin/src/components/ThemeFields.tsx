@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { DARK_TOKENS, DEFAULT_TOKENS, themeToCssProperties } from '@oathid/theme';
 import { contrastErrorText, isHexColor, lowContrastPairs } from '../contrast';
 import { t } from '../i18n';
@@ -160,7 +160,8 @@ function previewStyle(values: ThemeValues, scheme: ColorScheme): CSSProperties {
   }
   const style: Record<string, string> = {};
   for (const [name, value] of Object.entries(DEFAULT_TOKENS)) style[`--oathid-${name}`] = value;
-  Object.assign(style, themeToCssProperties({ tokens: other }, 'light'));
+  // In the dark mode, the UIs do not apply the light color tokens. The preview does the same.
+  Object.assign(style, themeToCssProperties({ tokens: other }, scheme));
   for (const [name, value] of Object.entries(effectiveColors(values, scheme))) style[`--oathid-${name}`] = value;
   return style as CSSProperties;
 }
@@ -174,9 +175,19 @@ function safeLogo(url: string): string | undefined {
   }
 }
 
-function PreviewCard({ values, scheme }: { values: ThemeValues; scheme: ColorScheme }) {
+/** The value after it stayed the same for a time. Thus the preview loads the logo when the person stops to type. */
+function useSettled(value: string, delayMs: number): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return settled;
+}
+
+function PreviewCard({ values, scheme, logoUrl }: { values: ThemeValues; scheme: ColorScheme; logoUrl: string }) {
   const low = lowContrastPairs(effectiveColors(values, scheme), scheme);
-  const logo = safeLogo(values.logo_url);
+  const logo = safeLogo(logoUrl);
   const caption = scheme === 'dark' ? t('themeForm.darkColors') : t('themeForm.lightColors');
   return (
     <figure className="preview" data-scheme={scheme}>
@@ -216,13 +227,14 @@ function PreviewCard({ values, scheme }: { values: ThemeValues; scheme: ColorSch
 
 /** The preview of the theme: a sign-in card in the light colors and in the dark colors of the form. */
 export function ThemePreview({ values }: { values: ThemeValues }) {
+  const logoUrl = useSettled(values.logo_url, 800);
   return (
     <section aria-labelledby="theme-preview-heading" className="theme-preview">
       <h2 id="theme-preview-heading">{t('themePreview.heading')}</h2>
       <p className="hint">{t('themePreview.lead')}</p>
       <div className="preview-grid">
-        <PreviewCard values={values} scheme="light" />
-        <PreviewCard values={values} scheme="dark" />
+        <PreviewCard values={values} scheme="light" logoUrl={logoUrl} />
+        <PreviewCard values={values} scheme="dark" logoUrl={logoUrl} />
       </div>
     </section>
   );
