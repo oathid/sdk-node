@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resolveRoute } from '../../apps/account/src/routes';
 import { expectKeyboardFocusVisible } from './axe';
 import { logout, logoutCompleted } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
@@ -12,6 +13,22 @@ import { describeScreenGates, openScreen, type GateScreen } from './screen-gates
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 const CALLBACK = 'http://localhost:4173/signed-out';
+
+/* The logout screen links to the account page only if the account app has its route (/account). */
+const hasAccountPage = resolveRoute('/account').kind === 'flow';
+
+/** Find the link to the account page of the client. Without an account page in the app, the screen has no link. */
+async function expectAccountLink(page: Page): Promise<void> {
+  const account = page.locator('a[data-action="account"]');
+  if (!hasAccountPage) {
+    await expect(account).toHaveCount(0);
+    return;
+  }
+  await expect(account).toHaveText('Go to your account');
+  const href = new URL((await account.getAttribute('href')) ?? '', page.url());
+  expect(href.pathname).toBe('/account');
+  expect(href.searchParams.get('client_id')).toBe('cli_acme');
+}
 
 interface LogoutMocks {
   /** The flow of GET /v1/flows/{id}. */
@@ -81,7 +98,7 @@ const cancelledScreen: GateScreen = {
   mock: mockLogout({ flow: logoutCompleted({ type: 'redirect', redirect_to: null }) }),
   ready: async (page) => {
     await completeReady(page);
-    await expect(page.locator('a[data-action="account"]')).toBeVisible();
+    await expect(page.locator('.oathid-actions').locator('button, a[href]').first()).toBeVisible();
   },
 };
 
@@ -173,10 +190,8 @@ test.describe('logout screen', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Sign out' })).toBeFocused();
     await expect(page).toHaveURL(/\/logout\?flow=flw_logout/);
     /* The next actions: "Back" to the app (in a tab with history), and the account page of the client. */
-    const account = page.getByRole('link', { name: 'Go to your account' });
-    const href = new URL((await account.getAttribute('href')) ?? '', page.url());
-    expect(href.pathname).toBe('/account');
-    expect(href.searchParams.get('client_id')).toBe('cli_acme');
+    await expect(page.locator('button[data-action="back"]')).toBeVisible();
+    await expectAccountLink(page);
     await page.keyboard.press('Tab');
     await expect(page.locator('.oathid-actions').locator('button, a[href]').first()).toBeFocused();
     await expectKeyboardFocusVisible(page);
@@ -189,8 +204,7 @@ test.describe('logout screen', () => {
     await expect(page).toHaveTitle('Sign out');
     await expect(page.getByRole('alert')).toHaveText('The link is not complete. Go back to the app and try again.');
     await expect(page.locator('[data-action="start_again"]')).toHaveCount(0);
-    const account = page.getByRole('link', { name: 'Go to your account' });
-    expect(new URL((await account.getAttribute('href')) ?? '', page.url()).searchParams.get('client_id')).toBe('cli_acme');
+    await expectAccountLink(page);
     await page.keyboard.press('Tab');
     await expect(page.locator('.oathid-actions').locator('button, a[href]').first()).toBeFocused();
     await expectKeyboardFocusVisible(page);

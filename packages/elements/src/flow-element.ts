@@ -272,7 +272,7 @@ export class OathIDFlowElement extends LitElement {
     return this.translator ?? createTranslator({ lang: this.pageLang() });
   }
 
-  private pageLang(): string {
+  protected pageLang(): string {
     return this.closest('[lang]')?.getAttribute('lang') || this.ownerDocument?.documentElement.lang || 'en';
   }
 
@@ -348,6 +348,10 @@ export class OathIDFlowElement extends LitElement {
 
   /** Start a new flow of the same type, for example after the flow expired. */
   async startAgain(options: { banner?: Banner } = {}): Promise<void> {
+    /* Only the server starts a flow of this type. The current state stays. */
+    if (!this.canStartFlow()) {
+      return;
+    }
     this.abortConditional();
     this.status = 'loading';
     this.banner = null;
@@ -813,7 +817,7 @@ export class OathIDFlowElement extends LitElement {
    */
   protected endTextKey(key: string): string {
     const own = key.replace(/^error\./, `error.${this.flow?.type ?? this.flowType}.`);
-    return own !== key && own in DEFAULT_TEXTS ? own : key;
+    return own !== key && this.hasText(own) ? own : key;
   }
 
   /**
@@ -822,7 +826,29 @@ export class OathIDFlowElement extends LitElement {
    * `status.complete.default`.
    */
   protected completeTextKey(result: FlowResult | null): string {
-    return resultTextKey(this.flow?.type ?? this.flowType, result);
+    return resultTextKey(this.flow?.type ?? this.flowType, result, (key) => this.hasText(key));
+  }
+
+  /**
+   * Return true if a text exists for a key: a default text, or a text of the theme for all
+   * languages or for the language of the page (the same overrides as the translator).
+   */
+  protected hasText(key: string): boolean {
+    if (key in DEFAULT_TEXTS) {
+      return true;
+    }
+    const texts = this.theme?.texts;
+    if (!texts) {
+      return false;
+    }
+    if (typeof texts[key] === 'string') {
+      return true;
+    }
+    const lang = this.pageLang().toLowerCase();
+    return [lang.split('-')[0] ?? lang, lang].some((code) => {
+      const forLang = texts[code];
+      return typeof forLang === 'object' && forLang !== null && typeof forLang[key] === 'string';
+    });
   }
 
   protected renderBody(): TemplateResult {

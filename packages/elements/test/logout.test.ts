@@ -209,12 +209,14 @@ describe('the logout screen never starts a flow', () => {
     });
   }
 
-  it('startAgain() starts no logout flow', async () => {
+  it('startAgain() starts no logout flow, and the end state stays', async () => {
     const client = fakeClient(async () => flow({ state: 'expired', step: null, client_id: 'cli_acme' }));
     const el = await mount(client, { flow: 'flw_out' });
     await el.startAgain();
+    await el.updateComplete;
     expect(client.start).not.toHaveBeenCalled();
     expect(el.querySelector('form')).toBeNull();
+    expect(text(el.querySelector('[role="alert"]'))).toBe(DEFAULT_TEXTS['error.logout.flow_expired']);
   });
 
   it('an expired flow tells the person to sign out again in the app, and offers no "Start again"', async () => {
@@ -250,5 +252,30 @@ describe('the logout screen never starts a flow', () => {
     const el = await mount(client, { flow: 'flw_1' }, 'oathid-sign-in');
     expect(text(el.querySelector('[role="alert"]'))).toBe(DEFAULT_TEXTS['error.flow_expired']);
     expect(el.querySelector('[data-action="start_again"]')).not.toBeNull();
+  });
+});
+
+describe('texts of the theme', () => {
+  it('uses a text of the theme for a key of the flow type that has no default text', async () => {
+    const theme = {
+      id: 'thm_acme',
+      tokens: {},
+      texts: { 'status.complete.logout.custom': 'Custom result.', fr: { 'error.logout.network': 'Réseau.' } },
+    };
+    const client = fakeClient(async () => completed({ type: 'custom' }));
+    client.theme = vi.fn(async () => theme) as unknown as FlowClient['theme'];
+    const el = await mount(client, { flow: 'flw_out' });
+    await vi.waitFor(() => expect(text(el.querySelector('[role="status"]'))).toBe('Custom result.'));
+    el.remove();
+    const offline = fakeClient(() => Promise.reject(new NetworkError(new TypeError('failed'))));
+    const fr = document.createElement('div');
+    fr.lang = 'fr';
+    document.body.append(fr);
+    const el2 = document.createElement('oathid-logout') as OathIDFlowElement;
+    el2.client = offline;
+    el2.theme = theme as never;
+    el2.setAttribute('flow', 'flw_out');
+    fr.append(el2);
+    await vi.waitFor(() => expect(text(el2.querySelector('[role="alert"]'))).toBe('Réseau.'));
   });
 });

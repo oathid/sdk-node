@@ -279,8 +279,9 @@ The Flow API sends the browser to these routes:
   `client_id` and the `return_to` of the flow.
 - Only the end session endpoint starts a `logout` flow. Without a flow ID, the logout
   screen starts no flow. It shows a message with a next action. After "Cancel", the
-  screen shows "You are still signed in." with "Back" (if the tab has a history) and a
-  link to `/account` with the client of the flow (if the flow has a client).
+  screen shows "You are still signed in." with "Back" (if the tab has a history). It
+  also shows a link to `/account` with the client of the flow, if the app has the route
+  `/account` and the flow has a client.
 - The build writes `index.html` also into each route folder. Thus a static server
   without a fallback to `index.html` also serves each route.
 - The app must be on the same origin as the Flow API. The image `account-ui` sends the API
