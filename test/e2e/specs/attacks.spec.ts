@@ -5,7 +5,7 @@ import { FlowClient, type ApiResponse, type Flow, type Problem } from '../suppor
 import { Inbox } from '../support/mailpit';
 import { authorize, client, discover } from '../support/oidc';
 import { expectRiskEvent, expected, riskEventIds } from '../support/risk';
-import { withRiskPolicy, type RiskPolicy } from '../support/admin-api';
+import { withRiskPolicy, withoutVelocityRules } from '../support/admin-api';
 
 // Gate: the attack simulator (a gate of release 1). Each attack must cause
 // the expected action of the risk engine, with cause codes. The API response
@@ -22,21 +22,14 @@ const MAX_IDENTIFIERS = Number(process.env.OATHID_ATTACK_MAX_IDENTIFIERS ?? 40);
 
 /*
  * The gates before the attack simulator send many flow submits with many identifiers
- * from the IP address of the runner. These counts can start the velocity rules before
- * the rule of an attack. Thus each attack turns off the velocity rules that it does not
- * examine: their thresholds become too high to reach. The counts stay, and the
- * original policy comes back after the attack.
+ * from the IP address of the runner. These counts can start a velocity rule before the
+ * rule of an attack. Thus the global setup turns the velocity rules off (their
+ * thresholds become too high to reach), and an attack sets the thresholds of its own
+ * rule. The earlier policy comes back after the attack.
  */
-const VELOCITY_RULES = ['ip_velocity', 'identifier_velocity', 'ip_identifiers'] as const;
 
-function onlyVelocityRule(policy: RiskPolicy, keep?: (typeof VELOCITY_RULES)[number]): RiskPolicy {
-  const out: RiskPolicy = { ...policy };
-  for (const rule of VELOCITY_RULES) {
-    if (rule === keep) continue;
-    out[rule] = { ...(policy[rule] as Record<string, unknown> | undefined), delay_threshold: 1_000_000, block_threshold: 1_000_000 };
-  }
-  return out;
-}
+/** The thresholds of the rule ip_identifiers in the default policy of a new tenant. */
+const IP_IDENTIFIERS = { window_seconds: 600, delay_threshold: 5, block_threshold: 10 };
 
 /** Gives a 6-digit code that is not the correct code. */
 function wrongCode(correct: string, n: number): string {
@@ -71,7 +64,7 @@ const LOCK_SECONDS = 15;
 test('guesses of an email code: the engine stops the guesses', async () => {
   test.setTimeout(180_000);
   const { policy, restore } = await withRiskPolicy((p) => ({
-    ...onlyVelocityRule(p),
+    ...withoutVelocityRules(p),
     code_guessing: { ...p.code_guessing, lock_seconds: LOCK_SECONDS },
     delay_ms: 10,
   }));
@@ -149,17 +142,10 @@ test('reuse of a refresh token: the engine revokes the session', async ({ page }
   // count of different identifiers from the IP address of the runner.
   const email = personEmail('person-b');
   const inbox = await Inbox.open(email);
-  // The sign-in must not get a delay or a block of a velocity rule.
-  const { restore } = await withRiskPolicy((p) => onlyVelocityRule(p));
-  let tokens: Awaited<ReturnType<typeof authorize>>['tokens'];
-  try {
-    ({ tokens } = await authorize(page, config, async (p) => {
-      await ui.signInWithEmailCode(p, email, inbox);
-      await ui.answerPasskeyOffer(p, false);
-    }));
-  } finally {
-    await restore();
-  }
+  const { tokens } = await authorize(page, config, async (p) => {
+    await ui.signInWithEmailCode(p, email, inbox);
+    await ui.answerPasskeyOffer(p, false);
+  });
   const stolen = tokens.refresh_token!;
   expect(stolen, 'refresh token for offline_access').toBeTruthy();
 
@@ -184,8 +170,8 @@ test('many identifiers from one IP address: the engine blocks the source', async
   let blocked: ApiResponse<unknown> | undefined;
   let attempts = 0;
 
-  // Only the rule ip_identifiers can block. Its thresholds stay.
-  const { restore } = await withRiskPolicy((p) => onlyVelocityRule(p, 'ip_identifiers'));
+  // Only the rule ip_identifiers can block, with the thresholds of the default policy.
+  const { restore } = await withRiskPolicy((p) => ({ ...withoutVelocityRules(p), ip_identifiers: IP_IDENTIFIERS }));
   try {
     for (let n = 0; n < MAX_IDENTIFIERS && !blocked; n++) {
       attempts++;

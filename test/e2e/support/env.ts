@@ -40,10 +40,12 @@ export const env = {
 
 /**
  * Gives the email address of a named test person of this run. The suites use
- * few persons, because the default risk policy of the dev tenant delays the
- * IP address of the runner from 5 different identifiers, and blocks it from
- * 10 (rule ip_identifiers, 600 seconds). It also blocks one identifier from
- * 12 flow submits (rule identifier_velocity, 900 seconds).
+ * few persons. The default risk policy of the dev tenant delays the IP address
+ * of the runner from 5 different identifiers, and blocks it from 10 (rule
+ * ip_identifiers, 600 seconds). It also blocks one identifier from 12 flow
+ * submits (rule identifier_velocity, 900 seconds). The global setup turns
+ * these velocity rules off for the gates (support/global-setup.ts), but the
+ * attack simulator turns ip_identifiers on again, and the counts stay.
  *
  * The gates in Firefox and WebKit use their own persons, because the submits
  * of one person in three browsers are more than 12. Give the browserName
