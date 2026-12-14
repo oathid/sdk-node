@@ -78,7 +78,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           scripts/release/changelog.sh release "$NUMBER" "$(date -u +%F)"
           scripts/release/changelog.sh notes "$NUMBER" > "$RUNNER_TEMP/release-notes.md"
-          git add CHANGELOG.md
+          # The release deletes the fragments in changelog.d/ (record 0026).
+          git add -A CHANGELOG.md changelog.d
           git commit -s -m "docs(changelog): release $NUMBER"
           git tag -a "$VERSION" -m "OathID SDK for Node.js $VERSION"
           # One atomic push: if main moved, nothing is pushed and the release stops.
