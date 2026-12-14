@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
+import { emulateForcedColors, pressTab } from './browsers';
 import { expectAllTextTransformed, expectNoHorizontalOverflow } from './i18n';
 
 // The accessibility and behaviour tests of the admin app.
@@ -8,6 +9,9 @@ import { expectAllTextTransformed, expectNoHorizontalOverflow } from './i18n';
 const API_KEY = 'oak_test_4f8a2c1e9b7d6a5f';
 const STORAGE_KEY = 'oathid.admin.apiKey';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The ICU data of each engine gives the English date and time in one of two forms:
+// "Dec 13, 2026, 12:00:00 UTC" (Chromium) or "Dec 13, 2026 at 12:00:00 UTC" (WebKit).
+const lockedUntil = /^Locked until Dec 13, 2026(,| at) 12:00:00 UTC$/;
 
 // The fixtures follow the schemas of api/openapi/admin.yaml (draft 0.1.0).
 // Some fixtures have one field that is not in the schema, to test the "Other fields" view.
@@ -459,7 +463,7 @@ test.describe('signed in', () => {
     await mockApi(page);
     await page.goto('/#/tenants');
     await expect(h1(page, 'Tenants')).toBeVisible();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     const skip = page.getByRole('link', { name: 'Skip to main content' });
     await expect(skip).toBeFocused();
     await page.keyboard.press('Enter');
@@ -521,7 +525,7 @@ test.describe('signed in', () => {
     await expect(h1(page, 'Identities')).toBeVisible();
     await expect(page.getByRole('link', { name: 'ada@example.com' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'alan@example.com' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Locked until Dec 13, 2026, 12:00:00 UTC' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: lockedUntil })).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByLabel('Identifier').fill('alan@example.com');
@@ -561,7 +565,7 @@ test.describe('signed in', () => {
     await mockApi(page, [{ path: /\/sessions$/, status: 404, body: problem(404, 'Not found.', 'not_found') }]);
     await page.goto('/#/tenants/ten_01JACME/identities/idn_01JALAN');
     await expect(h1(page, 'alan@example.com')).toBeVisible();
-    await expect(page.getByText('Locked until Dec 13, 2026, 12:00:00 UTC. Cause: code_guessing.')).toBeVisible();
+    await expect(page.getByText(/^Locked until Dec 13, 2026(,| at) 12:00:00 UTC\. Cause: code_guessing\.$/)).toBeVisible();
     await expect(page.getByRole('table', { name: 'Credentials' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sessions' })).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -879,7 +883,7 @@ test.describe('create forms', () => {
 // Forced colors (Windows high contrast): the pages must stay accessible.
 test.describe('forced colors', () => {
   test('sign-in page in forced colors', async ({ page }) => {
-    await page.emulateMedia({ forcedColors: 'active' });
+    await emulateForcedColors(page);
     await mockApi(page);
     await page.goto('/#/sign-in');
     await expect(h1(page, 'Sign in')).toBeVisible();
@@ -889,7 +893,7 @@ test.describe('forced colors', () => {
 
   test('tenants list in forced colors', async ({ page }) => {
     await signIn(page);
-    await page.emulateMedia({ forcedColors: 'active' });
+    await emulateForcedColors(page);
     await mockApi(page);
     await page.goto('/#/tenants');
     await expect(page.getByRole('link', { name: 'Acme Corp' })).toBeVisible();
@@ -899,7 +903,7 @@ test.describe('forced colors', () => {
 
   test('create client form in forced colors', async ({ page }) => {
     await signIn(page);
-    await page.emulateMedia({ forcedColors: 'active' });
+    await emulateForcedColors(page);
     await mockApi(page);
     await page.goto('/#/tenants/ten_01JACME/clients/new');
     await expect(h1(page, 'Create a client')).toBeVisible();

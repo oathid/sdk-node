@@ -1,3 +1,5 @@
+import { ACCOUNT_URL } from './servers';
+
 /* Flow objects for the tests of the account app. They follow section 3 of the API design. */
 
 export const conditionalOptions = {
@@ -257,7 +259,7 @@ export function totpEnroll() {
 }
 
 /* The identifier step with two upstream providers (Flow API 1.0: the redirect node). */
-export function signInWithProviders(base = 'http://localhost:4173') {
+export function signInWithProviders(base = ACCOUNT_URL) {
   const identifier = signInIdentifier();
   const redirect = (id: string, name: string) => ({
     type: 'redirect',
@@ -340,7 +342,7 @@ function recoveryFlow(step: unknown) {
     expires_at: '2026-12-14T23:35:00Z',
     csrf_token: 'Y3NyZi1yZWM',
     client_id: 'cli_sample',
-    return_to: 'http://localhost:4173/recovered',
+    return_to: `${ACCOUNT_URL}/recovered`,
     step,
     result: null,
   };
@@ -445,7 +447,7 @@ export function recoveryPasskey() {
   });
 }
 
-export function recoveryCompleted(redirectTo: string | null = 'http://localhost:4173/recovered') {
+export function recoveryCompleted(redirectTo: string | null = `${ACCOUNT_URL}/recovered`) {
   return {
     id: 'flw_rec',
     type: 'recovery',

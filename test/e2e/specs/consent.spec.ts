@@ -39,17 +39,20 @@ async function startAuthorization(page: Page, tag: string) {
   return { config, verifier, state, callback };
 }
 
-// The test uses a person of the other gates. A new identifier can start the rule
-// ip_identifiers of the risk policy before the attack simulator runs.
-async function signIn(page: Page): Promise<void> {
-  const email = personEmail('person-a');
+// Each browser uses its own person D. Person A of the other gates gets more than 12
+// flow submits with these two tests (rule identifier_velocity, block). With person D,
+// the count of different identifiers from the IP address of the runner can get to 5
+// (rule ip_identifiers, delay of 1.5 s for each submit), but it stays below 10 (block)
+// before the attack simulator runs.
+async function signIn(page: Page, browserName: string): Promise<void> {
+  const email = personEmail('person-d', browserName);
   const inbox = await Inbox.open(email);
   await ui.signInWithEmailCode(page, email, inbox);
 }
 
-test('a person accepts the consent, and the third-party client gets a code', async ({ page }) => {
+test('a person accepts the consent, and the third-party client gets a code', async ({ page, browserName }) => {
   const { config, verifier, state, callback } = await startAuthorization(page, 'accept');
-  await signIn(page);
+  await signIn(page, browserName);
   await ui.answerConsent(page, true);
 
   const callbackUrl = new URL((await callback).url());
@@ -65,9 +68,9 @@ test('a person accepts the consent, and the third-party client gets a code', asy
   expect((tokens.scope ?? SCOPE).split(' ').sort()).toEqual(SCOPE.split(' ').sort());
 });
 
-test('a person denies the consent, and the third-party client gets access_denied', async ({ page }) => {
+test('a person denies the consent, and the third-party client gets access_denied', async ({ page, browserName }) => {
   const { state, callback } = await startAuthorization(page, 'deny');
-  await signIn(page);
+  await signIn(page, browserName);
   await ui.answerConsent(page, false);
 
   const callbackUrl = new URL((await callback).url());

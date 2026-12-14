@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectKeyboardFocusVisible } from './axe';
+import { pressTab } from './browsers';
 import { consent } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
+import { ACCOUNT_URL } from './servers';
 
 /* The consent screen for third-party apps (oathid/sdk-node#9). */
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const CALLBACK = 'http://localhost:4173/callback';
+const CALLBACK = `${ACCOUNT_URL}/callback`;
 
 /* A theme with two legal links. */
 const theme = {
@@ -94,7 +96,7 @@ test.describe('consent screen', () => {
       }),
     });
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Allow' })).toBeFocused();
     await page.keyboard.press('Enter');
     await page.waitForURL(`${CALLBACK}?code=c0de&state=s1`);
@@ -111,8 +113,8 @@ test.describe('consent screen', () => {
       }),
     });
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    await pressTab(page);
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Deny' })).toBeFocused();
     await page.keyboard.press('Enter');
     await page.waitForURL(`${CALLBACK}?error=access_denied&state=s1`);

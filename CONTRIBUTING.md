@@ -40,9 +40,34 @@ stops a commit that contains it.
 | Command | Function |
 |---|---|
 | `yarn build` | Builds all workspace members |
-| `yarn test` | Type check, API types, unit tests, axe-core tests and license check |
+| `yarn test` | Type check, API types, unit tests, UI tests in Chromium, Firefox and WebKit, and license check |
 | `yarn pack:check` | Shows the files of each npm package |
 | `yarn workspace @oathid/e2e e2e` | The end-to-end gates, see `test/e2e/README.md` |
+
+## Tests in three browsers
+
+The UI tests (`test/ui/`) and the end-to-end gates (`test/e2e/`) run in Chromium, Firefox
+and WebKit (record 0023). A failure in one browser stops the release. Obey these rules:
+
+- **Passkey tests run in Chromium only.** Only Chromium has a virtual WebAuthn
+  authenticator. Each test with a WebAuthn ceremony calls a helper of
+  `test/ui/webauthn.ts` or `test/e2e/support/webauthn.ts` first. The helper skips the
+  test in Firefox and WebKit, and the skip text gives the cause. Do not open a CDP
+  session in a spec file.
+- **A test of a passkey button uses `hasWebAuthnApi(page)`** from `test/ui/webauthn.ts`.
+  The WebKit of Playwright on Linux has no WebAuthn API, and the UI then shows no passkey
+  button. Expect the button only if the browser has the API.
+- **Keyboard tests use `pressTab(page)`** from `test/ui/browsers.ts`, not
+  `page.keyboard.press('Tab')`. WebKit on macOS moves the focus with Tab to the text
+  fields only. The helper uses Option+Tab there, as a Safari user does.
+- **Forced-colors tests use `emulateForcedColors(page)`** from `test/ui/browsers.ts`. The
+  helper makes sure that the browser matches the media query.
+- If a test does not pass in one browser, repair the test or the product. Skip a test in one
+  browser only for a cause in the browser, and write the cause in the skip text.
+
+To run the tests in one browser, give the Playwright projects, for example
+`yarn playwright test --project=account-webkit`, or set `OATHID_BROWSERS`, for example
+`OATHID_BROWSERS=webkit`. `README.md` and `test/e2e/README.md` give the project names.
 
 ## TypeScript only
 
@@ -105,24 +130,40 @@ Conventional Commits since the last tag:
 
 ## Changelog
 
-`CHANGELOG.md` obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
-Write the entries for the people who use OathID, not as a copy of the commit messages.
+`CHANGELOG.md` obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Do
+not edit `CHANGELOG.md` for a change. Add a fragment in `changelog.d/`. Write the entries
+for the people who use OathID, not as a copy of the commit messages.
 
-- Each `feat`, `fix` or `perf` commit, and each breaking change, must have an entry in
-  the section `## [Unreleased]`, in the same push or pull request.
-- Put each entry in the correct subsection: `Added`, `Changed`, `Deprecated`,
-  `Removed`, `Fixed` or `Security`.
-- The `pre-push` hook and CI run `scripts/release/changelog.sh check`. If an entry is
-  missing, the check stops the push or the build.
+- Each `feat`, `fix` or `perf` commit, and each breaking change, must have a fragment in
+  `changelog.d/`, in the same push or pull request.
+- The name of a fragment is `<section>-<slug>.md`, for example
+  `changelog.d/added-totp-second-factor.md`. The section is `added`, `changed`,
+  `deprecated`, `removed`, `fixed` or `security`.
+- The text of a fragment is one or more Markdown list items. Read
+  [`changelog.d/README.md`](changelog.d/README.md).
+- The `pre-push` hook and CI run `scripts/release/changelog.sh check`. The check stops
+  the push or the build if a fragment is missing or incorrect, or if a change edits a
+  released section of `CHANGELOG.md`. The check examines the result of the merge of the
+  change into `main`.
+- Transition: until 2026-12-31, the check also accepts an entry in the section
+  `## [Unreleased]` of `CHANGELOG.md` in place of a fragment. After that date, only
+  fragments are permitted (issue #51).
 
-The release workflow moves the unreleased entries to the new version, commits
+The release workflow moves the fragments and the unreleased entries to the new version,
+deletes the fragments, commits
 `docs(changelog): release x.y.z`, and tags that commit. It pushes the commit and the tag
 together. Then the workflow does these steps:
 
-1. It packs the npm packages.
+1. It packs the npm packages, and writes `checksums.txt` with their SHA-256 checksums.
 2. It pushes the images `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`.
-3. It makes the GitHub release with the section of the version and the package files.
-4. It publishes the packages to GitHub Packages.
+3. It signs the images and `checksums.txt` with cosign, if the secrets
+   `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` exist.
+4. It makes the GitHub release with the section of the version, the package files and
+   `checksums.txt`. A signed release also has `checksums.txt.sig` and `cosign.pub`.
+5. It publishes the packages to GitHub Packages.
+
+If `deploy/cosign.pub` exists, the workflow must sign each release with its key. Without
+the two secrets, or with a different key, the release stops before the tag.
 
 A 0.x release is a prerelease. The publish to npmjs.com is off until the maintainers turn
 it on. Do not commit version changes yourself: the tag is the version.

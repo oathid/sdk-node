@@ -46,8 +46,8 @@ async function sessionStatus(context: BrowserContext): Promise<number> {
   return res.status();
 }
 
-test('profile: a person changes the name and saves it', async ({ page }) => {
-  const email = personEmail('account-a');
+test('profile: a person changes the name and saves it', async ({ page, browserName }) => {
+  const email = personEmail('account-a', browserName);
   const inbox = await Inbox.open(email);
   await openAccount(page, email, inbox);
   const name = page.getByLabel('Name');
@@ -58,9 +58,9 @@ test('profile: a person changes the name and saves it', async ({ page }) => {
   await expect(page.getByLabel('Name')).toHaveValue('Ada Lovelace');
 });
 
-test('passkeys: a person adds a passkey and removes it', async ({ page }) => {
+test('passkeys: a person adds a passkey and removes it', async ({ page, browserName }) => {
   const authenticator = await addVirtualAuthenticator(page);
-  const email = personEmail('account-a');
+  const email = personEmail('account-a', browserName);
   const inbox = await Inbox.open(email);
   await openAccount(page, email, inbox);
   const passkeys = section(page, 'group:passkey');
@@ -77,7 +77,7 @@ test('passkeys: a person adds a passkey and removes it', async ({ page }) => {
   await expect(passkeys.getByRole('button', { name: 'Remove' })).toHaveCount(before);
 });
 
-test('consents: a person revokes the consent of a third-party app', async ({ page }) => {
+test('consents: a person revokes the consent of a third-party app', async ({ page, browserName }) => {
   // A third-party client: the authorize endpoint shows the consent step.
   const tenant = await devTenantId();
   const created = await admin<{ id: string }>(`/tenants/${tenant}/clients`, {
@@ -94,7 +94,7 @@ test('consents: a person revokes the consent of a third-party app', async ({ pag
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const thirdParty = created.body.id;
 
-  const email = personEmail('account-a');
+  const email = personEmail('account-a', browserName);
   const inbox = await Inbox.open(email);
   await openAccount(page, email, inbox);
   const verifier = client.randomPKCECodeVerifier();
@@ -124,8 +124,8 @@ test('consents: a person revokes the consent of a third-party app', async ({ pag
   await expect(page.getByText(`Notes ${env.runId} has access to`)).toHaveCount(0);
 });
 
-test('sessions: a revocation on the page ends that session', async ({ page, browser }) => {
-  const email = personEmail('account-a');
+test('sessions: a revocation on the page ends that session', async ({ page, browser, browserName }) => {
+  const email = personEmail('account-a', browserName);
   const inbox = await Inbox.open(email);
 
   // 1. A second browser signs in, and gets a refresh token.
