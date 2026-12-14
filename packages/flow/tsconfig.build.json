@@ -4,7 +4,8 @@
     "outDir": "dist",
     "rootDir": "src",
     "types": [],
-    "sourceMap": false
+    "sourceMap": false,
+    "customConditions": []
   },
   "include": [
     "src"
