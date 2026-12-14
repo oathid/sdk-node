@@ -196,7 +196,7 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
 
 Each release publishes `@oathid/theme`, `@oathid/flow` and `@oathid/elements` to
 npmjs.com and to GitHub Packages, at `https://npm.pkg.github.com`. On npmjs.com, each
-version has a provenance attestation.
+version from the release workflow has a provenance attestation.
 
 On GitHub, each package has its own package page in the organization `oathid`, and the
 page links to this repository. The packages have the visibility of this repository. The three packages have the version of the release (record
