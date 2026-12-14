@@ -44,6 +44,11 @@ describe('formatRatio', () => {
     expect(formatRatio(2.999, 'en')).toBe('2.99');
   });
 
+  it('keeps a value with two decimals that the multiplication by 100 makes smaller', () => {
+    expect(formatRatio(1.15, 'en')).toBe('1.15');
+    expect(formatRatio(4.35, 'en')).toBe('4.35');
+  });
+
   it('uses English for a locale that is not correct', () => {
     expect(formatRatio(3.2, 'not a locale!')).toBe('3.2');
   });
@@ -69,6 +74,7 @@ describe('contrastError', () => {
 
   it('ignores a field error without a pair of two token names and a ratio', () => {
     expect(contrastError(colorFormat)).toBeUndefined();
+    expect(contrastError({ ...darkMuted, code: 'size_too_low' })).toBeUndefined();
     expect(contrastError({ ...darkMuted, pair: ['color-muted'] })).toBeUndefined();
     expect(contrastError({ ...darkMuted, pair: ['color-muted', 7] as unknown as string[] })).toBeUndefined();
     expect(contrastError({ ...darkMuted, ratio: undefined })).toBeUndefined();

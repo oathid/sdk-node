@@ -3,8 +3,8 @@
 /*
  * The colors and fonts come from the design tokens of @oathid/theme (record 0019).
  * The admin app follows the light or dark mode of the system. tokens.css gives the dark
- * tokens. The attribute data-oathid-theme="light" or "dark" on html selects one mode.
- * The few colors without a token have a light value and a dark value here.
+ * tokens. The few colors without a token have a light value and a dark value here. The
+ * rules for data-oathid-theme agree with tokens.css.
  */
 :root {
   --color-text: var(--oathid-color-text);

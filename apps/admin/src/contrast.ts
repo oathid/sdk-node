@@ -24,10 +24,22 @@ function schemeOf(error: ProblemFieldError): ContrastError['scheme'] {
   return undefined;
 }
 
-/** Return the contrast error of a field error, or undefined if the field error has no pair and ratio. */
+/** The field error code of a color pair with too little contrast. */
+export const CONTRAST_TOO_LOW = 'contrast_too_low';
+
+/**
+ * Return the contrast error of a field error. Return undefined if the code is not
+ * `contrast_too_low`, or if the field error has no pair of two token names and no ratio.
+ */
 export function contrastError(error: ProblemFieldError): ContrastError | undefined {
   const [foreground, background] = Array.isArray(error.pair) ? error.pair : [];
-  if (error.pair?.length !== 2 || typeof foreground !== 'string' || typeof background !== 'string' || !finite(error.ratio)) {
+  if (
+    error.code !== CONTRAST_TOO_LOW ||
+    error.pair?.length !== 2 ||
+    typeof foreground !== 'string' ||
+    typeof background !== 'string' ||
+    !finite(error.ratio)
+  ) {
     return undefined;
   }
   return {
@@ -63,7 +75,9 @@ export function formatRatio(value: number, locale: string = uiLocale): string {
     }
     formats.set(locale, format);
   }
-  return format.format(value);
+  // Some engines do not know roundingMode. Remove the decimals here too. The small addition
+  // keeps values such as 1.15, which is 114.99999999999999 after the multiplication.
+  return format.format(Math.floor(value * 100 + 1e-6) / 100);
 }
 
 /**
