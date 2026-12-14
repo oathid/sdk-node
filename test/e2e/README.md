@@ -10,18 +10,42 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | A standard OIDC client library (openid-client) signs in | `yarn workspace @oathid/e2e e2e:oidc` | `specs/oidc-client.spec.ts` | Chromium. The page does only the email code sign-in, and the quickstart gate does that sign-in in each browser. The OIDC client library runs in Node.js. |
 | axe-core finds no WCAG 2.2 AA violation on each screen of the account app | `yarn workspace @oathid/e2e e2e:a11y` | `specs/a11y.spec.ts` | Chromium, Firefox and WebKit |
 | The traceparent of the account app gets to the server log, and the log has no email address | `yarn workspace @oathid/e2e e2e:trace` | `specs/trace.spec.ts` | Chromium, Firefox and WebKit |
-| A third-party client gets a code after the consent, and `access_denied` after a denied consent. It runs only with `OATHID_E2E_PREVIEW2` | `yarn workspace @oathid/e2e e2e:consent` | `specs/consent.spec.ts` | Chromium, Firefox and WebKit |
-| A person recovers the account with an email code, adds a passkey and signs in with it. The test runs only on the Preview 2 server: set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:recovery` | `specs/recovery.spec.ts` | Chromium only. The test adds a passkey after the recovery and signs in with it. |
-| Second factors: TOTP with a software generator, a recovery code, and a step-up from `urn:oathid:aal1` to `urn:oathid:aal2`. The Preview 2 server is necessary for the flow tests of this gate. Set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:mfa` | `specs/mfa.spec.ts` | Chromium only. The step-up uses a passkey. The TOTP and recovery-code tests use one test person in one stack. |
-| The account page: profile, passkeys, consents, sessions and the deletion of the account. A revoke ends the session, and the deletion removes the identity. It runs only with `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:account` | `specs/account.spec.ts` | Chromium, Firefox and WebKit. The passkey test runs in Chromium only. |
-| An end session request without `id_token_hint` shows the logout screen. The confirmation with the keyboard ends the session, and "Cancel" keeps it. The test runs only on the Preview 2 server: set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:logout` | `specs/logout.spec.ts` | Chromium, Firefox and WebKit |
-| The Admin API refuses a theme with too little contrast. The account app applies the dark colors of a theme in the dark mode, and the admin app follows the dark mode. The test runs only on the Preview 2 server: set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:theme` | `specs/theme.spec.ts` | Chromium, Firefox and WebKit |
+| A third-party client gets a code after the consent, and `access_denied` after a denied consent. It skips if the server has no consent step. | `yarn workspace @oathid/e2e e2e:consent` | `specs/consent.spec.ts` | Chromium, Firefox and WebKit |
+| A person recovers the account with an email code, adds a passkey and signs in with it. It skips if the server has no recovery flow. | `yarn workspace @oathid/e2e e2e:recovery` | `specs/recovery.spec.ts` | Chromium only. The test adds a passkey after the recovery and signs in with it. |
+| Second factors: TOTP with a software generator, a recovery code, and a step-up from `urn:oathid:aal1` to `urn:oathid:aal2`. The flow tests skip if the server has no `settings` flow or no step-up. | `yarn workspace @oathid/e2e e2e:mfa` | `specs/mfa.spec.ts` | Chromium only. The step-up uses a passkey. The TOTP and recovery-code tests use one test person in one stack. |
+| The account page: profile, passkeys, consents, sessions and the deletion of the account. A revoke ends the session, and the deletion removes the identity. A test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:account` | `specs/account.spec.ts` | Chromium, Firefox and WebKit. The passkey test runs in Chromium only. |
+| An end session request without `id_token_hint` shows the logout screen. The confirmation with the keyboard ends the session, and "Cancel" keeps it. It skips if the server has no logout flow. | `yarn workspace @oathid/e2e e2e:logout` | `specs/logout.spec.ts` | Chromium, Firefox and WebKit |
+| The Admin API refuses a theme with too little contrast. The account app applies the dark colors of a theme in the dark mode, and the admin app follows the dark mode. The two tests of the dark colors skip if the server has no dark colors. | `yarn workspace @oathid/e2e e2e:theme` | `specs/theme.spec.ts` | Chromium, Firefox and WebKit |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
 
 `yarn workspace @oathid/e2e e2e` runs the twelve Playwright gates in Chromium, in this
 sequence. The attack simulator runs last, because its last attack blocks the IP address
 of the test computer for some minutes.
+
+## Server features of Preview 2
+
+Some gates use a server feature of Preview 2. Before such a gate, a probe in
+`support/capabilities.ts` asks the server of the stack for the feature. Without the
+feature, the gate skips, and the skip text gives the feature and the response of the
+server. Thus a gate starts to run when the server image of the stack gets its feature.
+The probes do not submit an identifier and do not send a code. Thus they do not change
+the counts of the risk rules.
+
+| Feature | Probe: the server has the feature if | Gates |
+|---|---|---|
+| Recovery flow | `POST /v1/flows` with the type `recovery` gives `201` | `recovery` |
+| `settings` flow | `POST /v1/flows` with the type `settings` and without a session gives `401` | `mfa`, `account` |
+| Session endpoints | `GET /v1/sessions` without a session gives `401` | `account` (sessions) |
+| Account deletion | `GET /v1/session/export` without a session gives `401` | `account` (deletion) |
+| Step-up | `acr_values_supported` of the discovery document contains `urn:oathid:aal2` | `mfa` |
+| Consent | The Admin API makes a client without the first-party flag. Release 0.1 refuses it with `consent_not_supported`. | `consent`, `account` (consents) |
+| Logout flow | The end session endpoint without `id_token_hint` sends the browser to `/logout?flow=` | `logout` |
+| Dark colors | The theme schema of the Admin API has `tokens_dark`: an incorrect value gets an error at `/tokens_dark` | `theme` (dark colors) |
+
+Set `OATHID_E2E_PREVIEW2=1` for a server that must have all features, for example the
+server of a Preview 2 release. Then a gate does not pass if the server does not have its
+feature.
 
 ## Browsers
 
@@ -183,7 +207,7 @@ The default values agree with the two stacks.
 | `OATHID_CLIENT_ID` | `cli_sample` |
 | `OATHID_REDIRECT_URI` | `http://localhost:3001/callback` |
 | `OATHID_COMPOSE_FILE` | `deploy/compose.yaml` of this repository. The trace gate reads the server log through it. |
-| `OATHID_E2E_PREVIEW2` | Not set: the flow tests of `specs/consent.spec.ts`, `specs/recovery.spec.ts` and `specs/mfa.spec.ts` do not run. `1`: they run. Set it for a server with the features of Preview 2. |
+| `OATHID_E2E_PREVIEW2` | Not set: a gate of a Preview 2 server feature runs if the server has the feature, and skips if not. `1`: each of these gates runs, and it does not pass if the server does not have the feature. `0`: each of these gates skips. Read "Server features of Preview 2". |
 | `OATHID_BROWSER_CHANNEL` | Not set: the Chromium of Playwright. `chrome`: Google Chrome. It has no effect on Firefox and WebKit. |
 | `OATHID_BROWSERS` | `chromium firefox webkit`: the browsers of the gates |
 | `OATHID_E2E_OUTPUT` | Not set. A name, for example `firefox`, puts the results and the report of the run in `test-results/<name>` and `playwright-report/<name>`. |

@@ -1,0 +1,178 @@
+import { test } from '@playwright/test';
+import { admin, devTenantId, type CreatedClient } from './admin-api';
+import { env } from './env';
+import { FlowClient, type ApiResponse } from './flow-api';
+
+// The gates of the server features of Preview 2 run when the server image of the
+// stack has the feature. Before a gate, a probe asks the server for the feature.
+// Without the feature, the gate skips, and the skip text names the missing feature.
+//
+// The probes do not submit an identifier and do not send a code. Thus they do not
+// change the counts of the risk rules of the suite (ip_identifiers,
+// identifier_velocity, code_guessing).
+//
+// OATHID_E2E_PREVIEW2 changes the result of a probe:
+//   not set  A gate runs if the server has the feature, and skips if not.
+//   1        Each gate runs. A gate does not pass if the server does not have its feature.
+//   0        Each gate of a Preview 2 server feature skips.
+
+const AAL2 = 'urn:oathid:aal2';
+
+export type ServerFeature =
+  | 'recovery'
+  | 'settings'
+  | 'sessions'
+  | 'account_deletion'
+  | 'step_up'
+  | 'consent'
+  | 'logout'
+  | 'theme_dark';
+
+/** The name of each feature in the skip text, with the issue of oathid/oathid. */
+const TITLES: Record<ServerFeature, string> = {
+  recovery: 'the recovery flow (oathid/oathid#17)',
+  settings: 'the settings flow (oathid/oathid#18, #20)',
+  sessions: 'the session endpoints (oathid/oathid#22)',
+  account_deletion: 'the account deletion and the data export (oathid/oathid#23)',
+  step_up: 'the step_up flow and acr_values (oathid/oathid#19)',
+  consent: 'the consent of a third-party client (oathid/oathid#24)',
+  logout: 'the logout flow (oathid/oathid#10)',
+  theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
+};
+
+/** A probe gives null if the server has the feature, else the response that shows the missing feature. */
+type Probe = () => Promise<string | null>;
+
+function summary(res: ApiResponse<unknown>): string {
+  const code = (res.body as { code?: unknown } | null)?.code;
+  return `HTTP ${res.status}${typeof code === 'string' ? ` ${code}` : ''}`;
+}
+
+async function discovery(): Promise<Record<string, unknown>> {
+  const res = await fetch(`${env.issuer}/.well-known/openid-configuration`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`GET /.well-known/openid-configuration: HTTP ${res.status}`);
+  return (await res.json()) as Record<string, unknown>;
+}
+
+const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
+  // A server without the recovery flow refuses the flow type with 400.
+  async recovery() {
+    const res = await new FlowClient().start('recovery');
+    return res.status === 201 ? null : `POST /v1/flows {"type":"recovery"} gave ${summary(res)}, not 201`;
+  },
+  // The settings flow starts only with a session: 401 without a session. An earlier server gives 400.
+  async settings() {
+    const res = await new FlowClient().start('settings');
+    return res.status === 401 ? null : `POST /v1/flows {"type":"settings"} without a session gave ${summary(res)}, not 401`;
+  },
+  async sessions() {
+    const res = await new FlowClient().request('GET', '/v1/sessions');
+    return res.status === 401 ? null : `GET /v1/sessions without a session gave ${summary(res)}, not 401`;
+  },
+  async account_deletion() {
+    const res = await new FlowClient().request('GET', '/v1/session/export');
+    return res.status === 401 ? null : `GET /v1/session/export without a session gave ${summary(res)}, not 401`;
+  },
+  async step_up() {
+    const values = (await discovery()).acr_values_supported;
+    return Array.isArray(values) && values.includes(AAL2)
+      ? null
+      : `acr_values_supported of the discovery document is ${JSON.stringify(values ?? null)}, without ${AAL2}`;
+  },
+  // Without id_token_hint, the end session endpoint starts a logout flow and sends the browser to the logout screen.
+  async logout() {
+    const endpoint = (await discovery()).end_session_endpoint;
+    if (typeof endpoint !== 'string') return 'the discovery document has no end_session_endpoint';
+    const url = new URL(endpoint);
+    url.searchParams.set('client_id', env.clientId);
+    const res = await fetch(url, { redirect: 'manual' });
+    const location = res.headers.get('location');
+    const target = location ? new URL(location, env.issuer) : undefined;
+    const isScreen = target?.pathname.endsWith('/logout') && target.searchParams.has('flow');
+    return [302, 303].includes(res.status) && isScreen
+      ? null
+      : `GET end_session_endpoint without id_token_hint gave HTTP ${res.status}${location ? ` to ${target?.pathname}` : ''}, not a redirect to /logout?flow=`;
+  },
+  // The theme schema of the Admin API has tokens_dark: a value of an incorrect type gets an error at
+  // /tokens_dark. An earlier server ignores the member. The body has no name, thus no server makes a theme.
+  async theme_dark() {
+    const res = await admin<{ errors?: Array<{ pointer?: string }> }>(`/tenants/${await devTenantId()}/themes`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ tokens_dark: 'probe' }),
+    });
+    const pointers = (res.body?.errors ?? []).map((e) => e.pointer ?? '');
+    return res.status === 400 && pointers.some((p) => p.startsWith('/tokens_dark'))
+      ? null
+      : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
+  },
+};
+
+const results = new Map<ServerFeature, Promise<string | null>>();
+
+function preview2Mode(): 'probe' | 'all' | 'none' {
+  const value = (process.env.OATHID_E2E_PREVIEW2 ?? '').trim();
+  if (value === '') return 'probe';
+  return value === '0' ? 'none' : 'all';
+}
+
+/** Skips the test or the group when OATHID_E2E_PREVIEW2=0. */
+function skipIfDisabled(): void {
+  test.skip(preview2Mode() === 'none', 'OATHID_E2E_PREVIEW2=0 skips the gates of the Preview 2 server features.');
+}
+
+/** Applies the result of a probe: skip (no OATHID_E2E_PREVIEW2) or an error (OATHID_E2E_PREVIEW2=1). */
+function apply(feature: ServerFeature, missing: string | null): void {
+  if (missing === null) return;
+  const text = `The server has no ${TITLES[feature]}: ${missing}.`;
+  if (preview2Mode() === 'all') {
+    throw new Error(`OATHID_E2E_PREVIEW2=1, but the feature is missing. ${text}`);
+  }
+  test.skip(true, `${text} The gate runs when the server image of the stack has the feature.`);
+}
+
+/**
+ * Makes sure that the server has each feature. Call it in `test.beforeAll` (for a group)
+ * or at the start of a test. Without a feature, the test skips, or it does not pass (OATHID_E2E_PREVIEW2=1).
+ * Each process asks the server one time for each feature.
+ */
+export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, 'consent'>>): Promise<void> {
+  skipIfDisabled();
+  for (const feature of features) {
+    let result = results.get(feature);
+    if (!result) {
+      result = PROBES[feature]();
+      results.set(feature, result);
+    }
+    apply(feature, await result);
+  }
+}
+
+/**
+ * Makes a public client without the first-party flag (PKCE, no secret). The person must
+ * give consent. Release 0.1 refuses this client with `consent_not_supported` at
+ * `/first_party`: then the test skips, or it does not pass (OATHID_E2E_PREVIEW2=1). Call it in
+ * `test.beforeAll` or in a test.
+ */
+export async function createThirdPartyClient(options: { name: string; redirectUri: string; scopes?: string[] }): Promise<CreatedClient> {
+  skipIfDisabled();
+  const res = await admin<CreatedClient & { code?: string; errors?: Array<{ pointer?: string; code?: string }> }>(
+    `/tenants/${await devTenantId()}/clients`,
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        name: options.name,
+        first_party: false,
+        redirect_uris: [options.redirectUri],
+        grant_types: ['authorization_code', 'refresh_token'],
+        ...(options.scopes ? { scopes: options.scopes } : {}),
+        token_endpoint_auth_method: 'none',
+      }),
+    },
+  );
+  const refused = res.status === 400 && (res.body?.errors ?? []).some((e) => e.pointer === '/first_party' && e.code === 'consent_not_supported');
+  apply('consent', refused ? 'POST /admin/v1/tenants/{tenant_id}/clients with first_party false gave HTTP 400 consent_not_supported' : null);
+  if (res.status !== 201) throw new Error(`POST clients: HTTP ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}

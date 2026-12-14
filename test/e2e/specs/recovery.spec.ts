@@ -1,15 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
+import { requireServerFeatures } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { addVirtualAuthenticator } from '../support/webauthn';
 
 // Gate: a person recovers the account with an email code, adds a passkey, and signs in
 // with the passkey (oathid/sdk-node#6). The recovery flow is a server feature of
-// Preview 2. The published server image does not have it yet, thus the test runs only
-// if OATHID_E2E_PREVIEW2 is set.
+// Preview 2. The gate skips if the server of the stack does not have it
+// (support/capabilities.ts).
 
-test.skip(!process.env.OATHID_E2E_PREVIEW2, 'needs the Preview 2 server');
+test.beforeAll(() => requireServerFeatures('recovery'));
 
 interface Claims {
   sub: string;
