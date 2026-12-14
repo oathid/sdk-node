@@ -17,10 +17,11 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | The account page: profile, passkeys, consents, sessions, known devices and the deletion of the account. A revoke ends the session. A revoke of a known device stops its device cookie, and its session stays. The deletion removes the identity. A test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:account` | `specs/account.spec.ts` | Chromium, Firefox and WebKit. The passkey test runs in Chromium only. |
 | An end session request without `id_token_hint` shows the logout screen. The confirmation with the keyboard ends the session, and "Cancel" keeps it. It skips if the server has no logout flow. | `yarn workspace @oathid/e2e e2e:logout` | `specs/logout.spec.ts` | Chromium, Firefox and WebKit |
 | The Admin API refuses a theme with too little contrast. The account app applies the dark colors of a theme in the dark mode, and the admin app follows the dark mode. The two tests of the dark colors skip if the server has no dark colors. | `yarn workspace @oathid/e2e e2e:theme` | `specs/theme.spec.ts` | Chromium, Firefox and WebKit |
+| The admin pages of the configuration resources and the keys. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-*.spec.ts` | Chromium, Firefox and WebKit |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
 
-`yarn workspace @oathid/e2e e2e` runs the twelve Playwright gates in Chromium, in this
+`yarn workspace @oathid/e2e e2e` runs the thirteen Playwright gates in Chromium, in this
 sequence. The attack simulator runs last, because its last attack blocks the IP address
 of the test computer for some minutes.
 
@@ -57,9 +58,9 @@ project:
 
 | Browser | Projects | Command |
 |---|---|---|
-| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `account`, `logout`, `theme`, `attacks` | `yarn workspace @oathid/e2e e2e` |
-| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox`, `account-firefox`, `logout-firefox`, `theme-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
-| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit`, `account-webkit`, `logout-webkit`, `theme-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
+| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `account`, `logout`, `theme`, `admin`, `attacks` | `yarn workspace @oathid/e2e e2e` |
+| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox`, `account-firefox`, `logout-firefox`, `theme-firefox`, `admin-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
+| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit`, `account-webkit`, `logout-webkit`, `theme-webkit`, `admin-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
 
 To run one gate in one browser, give its project:
 
