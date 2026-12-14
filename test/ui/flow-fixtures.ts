@@ -1,3 +1,5 @@
+import { ACCOUNT_URL } from './servers';
+
 /* Flow objects for the tests of the account app. They follow section 3 of the API design. */
 
 export const conditionalOptions = {
@@ -257,7 +259,7 @@ export function totpEnroll() {
 }
 
 /* The identifier step with two upstream providers (Flow API 1.0: the redirect node). */
-export function signInWithProviders(base = 'http://localhost:4173') {
+export function signInWithProviders(base = ACCOUNT_URL) {
   const identifier = signInIdentifier();
   const redirect = (id: string, name: string) => ({
     type: 'redirect',

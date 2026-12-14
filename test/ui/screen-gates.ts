@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
+import { emulateForcedColors } from './browsers';
 import { expectAllTextTransformed, expectNoHorizontalOverflow } from './i18n';
 
 /*
@@ -51,7 +52,7 @@ export function describeScreenGates(title: string, screens: GateScreen[]): void 
       });
 
       test(`${screen.name}: no axe violations in the forced-colors mode`, async ({ page }) => {
-        await page.emulateMedia({ forcedColors: 'active' });
+        await emulateForcedColors(page);
         await openScreen(page, screen);
         await expectNoAxeViolations(page);
       });

@@ -9,9 +9,9 @@ import { serverLogLines, serverLogText } from '../support/server-log';
 
 const TRACEPARENT = /^00-([0-9a-f]{32})-[0-9a-f]{16}-0[0-9a-f]$/;
 
-test('a traceparent from the account app gets to the server log', async ({ page }) => {
+test('a traceparent from the account app gets to the server log', async ({ page, browserName }) => {
   // Person A of the quickstart suite: no new identifier for the risk engine.
-  const email = personEmail('person-a');
+  const email = personEmail('person-a', browserName);
   await page.goto(env.sampleUrl);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await ui.expectSignInScreen(page);
