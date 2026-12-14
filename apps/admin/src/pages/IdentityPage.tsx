@@ -3,13 +3,16 @@ import { useLoad, type LoadState } from '../api/hooks';
 import type { Credential, Identifier, Identity, ListResponse, Session } from '../api/types';
 import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { DataTable, type Column } from '../components/DataTable';
+import { usePermissions } from '../components/Permitted';
 import { formatBoolean, formatTime, formatValue, identityLabel, unknownFields } from '../format';
 import { t } from '../i18n';
 
 const KNOWN = ['id', 'schema_id', 'state', 'traits', 'identifiers', 'lock', 'created_at', 'updated_at'] as const;
 
 // A 404 means that the API does not have this list. Then the page shows nothing.
-async function optionalList<T>(load: () => Promise<ListResponse<T>>): Promise<T[] | null> {
+// The page also shows nothing if the role cannot read the list (permitted is false).
+async function optionalList<T>(permitted: boolean, load: () => Promise<ListResponse<T>>): Promise<T[] | null> {
+  if (!permitted) return null;
   try {
     const page = await load();
     return Array.isArray(page?.data) ? page.data : [];
@@ -92,13 +95,14 @@ function lockText(identity: Identity): string {
 }
 
 export function IdentityPage({ tenantId, identityId }: { tenantId: string; identityId: string }) {
+  const { can } = usePermissions();
   const state = useLoad((signal) => api.getIdentity(tenantId, identityId, signal), [tenantId, identityId]);
   const credentials = useLoad(
-    (signal) => optionalList(() => api.listCredentials(tenantId, identityId, signal)),
+    (signal) => optionalList(can('listCredentials', tenantId), () => api.listCredentials(tenantId, identityId, signal)),
     [tenantId, identityId],
   );
   const sessions = useLoad(
-    (signal) => optionalList(() => api.listSessions(tenantId, identityId, signal)),
+    (signal) => optionalList(can('listIdentitySessions', tenantId), () => api.listSessions(tenantId, identityId, signal)),
     [tenantId, identityId],
   );
   const identity = state.status === 'ok' ? state.data : null;

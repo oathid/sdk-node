@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { setUnauthorizedHandler } from './api/client';
+import type { Principal } from './api/principal';
 import { clearApiKey, getApiKey, getSignInMessage, setApiKey } from './auth';
 import { Layout } from './components/Layout';
+import { PermissionsProvider, usePermissions } from './components/Permitted';
 import { t } from './i18n';
 import { AuditEventsPage } from './pages/AuditEventsPage';
 import { ClientNewPage } from './pages/ClientNewPage';
@@ -11,14 +13,19 @@ import { IdentitiesPage } from './pages/IdentitiesPage';
 import { IdentityNewPage } from './pages/IdentityNewPage';
 import { IdentityPage } from './pages/IdentityPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { NotPermittedPage } from './pages/NotPermittedPage';
+import { PrincipalStatusPage } from './pages/PrincipalStatusPage';
 import { SignInPage } from './pages/SignInPage';
 import { TenantNewPage } from './pages/TenantNewPage';
 import { TenantPage } from './pages/TenantPage';
 import { TenantsPage } from './pages/TenantsPage';
 import { navigate, parseHash, replaceUrl, routeHref, useHash, type Route } from './router';
+import { usePrincipal } from './usePrincipal';
 
 
 function Page({ route }: { route: Route }) {
+  // A page that the role cannot open (oathid/sdk-node#16). The app shows no link to it.
+  if (!usePermissions().canOpen(route)) return <NotPermittedPage />;
   switch (route.name) {
     case 'tenants':
       return <TenantsPage />;
@@ -49,6 +56,9 @@ export function App() {
   const hash = useHash();
   const [apiKey, setKey] = useState<string | null>(() => getApiKey());
   const [message, setMessage] = useState<string | null>(() => getSignInMessage());
+  // The credential of the key (GET /me), in memory only. The app shows no page until it is known.
+  const principal = usePrincipal(apiKey);
+  const ready = principal.state.status === 'ok';
 
   // Without a key, show the sign-in page. With a key, do not show it.
   const requested = parseHash(hash);
@@ -69,9 +79,10 @@ export function App() {
   const signOut = useCallback((text: string) => {
     clearApiKey(text);
     setKey(null);
+    principal.clear();
     setMessage(text);
     navigate({ name: 'sign-in' });
-  }, []);
+  }, [principal.clear]);
 
   // On 401, go back to the sign-in page with a message.
   useEffect(() => {
@@ -89,20 +100,25 @@ export function App() {
     (heading ?? document.getElementById('main'))?.focus();
   }, [href]);
 
-  function signedIn(key: string): void {
+  function signedIn(key: string, credential: Principal | null): void {
     setApiKey(key);
     setKey(key);
+    principal.set(credential);
     setMessage(null);
     navigate({ name: 'tenants' });
   }
 
   return (
-    <Layout route={route} signedIn={apiKey !== null} onSignOut={() => signOut(t('app.signedOut'))}>
-      {route.name === 'sign-in' ? (
-        <SignInPage message={message} onSignedIn={signedIn} />
-      ) : (
-        <Page key={href} route={route} />
-      )}
-    </Layout>
+    <PermissionsProvider principal={principal.state.status === 'ok' ? principal.state.principal : null}>
+      <Layout route={route} signedIn={apiKey !== null && ready} onSignOut={() => signOut(t('app.signedOut'))}>
+        {route.name === 'sign-in' ? (
+          <SignInPage message={message} onSignedIn={signedIn} />
+        ) : principal.state.status !== 'ok' ? (
+          <PrincipalStatusPage state={principal.state} onRetry={principal.retry} onSignOut={() => signOut(t('app.signedOut'))} />
+        ) : (
+          <Page key={href} route={route} />
+        )}
+      </Layout>
+    </PermissionsProvider>
   );
 }

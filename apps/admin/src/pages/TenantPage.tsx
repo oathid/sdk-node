@@ -2,8 +2,8 @@ import { api } from '../api/client';
 import { useLoad } from '../api/hooks';
 import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { formatValue, unknownFields } from '../format';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 const KNOWN = ['id', 'slug', 'name', 'domain', 'issuer', 'ui_url', 'settings', 'created_at', 'updated_at'] as const;
 
@@ -39,13 +39,13 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
             <h2 id="tenant-sections-heading">{t('tenant.manage')}</h2>
             <ul className="link-list">
               <li>
-                <a href={routeHref({ name: 'clients', tenantId })}>{t('nav.clients')}</a>
+                <RouteLink to={{ name: 'clients', tenantId }}>{t('nav.clients')}</RouteLink>
               </li>
               <li>
-                <a href={routeHref({ name: 'identities', tenantId })}>{t('nav.identities')}</a>
+                <RouteLink to={{ name: 'identities', tenantId }}>{t('nav.identities')}</RouteLink>
               </li>
               <li>
-                <a href={routeHref({ name: 'audit-events', tenantId })}>{t('nav.auditEvents')}</a>
+                <RouteLink to={{ name: 'audit-events', tenantId }}>{t('nav.auditEvents')}</RouteLink>
               </li>
             </ul>
           </section>

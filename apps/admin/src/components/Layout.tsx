@@ -1,6 +1,8 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { t } from '../i18n';
 import { routeHref, tenantIdOf, type Route } from '../router';
+import { usePermissions } from './Permitted';
+import { PrincipalSummary } from './PrincipalSummary';
 
 interface LayoutProps {
   route: Route;
@@ -35,9 +37,12 @@ export function Layout({ route, signedIn, onSignOut, children }: LayoutProps) {
           <span className="version">{t('app.version', { version: import.meta.env.VITE_OATHID_VERSION as string })}</span>
         </span>
         {signedIn && (
-          <button type="button" className="button button-secondary" onClick={onSignOut}>
-            {t('app.signOut')}
-          </button>
+          <div className="header-account">
+            <PrincipalSummary />
+            <button type="button" className="button button-secondary" onClick={onSignOut}>
+              {t('app.signOut')}
+            </button>
+          </div>
         )}
       </header>
       {signedIn && <MainNav route={route} />}
@@ -57,7 +62,9 @@ interface NavLinkProps {
 
 // The link of the current page gets aria-current="page".
 // A link to the list of the current item gets aria-current="true".
+// The link is not shown if the role cannot open the page. CSS hides the empty list item.
 function NavLink({ target, current, section, children }: NavLinkProps) {
+  if (!usePermissions().canOpen(target)) return null;
   const exact = routeHref(target) === routeHref(current);
   const inSection = !exact && section.includes(current.name);
   return (

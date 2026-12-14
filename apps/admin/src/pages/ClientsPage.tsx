@@ -3,9 +3,9 @@ import { usePagedList } from '../api/hooks';
 import type { Client } from '../api/types';
 import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
+import { RouteLink } from '../components/Permitted';
 import { authMethodLabel, formatBoolean, formatValue } from '../format';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 export function ClientsPage({ tenantId }: { tenantId: string }) {
   usePageTitle(t('clients.title'));
@@ -17,9 +17,9 @@ export function ClientsPage({ tenantId }: { tenantId: string }) {
     {
       header: t('col.name'),
       cell: (c) => (
-        <a href={routeHref({ name: 'client', tenantId, clientId: c.id })} translate="no">
+        <RouteLink to={{ name: 'client', tenantId, clientId: c.id }} translate="no" fallback={<Data>{c.name || c.id}</Data>}>
           {c.name || c.id}
-        </a>
+        </RouteLink>
       ),
     },
     { header: t('col.type'), cell: (c) => <Data>{formatValue(c.type)}</Data> },

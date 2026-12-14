@@ -1,0 +1,69 @@
+// The actions that the role of the API key can do (oathid/sdk-node#16). The admin app
+// hides the other actions. The Admin API examines the role of each request: this module
+// only selects the actions that the app shows. No React here, thus the unit tests can examine it.
+import { OPERATION_ROLES, type OperationId } from './api/generated/admin-roles';
+import type { Principal } from './api/principal';
+import { tenantIdOf, type Route } from './router';
+
+/**
+ * The operations of the Admin API that each page uses. The app shows a link to a page only
+ * if the role can use all of them. The type makes sure that each route has an entry: a new
+ * route does not compile without one.
+ */
+export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly OperationId[] } = {
+  'sign-in': [],
+  // For a role without listTenants, the page shows a choice of the tenant (TenantPicker).
+  tenants: [],
+  'tenant-new': ['createTenant'],
+  tenant: ['getTenant'],
+  clients: ['listClients'],
+  'client-new': ['createClient'],
+  client: ['getClient'],
+  identities: ['listIdentities'],
+  'identity-new': ['createIdentity'],
+  identity: ['getIdentity'],
+  'audit-events': ['listAuditEvents'],
+  'not-found': [],
+};
+
+/** The pages of a tenant, in the sequence of preference for the first page of the tenant. */
+const TENANT_HOMES = ['tenant', 'identities', 'audit-events', 'clients'] as const;
+
+export interface Permissions {
+  /** The credential of the API key. Null if the server does not give it: then the app shows all actions. */
+  readonly principal: Principal | null;
+  /** Tell if the role can use the operation. With a tenant, also tell if the key has access to the tenant. */
+  can(operation: OperationId, tenantId?: string | null): boolean;
+  /** Tell if the role can use each operation of the page of the route. */
+  canOpen(route: Route): boolean;
+}
+
+/** Tell if a role can use an operation (x-oathid-roles of admin.yaml). An unknown role cannot. */
+export function roleCan(role: string, operation: OperationId): boolean {
+  return (OPERATION_ROLES[operation] as readonly string[]).includes(role);
+}
+
+/** Tell if the key has access to a tenant. An empty list of tenants gives access to all tenants. */
+export function tenantAllowed(principal: Principal, tenantId: string | null | undefined): boolean {
+  if (!tenantId || principal.tenant_ids.length === 0) return true;
+  return principal.tenant_ids.includes(tenantId);
+}
+
+export function createPermissions(principal: Principal | null): Permissions {
+  const can = (operation: OperationId, tenantId?: string | null): boolean =>
+    principal === null || (roleCan(principal.role, operation) && tenantAllowed(principal, tenantId));
+  return {
+    principal,
+    can,
+    canOpen: (route) => ROUTE_OPERATIONS[route.name].every((operation) => can(operation, tenantIdOf(route))),
+  };
+}
+
+/** The first page of a tenant that the role can open, or null if the role can open none. */
+export function tenantHome(permissions: Permissions, tenantId: string): Route | null {
+  for (const name of TENANT_HOMES) {
+    const route: Route = { name, tenantId };
+    if (permissions.canOpen(route)) return route;
+  }
+  return null;
+}
