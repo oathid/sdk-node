@@ -27,6 +27,8 @@ export interface AccountState {
   credentials: Credential[];
   consents: Consent[];
   recoveryCodesLeft: number;
+  /** The settings step also has the group `security_key` (oathid/sdk-node#70). */
+  securityKeys?: boolean;
 }
 
 export function defaultState(): AccountState {
@@ -129,6 +131,27 @@ export function settingsFlow(state: AccountState = defaultState(), messages: unk
           },
           messages: [],
         },
+        ...(state.securityKeys
+          ? [
+              ...credentialNodes(state, 'security_key'),
+              {
+                type: 'passkey',
+                name: 'security_key',
+                group: 'security_key',
+                ceremony: 'create',
+                mediation: 'optional',
+                label: { key: 'button.security_key_create', text: 'Add a security key' },
+                options: {
+                  rp: { id: 'localhost', name: 'OathID' },
+                  user: { id: 'dXNlcg', name: 'ada@example.com', displayName: 'Ada' },
+                  challenge: 'c2VjdXJpdHlrZXk',
+                  pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+                  authenticatorSelection: { residentKey: 'discouraged', userVerification: 'preferred' },
+                },
+                messages: [],
+              },
+            ]
+          : []),
         ...credentialNodes(state, 'totp'),
         { type: 'button', name: 'action', value: 'add_totp', group: 'totp', label: { key: 'button.totp_add', text: 'Add an authenticator app' }, messages: [] },
         {

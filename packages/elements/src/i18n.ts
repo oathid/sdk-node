@@ -115,6 +115,8 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
     'Too many incorrect codes for this email address. Try again after some time, or recover your account.',
   'error.email_code_locked.wait': 'Too many incorrect codes for this email address. Try again after some time.',
   'info.passkey_unsupported': 'This browser cannot use passkeys. You can add a passkey on a different device.',
+  'info.security_key_unsupported':
+    'This browser cannot use security keys. You can add a security key on a different device.',
   'info.recovery.passkey_unsupported':
     'Your account is recovered. This browser cannot use passkeys. You can add a passkey on a different device.',
   'error.network': 'The server is not available. Make sure that you have a network connection, then try again.',
