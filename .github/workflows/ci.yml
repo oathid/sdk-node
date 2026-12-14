@@ -11,6 +11,10 @@
 # and thus the release job skips too. Their checks show "skipped", thus a
 # required check does not stay pending. If the job "changes" fails, these jobs
 # run.
+# A matrix job that skips reports one check with the name of the job before
+# the expansion, not one check for each engine. Thus the ruleset requires the
+# check "UI tests" (job ui-tests-result), not the three checks
+# "UI tests (<engine>)".
 # The other jobs always run.
 
 name: CI
@@ -48,6 +52,10 @@ jobs:
           persist-credentials: false
       - name: Tests of the change classifier
         run: .github/scripts/classify-change_test.sh
+      - name: Tests of the CI scripts (matrix result, apt sources)
+        run: |
+          .github/scripts/matrix-result_test.sh
+          .github/scripts/apt-sources_test.sh
       - name: Classify the changed files
         id: classify
         env:
@@ -122,7 +130,8 @@ jobs:
   # in each engine of record 0023, one job for each engine at the same time.
   # A failure in one engine stops the release. The browser files are in a
   # cache (key: the Playwright version and the engine). The system packages
-  # of --with-deps install each time.
+  # of --with-deps install each time, after .github/scripts/apt-sources.sh
+  # removes the Microsoft apt source and sets the apt retries.
   ui-tests:
     name: UI tests (${{ matrix.engine }})
     needs: [commits, changes]
@@ -152,6 +161,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.key }}
+      - name: Prepare apt (no Microsoft source, three retries)
+        run: .github/scripts/apt-sources.sh
       - name: Install the browser of OATHID_BROWSERS
         run: .github/scripts/hooks/yarn.sh playwright install --with-deps "$OATHID_BROWSERS"
       - name: "Test: axe-core, pseudo-locales, forced colors, keyboard (yarn test:a11y)"
@@ -164,6 +175,26 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
+
+  # One check with a stable name for the matrix "UI tests (<engine>)", for
+  # the ruleset. The job always runs, also when the matrix skips or a job of
+  # the matrix fails or is cancelled. It passes if each engine passed, or if
+  # the matrix skipped on a docs-only change (.github/scripts/matrix-result.sh).
+  ui-tests-result:
+    name: UI tests
+    needs: [changes, ui-tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Result of the UI test jobs
+        env:
+          RESULT: ${{ needs.ui-tests.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+        run: .github/scripts/matrix-result.sh "$RESULT" "$CODE"
 
   licenses:
     name: License scan (CNCF allowlist)
@@ -220,6 +251,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.key }}
+      - name: Prepare apt (no Microsoft source, three retries)
+        run: .github/scripts/apt-sources.sh
       - name: Install the browsers of OATHID_BROWSERS
         run: |
           IFS=', ' read -ra engines <<< "$OATHID_BROWSERS"

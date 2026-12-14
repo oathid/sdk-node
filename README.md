@@ -130,6 +130,7 @@ The build writes the apps to `apps/account/dist` and `apps/admin/dist`.
 `yarn test` runs `yarn test:checks` (steps 1, 2, 3 and 5), then `yarn test:a11y` (step 4).
 CI runs `yarn test:checks` in the job "Build, test and pack", and `yarn test:a11y` in the
 jobs "UI tests (chromium)", "UI tests (firefox)" and "UI tests (webkit)" at the same time.
+The job "UI tests" gives the result of these three jobs as one check.
 The steps:
 
 1. The type check of all workspaces, and the check of the generated API types.
