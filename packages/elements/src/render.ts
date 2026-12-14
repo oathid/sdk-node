@@ -384,6 +384,79 @@ export function isSecondaryButton(node: ButtonNode): boolean {
 }
 
 /**
+ * Return true if the only purpose of a step is to make a passkey, for example the step
+ * `passkey_enroll` after a sign-in or a recovery. Such a step has one or more passkey
+ * nodes with the ceremony `create`. Its other nodes are only texts without values, hidden
+ * inputs and secondary buttons (for example "Not now"). A field, a passkey sign-in, an
+ * image, a redirect, a text with values or a primary button gives the step a different
+ * purpose. The renderer does not show a node of an unknown type, thus this function
+ * ignores such a node.
+ */
+export function isPasskeyCreationStep(step: Step): boolean {
+  let creates = 0;
+  for (const node of step.nodes.filter(isKnownNode)) {
+    if (node.type === 'passkey') {
+      if (passkeyCeremony(node) !== 'create') {
+        return false;
+      }
+      creates++;
+    } else if (node.type === 'input') {
+      if (node.input_type !== 'hidden') {
+        return false;
+      }
+    } else if (node.type === 'text') {
+      if (textValues(node).length) {
+        return false;
+      }
+    } else if (node.type !== 'button' || !isSecondaryButton(node)) {
+      return false;
+    }
+  }
+  return creates > 0;
+}
+
+/**
+ * Change a step that only makes a passkey (see `isPasskeyCreationStep`) for a browser
+ * without WebAuthn. The person cannot make a passkey in this browser, thus:
+ *
+ * - The passkey nodes go away.
+ * - The texts of the step go away, except the errors. `notice` takes the position and the
+ *   group of the first text, or of the first passkey node if the step has no text.
+ * - The button `skip` (else the first button) becomes the primary action. The button
+ *   `skip` gets the label `button.continue`. Each button keeps its name and its value,
+ *   thus the submit sends the same values as before (for example `action` = `skip`).
+ */
+export function withoutPasskeyCreation(step: Step, notice: Message): Step {
+  const known = step.nodes.filter(isKnownNode);
+  const primary = known.find((n) => n.type === 'button' && n.value === 'skip') ?? known.find((n) => n.type === 'button');
+  const hasText = known.some((n) => n.type === 'text' && n.text?.type !== 'error');
+  const nodes: Array<FlowNode | UnknownNode> = [];
+  let placed = false;
+  for (const node of step.nodes) {
+    const replaced = node.type === 'text' && (node as TextNode).text?.type !== 'error';
+    if (replaced || node.type === 'passkey') {
+      if (!placed && (replaced || !hasText)) {
+        const group = nodeGroup(node);
+        nodes.push({ type: 'text', name: 'passkey_unsupported', text: notice, ...(group ? { group } : {}) });
+        placed = true;
+      }
+      continue;
+    }
+    if (node === primary) {
+      const button = node as ButtonNode;
+      nodes.push({
+        ...button,
+        ...(button.value === 'skip' ? { label: { key: 'button.continue', text: DEFAULT_TEXTS['button.continue']! } } : {}),
+        attributes: { ...button.attributes, variant: 'primary' },
+      });
+      continue;
+    }
+    nodes.push(node);
+  }
+  return { ...step, nodes };
+}
+
+/**
  * Return true if a button is a secondary action in its step. In a step with a code field
  * (for example the second factor), the button `method` = `recovery_code` is also secondary:
  * it changes the method to a recovery code, and does not send the code field. In a step

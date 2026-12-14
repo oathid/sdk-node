@@ -4,6 +4,7 @@ import { emulateForcedColors, pressTab } from './browsers';
 import { completed, passkeyEnroll, problem, registration, signInCode, signInIdentifier, verification } from './flow-fixtures';
 import { expectAllTextTransformed, expectNoHorizontalOverflow } from './i18n';
 import { ACCOUNT_URL } from './servers';
+import { hasWebAuthnApi } from './webauthn';
 
 /* The gates of record 0020 for the account app: pseudo-locales, forced colors, keyboard-only flows. */
 
@@ -276,8 +277,10 @@ test.describe('keyboard only', () => {
     await tabTo(page, /^Code/);
     await page.keyboard.type('123456');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Not now' })).toBeVisible();
-    await tabTo(page, /Not now/);
+    /* A browser without the WebAuthn API shows "Continue" in place of "Not now" (account.no-webauthn.spec.ts). */
+    const skip = page.locator('button[value="skip"]');
+    await expect(skip).toBeVisible();
+    await tabTo(page, (await hasWebAuthnApi(page)) ? /Not now/ : /Continue/);
     await page.keyboard.press('Enter');
     await expect(page.getByText('You are signed in.')).toBeVisible();
     expect(bodies.map((b) => b.step)).toEqual(['profile', 'code', 'passkey_enroll']);

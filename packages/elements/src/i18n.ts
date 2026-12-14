@@ -104,6 +104,13 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.rate_limited.seconds.other': 'Too many attempts. Wait {seconds} seconds, then try again.',
   'error.email_code_locked':
     'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.',
+  /* The texts for a browser without WebAuthn. They do not tell the person to use a passkey. */
+  'error.email_code_locked.no_passkey':
+    'Too many incorrect codes for this email address. Try again after some time, or recover your account.',
+  'error.email_code_locked.wait': 'Too many incorrect codes for this email address. Try again after some time.',
+  'info.passkey_unsupported': 'This browser cannot use passkeys. You can add a passkey on a different device.',
+  'info.recovery.passkey_unsupported':
+    'Your account is recovered. This browser cannot use passkeys. You can add a passkey on a different device.',
   'error.network': 'The server is not available. Make sure that you have a network connection, then try again.',
   'error.passkey_cancelled': 'The passkey request stopped. Try again, or use a different method.',
   'error.passkey_unsupported': 'This browser cannot use passkeys. Use a different method.',

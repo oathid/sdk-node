@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmailCodeLockedError, FlowClient, NetworkError, ProblemError, RateLimitedError, type Flow } from '@oathid/flow';
 import '../src/index';
-import { ELEMENTS, errorOffersRecovery, recoveryLink, type OathIDErrorElement, type OathIDFlowElement } from '../src/index';
+import { DEFAULT_TEXTS, ELEMENTS, errorOffersRecovery, recoveryLink, type OathIDErrorElement, type OathIDFlowElement } from '../src/index';
 
 /* The recovery screen, the link to the recovery, and a next action on each error state (oathid/sdk-node#6). */
 
@@ -222,7 +222,8 @@ describe('each end state of the sign-in flow gives a next action', () => {
     );
     el.querySelector<HTMLInputElement>('input[name="code"]')!.value = '000000';
     el.querySelector('form')!.requestSubmit();
-    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toBe('Locked.'));
+    /* happy-dom has no WebAuthn API, thus the text does not tell the person to use a passkey (no-webauthn.test.ts). */
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toBe(DEFAULT_TEXTS['error.email_code_locked.no_passkey']));
     await el.updateComplete;
     expect(el.querySelectorAll('a[data-action="recovery"]')).toHaveLength(1);
     expect(recoveryAnchor(el)!.closest('.oathid-messages')).not.toBeNull();
