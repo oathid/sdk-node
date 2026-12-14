@@ -84,6 +84,11 @@ function MainNav({ route }: { route: Route }) {
             {t('nav.tenants')}
           </NavLink>
         </li>
+        <li>
+          <NavLink target={{ name: 'api-keys' }} current={route} section={['api-key-new']}>
+            {t('nav.apiKeys')}
+          </NavLink>
+        </li>
       </ul>
       {tenantId && (
         <>
@@ -113,6 +118,16 @@ function MainNav({ route }: { route: Route }) {
             <li>
               <NavLink target={{ name: 'audit-events', tenantId }} current={route} section={[]}>
                 {t('nav.auditEvents')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'schemas', tenantId }} current={route} section={['schema', 'schema-new']}>
+                {t('nav.schemas')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'signing-keys', tenantId }} current={route} section={[]}>
+                {t('nav.signingKeys')}
               </NavLink>
             </li>
           </ul>

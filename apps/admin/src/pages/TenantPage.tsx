@@ -47,6 +47,12 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
               <li>
                 <RouteLink to={{ name: 'audit-events', tenantId }}>{t('nav.auditEvents')}</RouteLink>
               </li>
+              <li>
+                <RouteLink to={{ name: 'schemas', tenantId }}>{t('nav.schemas')}</RouteLink>
+              </li>
+              <li>
+                <RouteLink to={{ name: 'signing-keys', tenantId }}>{t('nav.signingKeys')}</RouteLink>
+              </li>
             </ul>
           </section>
           <OtherFields fields={unknownFields(tenant, KNOWN)} />

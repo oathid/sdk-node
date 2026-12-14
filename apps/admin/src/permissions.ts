@@ -23,6 +23,12 @@ export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly Operati
   'identity-new': ['createIdentity'],
   identity: ['getIdentity'],
   'audit-events': ['listAuditEvents'],
+  schemas: ['listSchemas'],
+  'schema-new': ['createSchema'],
+  schema: ['getSchema'],
+  'signing-keys': ['listKeys'],
+  'api-keys': ['listApiKeys'],
+  'api-key-new': ['createApiKey'],
   'not-found': [],
 };
 

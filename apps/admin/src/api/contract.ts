@@ -14,6 +14,14 @@ import type {
   Tenant,
   TenantCreate,
 } from './types';
+import type {
+  ApiKey,
+  ApiKeyCreate,
+  ApiKeyWithSecret,
+  IdentitySchema,
+  IdentitySchemaCreate,
+  SigningKey,
+} from './types';
 
 /*
  * Contract checks. The type checker does these checks (`yarn typecheck`).
@@ -39,10 +47,19 @@ export const fromServer = {
   auditEvent: (v: AdminApi.AuditEvent): AuditEvent => v,
   auditEventList: (v: AdminApi.AuditEventList): ListResponse<AuditEvent> => v,
   problem: (v: AdminApi.Problem): ProblemDetails => v,
+  identitySchema: (v: AdminApi.IdentitySchema): IdentitySchema => v,
+  schemaList: (v: AdminApi.SchemaList): ListResponse<IdentitySchema> => v,
+  signingKey: (v: AdminApi.SigningKey): SigningKey => v,
+  signingKeyList: (v: AdminApi.SigningKeyList): ListResponse<SigningKey> => v,
+  apiKey: (v: AdminApi.ApiKey): ApiKey => v,
+  apiKeyWithSecret: (v: AdminApi.ApiKeyWithSecret): ApiKeyWithSecret => v,
+  apiKeyList: (v: AdminApi.ApiKeyList): ListResponse<ApiKey> => v,
 };
 
 export const toServer = {
   tenantCreate: (v: TenantCreate): AdminApi.TenantCreate => v,
   clientCreate: (v: ClientCreate): AdminApi.ClientCreate => v,
   identityCreate: (v: IdentityCreate): AdminApi.IdentityCreate => v,
+  identitySchemaCreate: (v: IdentitySchemaCreate): AdminApi.IdentitySchemaCreate => v,
+  apiKeyCreate: (v: ApiKeyCreate): AdminApi.ApiKeyCreate => v,
 };
