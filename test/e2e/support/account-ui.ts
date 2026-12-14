@@ -19,6 +19,10 @@ import type { Inbox } from './mailpit';
 //   code            values code, or action resend
 //   recovery_code   values recovery_code and action (submit or back)
 //   passkey_enroll  values passkey, or action skip
+//
+// The step of the logout flow (Preview 2). Only the end session endpoint starts it, if
+// the request has no id_token_hint:
+//   logout          values action logout or action cancel
 
 export const labels = {
   identifier: 'Email address',
@@ -39,6 +43,16 @@ export const labels = {
   recoveryTitle: 'Account recovery',
   /** The button of the identifier step of the recovery for a recovery code. */
   useRecoveryCode: 'Use a recovery code',
+  /** The h1 of the logout screen. Default text: "Sign out". */
+  logoutTitle: 'Sign out',
+  /** The text node logout_request. Server text: "Do you want to sign out?" */
+  logoutRequest: 'Do you want to sign out?',
+  /** The buttons of the logout step. Server texts: "Sign out" and "Cancel". */
+  confirmLogout: 'Sign out',
+  cancelLogout: 'Cancel',
+  /** The status texts of the logout screen after the sign-out and after "Cancel". */
+  signedOut: 'You are signed out.',
+  stillSignedIn: 'You are still signed in.',
 };
 
 /**
@@ -146,4 +160,23 @@ export async function addPasskeyAfterRecovery(page: Page): Promise<void> {
   const createButton = page.getByRole('button', { name: labels.createPasskey });
   await expect(createButton).toBeVisible({ timeout: 30_000 });
   await createButton.click();
+}
+
+/** Waits for the logout screen: the h1 has the focus, and the step shows the request. */
+export async function expectLogoutScreen(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/logout\?flow=/);
+  await expect(page.getByRole('heading', { level: 1, name: labels.logoutTitle })).toBeFocused();
+  await expect(page.getByText(labels.logoutRequest)).toBeVisible();
+}
+
+/**
+ * Answers the logout step with the keyboard only. From the h1, Tab goes to "Sign out",
+ * and a second Tab goes to "Cancel". Enter sends the button that has the focus.
+ */
+export async function answerLogoutWithKeyboard(page: Page, confirm: boolean): Promise<void> {
+  await expectLogoutScreen(page);
+  await page.keyboard.press('Tab');
+  if (!confirm) await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: confirm ? labels.confirmLogout : labels.cancelLogout })).toBeFocused();
+  await page.keyboard.press('Enter');
 }

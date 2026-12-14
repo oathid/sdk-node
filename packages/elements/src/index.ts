@@ -3,10 +3,11 @@
  *
  * Import this module to register the components:
  * `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,
- * `<oathid-verification>`, `<oathid-recovery>` and `<oathid-error-screen>`.
+ * `<oathid-verification>`, `<oathid-recovery>`, `<oathid-logout>` and `<oathid-error-screen>`.
  */
 export * from './define';
 export * from './flow-element';
+export * from './logout-element';
 export * from './error-element';
 export * from './render';
 export * from './i18n';

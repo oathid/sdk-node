@@ -23,7 +23,7 @@ import {
   type PasskeyRequestOptionsJSON,
   type Theme,
 } from '@oathid/flow';
-import { createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n';
+import { DEFAULT_TEXTS, createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n';
 import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render';
 import { installStyles } from './styles';
 import { applyTheme, colorMode } from '@oathid/theme';
@@ -60,6 +60,24 @@ const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 
 /* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
 const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
+
+/* The flow types that only the server starts. The end session endpoint starts a `logout` flow. */
+const SERVER_STARTED_FLOWS = new Set(['logout']);
+
+/**
+ * Return the label key of the text of a result: the first key that exists of
+ * `status.complete.<flow type>.<result type>`, `status.complete.<result type>` and
+ * `status.complete.default`.
+ */
+export function resultTextKey(
+  flowType: string | undefined,
+  result: { type?: unknown; [extra: string]: unknown } | null | undefined,
+  exists: (key: string) => boolean = (key) => key in DEFAULT_TEXTS,
+): string {
+  const type = typeof result?.type === 'string' ? result.type : '';
+  const keys = type ? [`status.complete.${flowType ?? ''}.${type}`, `status.complete.${type}`] : [];
+  return keys.find((key) => exists(key)) ?? 'status.complete.default';
+}
 
 /**
  * Make the link to the account recovery. The link keeps the client, the return URL and the
@@ -289,6 +307,9 @@ export class OathIDFlowElement extends LitElement {
   }
 
   private async startFlow(): Promise<Flow> {
+    if (!this.canStartFlow()) {
+      throw new OathIDError('flow_start_refused', 'Only the server starts a flow of this type.');
+    }
     const clientId = this.knownClientId();
     if (!clientId) {
       throw new OathIDError('client_id_required', 'A new flow needs a client ID.');
@@ -312,8 +333,17 @@ export class OathIDFlowElement extends LitElement {
   }
 
   /** The client ID of the current flow, or of the `client-id` attribute. */
-  private knownClientId(): string {
+  protected knownClientId(): string {
     return this.flow?.client_id || this.clientId || '';
+  }
+
+  /**
+   * Return true if the component can start a flow of its type. Only the server starts a
+   * `logout` flow. For such a type, the component starts no flow, also with `auto-start`,
+   * and its end states do not offer "Start again".
+   */
+  protected canStartFlow(): boolean {
+    return !SERVER_STARTED_FLOWS.has(this.flow?.type ?? this.flowType);
   }
 
   /** Start a new flow of the same type, for example after the flow expired. */
@@ -408,7 +438,7 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
-  private redirectTarget(result: FlowResult | null): string | undefined {
+  protected redirectTarget(result: FlowResult | null): string | undefined {
     if (!result || result.type === 'authorization_code') {
       return undefined;
     }
@@ -424,7 +454,7 @@ export class OathIDFlowElement extends LitElement {
   }
 
   private handleError(error: unknown, duringLoad = false): void {
-    if (error instanceof OathIDError && error.code === 'client_id_required') {
+    if (error instanceof OathIDError && (error.code === 'client_id_required' || error.code === 'flow_start_refused')) {
       this.end('error.flow_missing');
       return;
     }
@@ -739,9 +769,10 @@ export class OathIDFlowElement extends LitElement {
    * gives "Try again": it reads the same flow again, or it starts a new flow again if the
    * start did not complete. If a client is known, "Start again" starts a new flow. Else
    * "Back" goes back to the app. If no other action is possible, "Try again" loads the page
-   * again. A failed `sign_in` flow also offers the recovery.
+   * again. A failed `sign_in` flow also offers the recovery. A flow type that only the
+   * server starts (`logout`) does not offer "Start again".
    */
-  private renderEndActions(): TemplateResult[] {
+  protected renderEndActions(): TemplateResult[] {
     const actions: TemplateResult[] = [];
     const variant = () => (actions.length ? 'oathid-button oathid-button-secondary' : 'oathid-button oathid-button-primary');
     const tryAgain = (action: () => void) =>
@@ -751,7 +782,7 @@ export class OathIDFlowElement extends LitElement {
     if (this.flowId && RETRYABLE_END_TEXTS.has(this.endedText)) {
       actions.push(tryAgain(() => void (this.startFailed ? this.startAgain() : this.load())));
     }
-    if (this.knownClientId()) {
+    if (this.knownClientId() && this.canStartFlow()) {
       actions.push(
         html`<button type="button" class=${variant()} data-action="start_again" @click=${() => void this.startAgain()}>
           ${this.t('button.start_again')}
@@ -776,23 +807,42 @@ export class OathIDFlowElement extends LitElement {
     return actions;
   }
 
-  private renderBody(): TemplateResult {
+  /**
+   * The label key of the text of an end state. A flow type can have its own text, for
+   * example `error.logout.flow_expired` in place of `error.flow_expired`.
+   */
+  protected endTextKey(key: string): string {
+    const own = key.replace(/^error\./, `error.${this.flow?.type ?? this.flowType}.`);
+    return own !== key && own in DEFAULT_TEXTS ? own : key;
+  }
+
+  /**
+   * The label key of the text of a result: the first key that exists of
+   * `status.complete.<flow type>.<result type>`, `status.complete.<result type>` and
+   * `status.complete.default`.
+   */
+  protected completeTextKey(result: FlowResult | null): string {
+    return resultTextKey(this.flow?.type ?? this.flowType, result);
+  }
+
+  protected renderBody(): TemplateResult {
     const t = this.t;
     switch (this.status) {
       case 'loading':
         return html`<p class="oathid-text" role="status">${t('status.loading')}</p>`;
       case 'ended':
         return html`
-          ${this.endedText ? html`<p class="oathid-message oathid-message-error" role="alert">${t(this.endedText)}</p>` : nothing}
+          ${this.endedText
+            ? html`<p class="oathid-message oathid-message-error" role="alert">${t(this.endTextKey(this.endedText))}</p>`
+            : nothing}
           ${this.renderBanner()} ${this.renderTrace()}
           <div class="oathid-actions">${this.renderEndActions()}</div>
         `;
       case 'complete': {
         const target = this.redirectTarget(this.flow?.result ?? null);
-        const sessionDone = this.flow?.result?.type === 'session';
         return html`
           <p class="oathid-message oathid-message-success" role="status">
-            ${t(sessionDone ? 'status.complete.session' : 'status.complete.default')}
+            ${t(this.completeTextKey(this.flow?.result ?? null))}
             ${target && !this.noRedirect ? html` ${t('status.redirect')}` : nothing}
           </p>
           ${target

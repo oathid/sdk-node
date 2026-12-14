@@ -44,6 +44,19 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'button.use_recovery_code': 'Use a recovery code',
   'field.recovery_code': 'Recovery code',
   'info.recovery_passkey_offer': 'Your account is recovered. Add a passkey to sign in next time.',
+  /* The label keys of the logout flow (Flow API, Preview 2). */
+  'info.logout_request': 'Do you want to sign out?',
+  'info.logout_client': '{client_name} asks to sign you out.',
+  'button.logout': 'Sign out',
+  'button.cancel': 'Cancel',
+  /* The texts of the logout screen that the UI shows itself. */
+  'title.logout': 'Sign out',
+  'status.complete.logout.signed_out': 'You are signed out.',
+  'status.complete.logout.redirect': 'You are still signed in.',
+  'link.account': 'Go to your account',
+  'error.logout.flow_expired': 'This page expired. Go back to the app and sign out again.',
+  'error.logout.flow_not_found': 'This link is not correct, or it expired. Go back to the app and sign out again.',
+  'error.logout.flow_failed': 'The sign-out failed. Go back to the app and try again.',
   /* The texts that the UI shows itself. */
   'title.sign_in': 'Sign in',
   'title.registration': 'Register',

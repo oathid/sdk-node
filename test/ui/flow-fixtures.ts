@@ -455,3 +455,56 @@ export function recoveryCompleted(redirectTo: string | null = 'http://localhost:
     result: { type: 'session', redirect_to: redirectTo },
   };
 }
+
+/*
+ * The step `logout` of the logout flow (the Flow API contract of Preview 2, record 0023):
+ * the text `logout_request`, the text `logout_client` only if the end session request
+ * named a client, and the buttons `action` = `logout` and `action` = `cancel`.
+ */
+export function logout(withClient = true) {
+  return {
+    id: 'flw_logout',
+    type: 'logout',
+    mode: 'browser',
+    state: 'active',
+    locale: 'en',
+    expires_at: '2026-12-14T23:35:00Z',
+    csrf_token: 'Y3NyZi1sb2dvdXQ',
+    client_id: withClient ? 'cli_acme' : null,
+    step: {
+      name: 'logout',
+      nodes: [
+        {
+          type: 'text',
+          name: 'logout_request',
+          text: { key: 'info.logout_request', text: 'Do you want to sign out?', type: 'info' },
+          messages: [],
+        },
+        ...(withClient
+          ? [
+              {
+                type: 'text',
+                name: 'logout_client',
+                text: {
+                  key: 'info.logout_client',
+                  text: 'Acme Notes asks to sign you out.',
+                  type: 'info',
+                  context: { client_name: 'Acme Notes' },
+                },
+                messages: [],
+              },
+            ]
+          : []),
+        { type: 'button', name: 'action', value: 'logout', label: { key: 'button.logout', text: 'Sign out' }, messages: [] },
+        { type: 'button', name: 'action', value: 'cancel', label: { key: 'button.cancel', text: 'Cancel' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
+  };
+}
+
+/* The results of the logout flow: `signed_out` after "Sign out", `redirect` with `redirect_to` = `null` after "Cancel". */
+export function logoutCompleted(result: { type: 'signed_out' | 'redirect'; redirect_to: string | null }, withClient = true) {
+  return { ...logout(withClient), state: 'completed', step: null, result };
+}
