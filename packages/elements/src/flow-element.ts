@@ -243,16 +243,31 @@ export class OathIDFlowElement extends LitElement {
     this.classList.add('oathid-root');
     this.darkQuery = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
     this.darkQuery?.addEventListener('change', this.onSchemeChange);
+    if (typeof MutationObserver === 'function') {
+      this.modeObserver = new MutationObserver(this.onSchemeChange);
+      this.modeObserver.observe(this.ownerDocument.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-oathid-theme'],
+        subtree: true,
+      });
+    }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.abortConditional();
     this.darkQuery?.removeEventListener('change', this.onSchemeChange);
+    this.modeObserver?.disconnect();
+    this.modeObserver = undefined;
   }
 
-  /* The color tokens of a theme apply only in the light mode. Apply them again when the mode changes. */
+  /*
+   * The light colors of a theme apply in the light mode, and its dark colors (tokens_dark) in
+   * the dark mode. Apply the theme again when the mode of the system changes, or when the
+   * page changes the attribute data-oathid-theme.
+   */
   private darkQuery: MediaQueryList | undefined;
+  private modeObserver: MutationObserver | undefined;
   private readonly onSchemeChange = (): void => {
     if (this.theme) {
       applyTheme(this.theme, this, { mode: colorMode(this) });

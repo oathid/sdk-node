@@ -250,6 +250,7 @@ __metadata:
     react-dom: "npm:19.3.1"
     typescript: "npm:7.0.2"
     vite: "npm:7.3.8"
+    vitest: "npm:5.1.2"
   languageName: unknown
   linkType: soft
 

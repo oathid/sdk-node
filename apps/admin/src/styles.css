@@ -2,7 +2,9 @@
 
 /*
  * The colors and fonts come from the design tokens of @oathid/theme (record 0019).
- * The admin app uses the light mode only in release 0.1 (data-oathid-theme="light").
+ * The admin app follows the light or dark mode of the system. tokens.css gives the dark
+ * tokens. The few colors without a token have a light value and a dark value here. The
+ * rules for data-oathid-theme agree with tokens.css.
  */
 :root {
   --color-text: var(--oathid-color-text);
@@ -13,6 +15,7 @@
   --color-control-border: var(--oathid-color-border);
   --color-link: var(--oathid-color-primary);
   --color-primary: var(--oathid-color-primary);
+  --color-primary-text: var(--oathid-color-primary-contrast);
   --color-primary-hover: #1e3a8a;
   --color-focus: var(--oathid-color-focus);
   --color-error: var(--oathid-color-error);
@@ -20,9 +23,33 @@
   --color-success-bg: var(--oathid-color-success-surface);
   --color-success-border: var(--oathid-color-success);
   --color-notice-bg: #eff6ff;
+  --color-disabled-bg: #e6e9ed;
+  --color-disabled-border: #8c959f;
+  --color-disabled-text: #3d444d;
   --font-sans: var(--oathid-font-family);
   --font-mono: var(--oathid-font-family-mono);
   color-scheme: light;
+}
+
+/* The dark values of the colors without a token. Each text pair has a contrast of 4.5:1 or more. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-oathid-theme='light']) {
+    --color-primary-hover: #bfdbfe;
+    --color-notice-bg: #172554;
+    --color-disabled-bg: #374151;
+    --color-disabled-border: #6b7280;
+    --color-disabled-text: #d1d5db;
+    color-scheme: dark;
+  }
+}
+
+[data-oathid-theme='dark'] {
+  --color-primary-hover: #bfdbfe;
+  --color-notice-bg: #172554;
+  --color-disabled-bg: #374151;
+  --color-disabled-border: #6b7280;
+  --color-disabled-text: #d1d5db;
+  color-scheme: dark;
 }
 
 *,
@@ -272,7 +299,7 @@ h2 {
 
 .button-primary {
   background: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-primary-text);
   border-color: var(--color-primary);
 }
 
@@ -293,9 +320,9 @@ h2 {
 
 .button:disabled {
   cursor: not-allowed;
-  background: #e6e9ed;
-  border-color: #8c959f;
-  color: #3d444d;
+  background: var(--color-disabled-bg);
+  border-color: var(--color-disabled-border);
+  color: var(--color-disabled-text);
 }
 
 /* Forms */
@@ -528,6 +555,15 @@ input[type='checkbox'] {
 }
 
 /* Messages */
+.contrast-list {
+  margin: 0 0 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+
+.contrast-list li + li {
+  margin-block-start: 0.25rem;
+}
+
 .status,
 .empty {
   color: var(--color-muted);

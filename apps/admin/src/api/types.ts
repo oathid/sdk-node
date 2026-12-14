@@ -169,6 +169,14 @@ export interface ProblemFieldError {
   pointer: string;
   code: string;
   detail?: string;
+  /** For `contrast_too_low`, the color scheme of the pair. */
+  scheme?: 'light' | 'dark';
+  /** For `contrast_too_low`, the foreground token and the background token. */
+  pair?: string[];
+  /** For `contrast_too_low`, the contrast ratio of the pair, truncated to two decimals. */
+  ratio?: number;
+  /** For `contrast_too_low`, the necessary contrast ratio, for example 4.5. */
+  required?: number;
   [extra: string]: unknown;
 }
 

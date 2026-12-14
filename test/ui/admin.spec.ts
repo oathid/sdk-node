@@ -1010,3 +1010,143 @@ test('the admin header shows the OathID lockup, and the page has the favicons', 
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png');
   expect((await page.request.get('/favicon-32.png')).status()).toBe(200);
 });
+
+// The dark mode (oathid/sdk-node#3): the admin app follows the color scheme of the system.
+// The gates of the pseudo-locales above examine each page in the light mode.
+test.describe('dark mode', () => {
+  test.use({ colorScheme: 'dark' });
+
+  for (const target of PSEUDO_PAGES) {
+    test(`${target.name} page has no axe violations in the dark mode`, async ({ page }) => {
+      await visitPseudo(page, target, 'en');
+      const background = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+      expect(background).toBe('rgb(31, 41, 55)');
+      await expectNoAxeViolations(page);
+    });
+  }
+
+  test('the header shows the reverse lockup in the dark mode', async ({ page }) => {
+    await page.goto('/#/sign-in');
+    const logo = page.getByRole('img', { name: 'OathID' });
+    await expect(logo).toBeVisible();
+    await expect.poll(() => logo.evaluate((img) => (img as HTMLImageElement).currentSrc)).toMatch(/\/oathid-lockup-reverse\.svg$/);
+    expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  });
+
+  test('the create client form has a visible focus on each control in the dark mode', async ({ page }) => {
+    await signIn(page);
+    await mockApi(page);
+    await page.goto('/#/tenants/ten_01JACME/clients/new');
+    await expect(h1(page, 'Create a client')).toBeVisible();
+    await expectKeyboardFocusVisible(page);
+  });
+
+  test('a disabled button keeps its text readable in the dark mode', async ({ page }) => {
+    await signIn(page);
+    await mockApi(page);
+    await page.goto('/#/tenants/new');
+    await expect(h1(page, 'Create a tenant')).toBeVisible();
+    const colors = await page.getByRole('button', { name: 'Create tenant' }).evaluate((button) => {
+      (button as HTMLButtonElement).disabled = true;
+      const style = getComputedStyle(button);
+      return { color: style.color, background: style.backgroundColor };
+    });
+    expect(colors).toEqual({ color: 'rgb(209, 213, 219)', background: 'rgb(55, 65, 81)' });
+  });
+});
+
+// A theme with too little contrast (record 0023). The Admin API refuses it with one field
+// error for each color pair with too little contrast. At this time, the admin app has no
+// theme page (oathid/sdk-node#14 adds it). Thus the form error of each form shows these
+// errors. The test uses the create tenant form with a mocked 400 response.
+const contrastRefusal = problem(400, 'The request is not valid.', 'validation_failed', {
+  errors: [
+    {
+      pointer: '/tokens_dark/color-muted',
+      code: 'contrast_too_low',
+      detail: 'the contrast of color-muted on color-surface is 3.20:1, and it must be 4.5:1 or more',
+      scheme: 'dark',
+      pair: ['color-muted', 'color-surface'],
+      ratio: 3.2,
+      required: 4.5,
+    },
+    {
+      pointer: '/tokens/color-border',
+      code: 'contrast_too_low',
+      detail: 'the contrast of color-border on color-surface is 2.41:1, and it must be 3:1 or more',
+      scheme: 'light',
+      pair: ['color-border', 'color-surface'],
+      ratio: 2.41,
+      required: 3,
+    },
+    { pointer: '/tokens/color-text', code: 'color_format', detail: 'the value must be a color in the form #rgb or #rrggbb' },
+  ],
+});
+
+/** Send the create tenant form with the keyboard only, and get the contrast refusal. */
+async function submitRefusedForm(page: Page, query = ''): Promise<Recorded[]> {
+  await signIn(page);
+  const requests = await mockApi(page, [{ method: 'POST', path: /^\/tenants$/, status: 400, body: contrastRefusal }]);
+  await page.goto(`/${query}#/tenants/new`);
+  await expect(page.locator('main form')).toBeVisible();
+  await page.locator('#slug').focus();
+  await page.keyboard.type('acme-dark');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Acme dark');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('id.acme-dark.example.com');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#form-error')).toBeVisible();
+  return requests;
+}
+
+test.describe('theme contrast refusal', () => {
+  test('the form error lists each color pair with too little contrast, with its ratio, and gets the focus', async ({ page }) => {
+    const requests = await submitRefusedForm(page);
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(1);
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeFocused();
+    const pairs = alert.getByRole('list', { name: 'These color pairs do not have the contrast of WCAG 2.2 level AA:' });
+    await expect(pairs.getByRole('listitem')).toHaveText([
+      'Dark colors: color-muted on color-surface has a contrast of 3.2:1. The minimum is 4.5:1.',
+      'Light colors: color-border on color-surface has a contrast of 2.41:1. The minimum is 3:1.',
+    ]);
+    // The other field error stays in the list of errors without a field.
+    await expect(alert).toContainText('/tokens/color-text: the value must be a color in the form #rgb or #rrggbb (color_format)');
+    await expect(alert.getByText('/tokens_dark/color-muted')).toHaveCount(0);
+    await expect(alert).toContainText('validation_failed');
+    await expectNoAxeViolations(page);
+  });
+
+  test('the ratios use the number format of the locale', async ({ page }) => {
+    await submitRefusedForm(page, '?locale=de');
+    const items = page.locator('#form-error .contrast-list li');
+    await expect(items.first()).toHaveText('Dark colors: color-muted on color-surface has a contrast of 3,2:1. The minimum is 4,5:1.');
+  });
+
+  test('the refusal has no axe violations in the dark mode', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await submitRefusedForm(page);
+    await expectNoAxeViolations(page);
+  });
+
+  test('the refusal has no axe violations in the forced-colors mode', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await submitRefusedForm(page);
+    await expectNoAxeViolations(page);
+  });
+
+  test('the refusal in en-XA transforms each text', async ({ page }) => {
+    await submitRefusedForm(page, '?locale=en-XA');
+    await expectAllTextTransformed(page);
+  });
+
+  test('the refusal in ar-XB is right to left, with no overflow and no axe violations, also at 320 px', async ({ page }) => {
+    await submitRefusedForm(page, '?locale=ar-XB');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expectNoHorizontalOverflow(page);
+  });
+});

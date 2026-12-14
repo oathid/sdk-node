@@ -382,7 +382,15 @@ if (hasErrors(flow)) {
 - The theme of the client (`GET /v1/theme`) sets CSS custom properties with the prefix
   `--oathid-`, for example `--oathid-color-primary`. The tokens and `applyTheme()` are in
   `@oathid/theme`. The account app loads `@oathid/theme/base.css`, thus it follows the
-  light or dark mode of the system. The admin app uses the light mode only.
+  light or dark mode of the system. The admin app also follows the light or dark mode of
+  the system.
+- In the light mode, the components apply the colors of `tokens` of the theme. In the dark
+  mode, they apply the colors of `tokens_dark`. If the theme has no `tokens_dark`, the dark
+  colors of OathID apply. When the color scheme of the system or the attribute
+  `data-oathid-theme` changes, the components apply the theme again. The Admin API
+  refuses a theme with too little contrast (WCAG 2.2 level AA). The form error of the
+  admin app shows each color pair with too little contrast, with its contrast ratio and
+  the minimum ratio.
 - Each text comes from a label key. The English default text is in `src/i18n.ts`. The
   theme can replace the text of each key.
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to
