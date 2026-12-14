@@ -105,6 +105,8 @@ export const STYLES = `
   display: block; padding-block: 0.5rem; padding-inline: 0.75rem; letter-spacing: 0.08em;
   background: ${v('color-background')}; border: 1px solid ${v('color-border')}; border-radius: ${v('radius')};
 }
+.oathid-root .oathid-alt-action { margin-block: 1rem 0; margin-inline: 0; text-align: center; }
+.oathid-root .oathid-alt-action a { display: inline-block; min-block-size: 1.5rem; padding-block: 0.125rem; padding-inline: 0; }
 .oathid-root .oathid-legal { margin-block: 1.5rem 0; margin-inline: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.875rem; }
 .oathid-root .oathid-legal a { display: inline-block; min-block-size: 1.5rem; padding-block: 0.125rem; padding-inline: 0; color: ${v('color-muted')}; }
 .oathid-root.oathid-account .oathid-card { max-inline-size: 36rem; }

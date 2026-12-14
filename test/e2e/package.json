@@ -16,6 +16,7 @@
     "e2e:a11y": "playwright test --project=a11y",
     "e2e:trace": "playwright test --project=trace",
     "e2e:consent": "playwright test --project=consent",
+    "e2e:recovery": "playwright test --project=recovery",
     "e2e:account": "playwright test --project=account",
     "e2e:attacks": "playwright test --project=attacks",
     "load": "node load/run.ts",

@@ -41,6 +41,7 @@ export default defineConfig({
     { name: 'a11y', testMatch: /a11y\.spec\.ts/ },
     { name: 'trace', testMatch: /trace\.spec\.ts/ },
     { name: 'consent', testMatch: /consent\.spec\.ts/ },
+    { name: 'recovery', testMatch: /recovery\.spec\.ts/ },
     { name: 'account', testMatch: /account\.spec\.ts/ },
     { name: 'attacks', testMatch: /attacks\.spec\.ts/ },
   ],
