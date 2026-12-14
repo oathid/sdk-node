@@ -5,7 +5,10 @@ import { Inbox } from '../support/mailpit';
 import { addVirtualAuthenticator } from '../support/webauthn';
 
 // Gate: the quickstart. The Compose stack runs, and the sample app signs in
-// with an email code and with a passkey (a gate of release 1).
+// with an email code and with a passkey (a gate of release 1). The email code
+// test runs in Chromium, Firefox and WebKit. The passkey test runs in Chromium
+// only, because addVirtualAuthenticator() skips it in the other browsers
+// (record 0023).
 
 interface Claims {
   iss: string;
@@ -39,8 +42,8 @@ async function signOut(page: Page): Promise<void> {
   await expect(page.locator('#signed-out')).toBeVisible();
 }
 
-test('the sample app signs in with an email code', async ({ page }) => {
-  const email = personEmail('person-a');
+test('the sample app signs in with an email code', async ({ page, browserName }) => {
+  const email = personEmail('person-a', browserName);
   const inbox = await Inbox.open(email);
 
   await page.goto('/');

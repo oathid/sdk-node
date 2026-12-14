@@ -6,9 +6,15 @@
 #      incorrect key stops the release before the tag.
 #   2. Moves the unreleased entries of CHANGELOG.md to the new version, commits
 #      "docs(changelog): release x.y.z", tags that commit and pushes the commit
-#      and the tag vX.Y.Z in one atomic push. A push with GITHUB_TOKEN starts
-#      no other workflow, thus this run does all the release work. The section
-#      of the version in CHANGELOG.md is the text of the release.
+#      and the tag vX.Y.Z in one atomic push. The push uses SSH with the deploy
+#      key of the secret RELEASE_DEPLOY_KEY, because the ruleset of main does
+#      not let GITHUB_TOKEN push. A push with a deploy key starts CI on main for
+#      the changelog commit. That run sees a docs-only change (CHANGELOG.md), thus
+#      it skips the build, the gates and the release. Also without that skip, it
+#      finds no releasable commit, because the type is docs. This run does all
+#      the release work. The section of the version in CHANGELOG.md is the text
+#      of the release. If main moved after the commit of this run, the run is
+#      "superseded": it ends with success and no tag, and the newer run releases.
 #   3. Sets the version of the packages (yarn release:version), builds them
 #      and packs @oathid/flow, @oathid/elements and @oathid/theme as .tgz.
 #      Writes checksums.txt (SHA-256 of each .tgz) and signs it.
@@ -27,7 +33,8 @@
 #      the GitHub release has the .tgz files: publish them with npm publish.
 #   7. Publishes the three packages to npm only if the repository variable
 #      NPM_PUBLISH is "true" and the secret NPM_TOKEN exists.
-# Nothing is committed to main: the tag is the version.
+# The only commit of a release on main is the changelog commit (record 0022).
+# The tag is the version: no other file in the repository has it.
 #
 # Signatures (record 0012, issue #4). Cosign v2.6.6 (Apache-2.0) signs with a
 # key, as the release of oathid/oathid does. The workflow does not use
@@ -78,7 +85,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # The job pushes the release tag with GITHUB_TOKEN.
+          # The job pushes the changelog commit and the tag by SSH with the
+          # release deploy key. The ruleset of main lets only this key push
+          # without a pull request.
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
           persist-credentials: true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -145,23 +155,70 @@ jobs:
             cp "$RUNNER_TEMP/cosign.pub" "$RUNNER_TEMP/assets/cosign.pub"
           fi
           echo "enabled=true" >> "$GITHUB_OUTPUT"
+      # With auto-merge, a burst of merges starts several runs on main. Only the run of
+      # the newest commit releases. An older run sees that main moved, writes
+      # "superseded" to the step summary and ends with success, with no tag. The
+      # newer run releases its commits too, when its CI passes.
       - name: Release the changelog, tag and push (record 0022)
+        id: release
         if: steps.version.outputs.version != ''
         env:
           VERSION: ${{ steps.version.outputs.version }}
           NUMBER: ${{ steps.version.outputs.number }}
         run: |
+          superseded() {
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" "$1"; then
+              echo "::error::main ($1) does not contain the commit of this run ($GITHUB_SHA)."
+              exit 1
+            fi
+            echo "superseded: a newer run on main releases these commits" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::main moved to $1. A newer run on main releases these commits when its CI passes."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          git fetch --quiet origin main
+          tip=$(git rev-parse FETCH_HEAD)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            superseded "$tip"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           scripts/release/changelog.sh release "$NUMBER" "$(date -u +%F)"
           scripts/release/changelog.sh notes "$NUMBER" > "$RUNNER_TEMP/release-notes.md"
-          git add CHANGELOG.md
+          # The release deletes the fragments in changelog.d/ (record 0026).
+          git add -A CHANGELOG.md changelog.d
           git commit -s -m "docs(changelog): release $NUMBER"
           git tag -a "$VERSION" -m "OathID SDK for Node.js $VERSION"
-          # One atomic push: if main moved, nothing is pushed and the release stops.
-          git push --atomic origin HEAD:refs/heads/main "refs/tags/$VERSION"
+          # One atomic push: if main moved, nothing is pushed. If main moved after the
+          # check above, the run is superseded too.
+          if ! git push --atomic origin HEAD:refs/heads/main "refs/tags/$VERSION"; then
+            git fetch --quiet origin main
+            tip=$(git rev-parse FETCH_HEAD)
+            if [ "$tip" != "$GITHUB_SHA" ]; then
+              superseded "$tip"
+            fi
+            echo "::error::The push of the changelog commit and the tag $VERSION failed."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      # Only the push above needs the deploy key. The next steps run the package
+      # build and other actions, thus the key must not stay on the runner.
+      # actions/checkout keeps the key and its known_hosts file in $RUNNER_TEMP
+      # and names them in core.sshCommand.
+      - name: Remove the release deploy key
+        if: ${{ always() }}
+        run: |
+          cmd=$(git config --local --get core.sshCommand || true)
+          for name in $(printf '%s\n' "$cmd" | grep -o 'RUNNER_TEMP/[^" ]*' | sed 's|^RUNNER_TEMP/||'); do
+            rm -f -- "${RUNNER_TEMP:?}/${name:?}"
+          done
+          git config --local --unset-all core.sshCommand || true
+          if git config --local --get core.sshCommand >/dev/null; then
+            echo "::error::core.sshCommand still exists."
+            exit 1
+          fi
       - name: Set the version, build and pack the packages
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         env:
           NUMBER: ${{ steps.version.outputs.number }}
         run: |
@@ -175,7 +232,7 @@ jobs:
           done
           ls -l "$RUNNER_TEMP/packages"
       - name: Write and sign checksums.txt
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         env:
           SIGN: ${{ steps.sign.outputs.enabled }}
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -194,15 +251,15 @@ jobs:
               "$RUNNER_TEMP/assets/checksums.txt"
           fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push the UI images
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         env:
           NUMBER: ${{ steps.version.outputs.number }}
         run: |
@@ -217,7 +274,7 @@ jobs:
               --push .
           done
       - name: Sign the UI images
-        if: steps.version.outputs.version != '' && steps.sign.outputs.enabled == 'true'
+        if: steps.release.outputs.ready == 'true' && steps.sign.outputs.enabled == 'true'
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
@@ -236,7 +293,7 @@ jobs:
             echo "Signed ghcr.io/oathid/$image@$digest"
           done
       - name: Make the GitHub release
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -251,14 +308,14 @@ jobs:
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             "$RUNNER_TEMP"/packages/*.tgz "$RUNNER_TEMP"/assets/*
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         with:
           node-version-file: .nvmrc
           # Writes an .npmrc for the scope @oathid that reads NODE_AUTH_TOKEN.
           registry-url: https://npm.pkg.github.com
           scope: "@oathid"
       - name: Publish to GitHub Packages
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -273,7 +330,7 @@ jobs:
               --access restricted --tag "$tag"
           done
       - name: Publish to npm (off by default)
-        if: steps.version.outputs.version != ''
+        if: steps.release.outputs.ready == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,6 +1,6 @@
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectKeyboardFocusVisible } from './axe';
+import { grantClipboardRead, pressTab } from './browsers';
 import {
   RECOVERY_CODES,
   TOTP_SECRET,
@@ -13,6 +13,7 @@ import {
   totpEnroll,
 } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
+import { addPasskeyCredential, hasWebAuthnApi } from './webauthn';
 
 /* The screens of TOTP, the recovery codes, the second factors and step-up (oathid/sdk-node#8). */
 
@@ -54,7 +55,7 @@ async function tabTo(page: Page, target: Locator, maxTabs = 15): Promise<void> {
     if (await target.evaluate((el) => el === document.activeElement)) {
       return;
     }
-    await page.keyboard.press('Tab');
+    await pressTab(page);
   }
   await expect(target).toBeFocused();
 }
@@ -105,7 +106,7 @@ const screens = {
     path: '/step-up?flow=flw_stepup',
     mock: mockFlows(stepUp()),
     ready: async (page) => {
-      await expect(page.locator('button[data-passkey="passkey"]')).toBeVisible();
+      await expect(page.locator('input[name="totp_code"]')).toBeVisible();
     },
   },
   stepUpUnavailable: {
@@ -131,8 +132,8 @@ test.describe('keyboard access of each new screen', () => {
 });
 
 test.describe('TOTP enrollment and recovery codes', () => {
-  test('a person enrolls TOTP in the settings flow and saves the recovery codes with the keyboard only', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('a person enrolls TOTP in the settings flow and saves the recovery codes with the keyboard only', async ({ page }) => {
+    await grantClipboardRead(page);
     const bodies: Body[] = [];
     await openScreen(page, {
       ...screens.totpSettings,
@@ -142,12 +143,12 @@ test.describe('TOTP enrollment and recovery codes', () => {
     await expect(page.getByRole('img', { name: 'QR code with the key for the authenticator app' })).toBeVisible();
 
     /* Tab to Copy, Enter, Tab to the code, type, Enter. */
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'The text is copied.' })).toBeAttached();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(TOTP_SECRET);
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByLabel('Code from the authenticator app')).toBeFocused();
     await page.keyboard.type('123456');
     await page.keyboard.press('Enter');
@@ -156,12 +157,12 @@ test.describe('TOTP enrollment and recovery codes', () => {
     await expect(page.locator('ul.oathid-values li')).toHaveText(RECOVERY_CODES);
     await expect(page.locator('ul.oathid-values')).toHaveAttribute('translate', 'no');
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Copy all' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'The text is copied.' })).toBeAttached();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(RECOVERY_CODES.join('\n'));
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'I saved the codes' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByText('The step is complete.')).toBeVisible();
@@ -212,10 +213,15 @@ test.describe('second factor at sign-in', () => {
     test(`the TOTP submit is the primary action and the first submit button (${groups ? 'with' : 'without'} groups)`, async ({ page }) => {
       await openScreen(page, { ...screens.secondFactor, mock: mockFlows(secondFactor({ groups })) });
       const buttons = page.locator('form button');
-      await expect(buttons).toHaveText(['Use a passkey or a security key', 'Continue', 'Use a recovery code']);
-      await expect(buttons.nth(0)).toHaveClass(/oathid-button-secondary/);
-      await expect(buttons.nth(1)).toHaveClass(/oathid-button-primary/);
-      await expect(buttons.nth(2)).toHaveClass(/oathid-button-secondary/);
+      /* A browser without the WebAuthn API (the WebKit of Playwright on Linux) shows no passkey button. */
+      if (await hasWebAuthnApi(page)) {
+        await expect(buttons).toHaveText(['Use a passkey or a security key', 'Continue', 'Use a recovery code']);
+        await expect(buttons.nth(0)).toHaveClass(/oathid-button-secondary/);
+      } else {
+        await expect(buttons).toHaveText(['Continue', 'Use a recovery code']);
+      }
+      await expect(page.getByRole('button', { name: 'Continue' })).toHaveClass(/oathid-button-primary/);
+      await expect(page.getByRole('button', { name: 'Use a recovery code' })).toHaveClass(/oathid-button-secondary/);
       await expect(page.locator('form button[type="submit"]').first()).toHaveAttribute('value', 'totp');
       const field = page.getByLabel('Code from the authenticator app');
       await expect(field).toHaveAttribute('autocomplete', 'one-time-code');
@@ -244,7 +250,7 @@ test.describe('second factor at sign-in', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Recovery code')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByLabel('Recovery code')).toBeFocused();
     await page.keyboard.type(RECOVERY_CODES[0]!);
     await page.keyboard.press('Enter');
@@ -265,39 +271,9 @@ test.describe('second factor at sign-in', () => {
   });
 });
 
-/* A discoverable passkey for localhost in the virtual authenticator of Chromium (DevTools protocol). */
-async function addPasskey(page: Page): Promise<string> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  const credentialId = randomBytes(16);
-  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  await cdp.send('WebAuthn.addCredential', {
-    authenticatorId,
-    credential: {
-      credentialId: credentialId.toString('base64'),
-      isResidentCredential: true,
-      rpId: 'localhost',
-      privateKey: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
-      userHandle: Buffer.from('user-ada').toString('base64'),
-      signCount: 0,
-    },
-  });
-  return credentialId.toString('base64url');
-}
-
 test.describe('step-up', () => {
   test('a person completes a step-up with a passkey with the keyboard only', async ({ page }) => {
-    const credentialId = await addPasskey(page);
+    const credentialId = await addPasskeyCredential(page);
     const bodies: Body[] = [];
     const flow = stepUp([{ id: credentialId, type: 'public-key' }]);
     await openScreen(page, { ...screens.stepUp, mock: mockFlows(flow, [done('flw_stepup', 'step_up', { type: 'redirect', redirect_to: null })], bodies) });

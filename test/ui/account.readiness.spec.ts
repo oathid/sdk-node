@@ -1,7 +1,9 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
+import { emulateForcedColors, pressTab } from './browsers';
 import { completed, passkeyEnroll, problem, registration, signInCode, signInIdentifier, verification } from './flow-fixtures';
 import { expectAllTextTransformed, expectNoHorizontalOverflow } from './i18n';
+import { ACCOUNT_URL } from './servers';
 
 /* The gates of record 0020 for the account app: pseudo-locales, forced colors, keyboard-only flows. */
 
@@ -77,14 +79,14 @@ test.describe('pseudo-locale ar-XB', () => {
 test.describe('forced-colors mode', () => {
   for (const screen of SCREENS) {
     test(`${screen.name}: no axe violations`, async ({ page }) => {
-      await page.emulateMedia({ forcedColors: 'active' });
+      await emulateForcedColors(page);
       await open(page, screen);
       await expectNoAxeViolations(page);
     });
   }
 
   test('the sign-in step keeps visible focus indicators', async ({ page }) => {
-    await page.emulateMedia({ forcedColors: 'active' });
+    await emulateForcedColors(page);
     await open(page, SCREENS[0]!);
     await expectKeyboardFocusVisible(page);
   });
@@ -134,10 +136,10 @@ test.describe('the logo', () => {
     await mockFlow(page, signInIdentifier());
     await page.unroute('**/v1/theme**');
     await page.route('**/v1/theme**', (route) =>
-      route.fulfill(json({ id: 't1', name: 'Acme', tokens: {}, logo_url: 'http://localhost:4173/favicon-32.png' })),
+      route.fulfill(json({ id: 't1', name: 'Acme', tokens: {}, logo_url: `${ACCOUNT_URL}/favicon-32.png` })),
     );
     await page.goto('/sign-in?flow=flw_signin');
-    await expect(page.getByRole('img', { name: 'Acme' })).toHaveAttribute('src', 'http://localhost:4173/favicon-32.png');
+    await expect(page.getByRole('img', { name: 'Acme' })).toHaveAttribute('src', `${ACCOUNT_URL}/favicon-32.png`);
     await expect(page.getByRole('img', { name: 'OathID' })).toHaveCount(0);
   });
 
@@ -217,7 +219,7 @@ test.describe('the flow requests carry a W3C traceparent', () => {
 test.describe('keyboard only', () => {
   async function tabTo(page: Page, name: RegExp, max = 15) {
     for (let i = 0; i < max; i++) {
-      await page.keyboard.press('Tab');
+      await pressTab(page);
       const label = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         if (!el) return '';

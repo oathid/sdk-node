@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectKeyboardFocusVisible } from './axe';
+import { grantClipboardRead, pressTab } from './browsers';
 import { signInWithProviders, totpEnroll } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
+import { ACCOUNT_URL } from './servers';
 
 /* The image and redirect nodes of the Flow API 1.0 (oathid/sdk-node#5). */
 
@@ -45,8 +47,8 @@ test.describe('image node', () => {
     await expectKeyboardFocusVisible(page);
   });
 
-  test('a person copies the secret and confirms the code with the keyboard only', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('a person copies the secret and confirms the code with the keyboard only', async ({ page }) => {
+    await grantClipboardRead(page);
     let body: unknown;
     await openScreen(page, {
       ...imageScreen,
@@ -56,12 +58,12 @@ test.describe('image node', () => {
       }),
     });
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Copy' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'The text is copied.' })).toBeAttached();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('JBSWY3DPEHPK3PXP');
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByLabel('Code from the authenticator app')).toBeFocused();
     await page.keyboard.type('123456');
     await page.keyboard.press('Enter');
@@ -75,7 +77,7 @@ test.describe('redirect node', () => {
     await openScreen(page, redirectScreen);
     await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
       'href',
-      'http://localhost:4173/upstream/google?flow=flw_signin',
+      `${ACCOUNT_URL}/upstream/google?flow=flw_signin`,
     );
     await expect(page.getByRole('link', { name: 'Continue with GitHub' })).toBeVisible();
     await expectKeyboardFocusVisible(page);
@@ -88,7 +90,7 @@ test.describe('redirect node', () => {
     await openScreen(page, redirectScreen);
     const link = page.getByRole('link', { name: 'Continue with Google' });
     for (let i = 0; i < 12; i++) {
-      await page.keyboard.press('Tab');
+      await pressTab(page);
       if (await link.evaluate((el) => el === document.activeElement)) {
         break;
       }
