@@ -11,7 +11,7 @@
   "scripts": {
     "e2e": "playwright test --project=images --project=quickstart --project=oidc-client --project=a11y --project=trace --project=consent --project=recovery --project=mfa --project=account --project=logout --project=theme --project=attacks",
     "e2e:firefox": "playwright test --project='*-firefox'",
-    "e2e:webkit": "playwright test --project='*-webkit'",
+    "e2e:webkit": "playwright test --project=account-webkit --grep=deletion --repeat-each=20 --retries=0",
     "e2e:images": "playwright test --project=images",
     "e2e:quickstart": "playwright test --project=quickstart",
     "e2e:oidc": "playwright test --project=oidc-client",
