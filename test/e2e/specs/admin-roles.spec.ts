@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tabTo } from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
@@ -104,6 +104,19 @@ const keys = new Map<Role, CreatedKey>();
 let tenantId = '';
 
 const h1 = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+
+/**
+ * Push Shift+Tab until the element has the focus: the focus goes back to an earlier control.
+ * WebKit on macOS needs Option, as for pressTab (support/account-ui.ts).
+ */
+async function shiftTabTo(page: Page, target: Locator, max = 15): Promise<void> {
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press(process.platform === 'darwin' && webkit ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  }
+  await expect(target).toBeFocused();
+}
 
 test.beforeAll(async ({ browserName }) => {
   await requireServerFeatures('admin_principal');
@@ -243,7 +256,8 @@ test('support_agent: a person signs in with the keyboard only, and opens the ide
   await expect(page).toHaveURL(new RegExp(`#/tenants/${tenantId}/identities$`));
   await expect(page.getByRole('link', { name: 'Create identity' })).toHaveCount(0);
 
-  await tabTo(page, page.getByRole('button', { name: 'Sign out' }));
+  // The header is before the page. The list of the identities can have many links, thus go back.
+  await shiftTabTo(page, page.getByRole('button', { name: 'Sign out' }));
   await page.keyboard.press('Enter');
   await expect(h1(page, 'Sign in')).toBeFocused();
   expect(refused, 'requests that the Admin API refused with 403').toEqual([]);

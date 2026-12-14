@@ -15,6 +15,9 @@ import { FlowClient, type ApiResponse } from './flow-api';
 //   not set  A gate runs if the server has the feature, and skips if not.
 //   1        Each gate runs. A gate does not pass if the server does not have its feature.
 //   0        Each gate of a Preview 2 server feature skips.
+//
+// The variable does not apply to the features of Preview 3 (PREVIEW3). Their gates run if
+// the server has the feature, and skip if not.
 
 const AAL2 = 'urn:oathid:aal2';
 
@@ -43,6 +46,9 @@ const TITLES: Record<ServerFeature, string> = {
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
   admin_principal: 'the credential of the request, GET /admin/v1/me (oathid/oathid#185, Preview 3)',
 };
+
+/** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -141,7 +147,7 @@ function skipIfDisabled(): void {
 function apply(feature: ServerFeature, missing: string | null): void {
   if (missing === null) return;
   const text = `The server has no ${TITLES[feature]}: ${missing}.`;
-  if (preview2Mode() === 'all') {
+  if (preview2Mode() === 'all' && !PREVIEW3.has(feature)) {
     throw new Error(`OATHID_E2E_PREVIEW2=1, but the feature is missing. ${text}`);
   }
   test.skip(true, `${text} The gate runs when the server image of the stack has the feature.`);
@@ -153,7 +159,7 @@ function apply(feature: ServerFeature, missing: string | null): void {
  * Each process asks the server one time for each feature.
  */
 export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, 'consent'>>): Promise<void> {
-  skipIfDisabled();
+  if (features.some((feature) => !PREVIEW3.has(feature))) skipIfDisabled();
   for (const feature of features) {
     let result = results.get(feature);
     if (!result) {

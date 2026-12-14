@@ -46,7 +46,7 @@ the counts of the risk rules.
 | Consent | The Admin API makes a client without the first-party flag. Release 0.1 refuses it with `consent_not_supported`. | `consent`, `account` (consents) |
 | Logout flow | The end session endpoint without `id_token_hint` sends the browser to `/logout?flow=` | `logout` |
 | Dark colors | The theme schema of the Admin API has `tokens_dark`: an incorrect value gets an error at `/tokens_dark` | `theme` (dark colors) |
-| The credential of the request (Preview 3) | `GET /admin/v1/me` with the key of the stack gives `200` with a `role` | `admin` (roles) |
+| The credential of the request (Preview 3) | `GET /admin/v1/me` with the key of the stack gives `200` with a `role`. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `admin` (roles) |
 
 Set `OATHID_E2E_PREVIEW2=1` for a server that must have all features, for example the
 server of a Preview 2 release. Then a gate does not pass if the server does not have its
