@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 3ef70feb2d73092e3ab7eb1c14ebbbda493ebb3c)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 98bee54348f3f1124391812508feaacb7f9cb088)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -404,6 +404,19 @@ export type IdentityExport = {
       ip_address: string | null;
     };
   }>;
+  /**
+   * All known devices of the identity (browsers with a device cookie of the
+   * identity), also the revoked and the expired devices that the database keeps.
+   * The export never gives the device cookie.
+   */
+  devices: Array<{
+    id: string;
+    created_at: string;
+    last_used_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+    user_agent: string | null;
+  }>;
   /** The consent records of the identity, also the revoked records. */
   consents: Array<{
     client_id: string;
@@ -485,6 +498,25 @@ export type SessionSummary = {
 
 export type SessionList = {
   data: Array<SessionSummary>;
+  /** If `null`, the list has no more items. */
+  next_cursor: string | null;
+};
+
+/** A known device of the identity. The list never shows the device cookie. */
+export type DeviceSummary = {
+  id: string;
+  /** True for the device of the device cookie of this request. */
+  current: boolean;
+  created_at: string;
+  /** The last sign-in or email code with this device. */
+  last_used_at: string;
+  /** The User-Agent header of the last sign-in with this device. */
+  user_agent: string | null;
+};
+
+/** One page of known devices. */
+export type DeviceList = {
+  data: Array<DeviceSummary>;
   /** If `null`, the list has no more items. */
   next_cursor: string | null;
 };

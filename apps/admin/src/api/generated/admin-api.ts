@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 3ef70feb2d73092e3ab7eb1c14ebbbda493ebb3c)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 98bee54348f3f1124391812508feaacb7f9cb088)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -429,6 +429,19 @@ export type IdentityExport = {
       user_agent: string | null;
       ip_address: string | null;
     };
+  }>;
+  /**
+   * All known devices of the identity (browsers with a device cookie of the
+   * identity), also the revoked and the expired devices that the database keeps.
+   * The export never gives the device cookie.
+   */
+  devices: Array<{
+    id: string;
+    created_at: string;
+    last_used_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+    user_agent: string | null;
   }>;
   /** The consent records of the identity, also the revoked records. */
   consents: Array<{
