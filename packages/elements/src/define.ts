@@ -8,6 +8,7 @@ import {
   OathIDStepUpElement,
   OathIDVerificationElement,
 } from './flow-element';
+import { OathIDLogoutElement } from './logout-element';
 
 /** The tag names of the components. */
 export const ELEMENTS = {
@@ -18,6 +19,7 @@ export const ELEMENTS = {
   'oathid-recovery': OathIDRecoveryElement,
   'oathid-step-up': OathIDStepUpElement,
   'oathid-account': OathIDAccountElement,
+  'oathid-logout': OathIDLogoutElement,
   'oathid-error-screen': OathIDErrorElement,
 } as const;
 

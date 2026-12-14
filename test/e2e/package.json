@@ -9,7 +9,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "e2e": "playwright test --project=images --project=quickstart --project=oidc-client --project=a11y --project=trace --project=consent --project=recovery --project=mfa --project=account --project=theme --project=attacks",
+    "e2e": "playwright test --project=images --project=quickstart --project=oidc-client --project=a11y --project=trace --project=consent --project=recovery --project=mfa --project=account --project=logout --project=theme --project=attacks",
     "e2e:firefox": "playwright test --project='*-firefox'",
     "e2e:webkit": "playwright test --project='*-webkit'",
     "e2e:images": "playwright test --project=images",
@@ -21,6 +21,7 @@
     "e2e:recovery": "playwright test --project=recovery",
     "e2e:mfa": "playwright test --project=mfa",
     "e2e:account": "playwright test --project=account",
+    "e2e:logout": "playwright test --project=logout",
     "e2e:theme": "playwright test --project=theme",
     "e2e:attacks": "playwright test --project=attacks",
     "load": "node load/run.ts",

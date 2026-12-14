@@ -642,3 +642,60 @@ export function stepUpUnavailable() {
     backToApp,
   ]);
 }
+
+/*
+ * The step `logout` of the logout flow (the Flow API contract of Preview 2, record 0023):
+ * the text `logout_request`, the text `logout_client` only if the end session request
+ * named a client, and the buttons `action` = `logout` and `action` = `cancel`. As the
+ * server does, the text of `logout_client` is the template with `client_name` in
+ * `context`, and a flow without a client has no `client_id`.
+ */
+export const LOGOUT_CSRF = 'Y3NyZi1sb2dvdXQ';
+
+export function logout(withClient = true) {
+  return {
+    id: 'flw_logout',
+    type: 'logout',
+    mode: 'browser',
+    state: 'active',
+    locale: 'en',
+    expires_at: '2026-12-14T23:35:00Z',
+    csrf_token: LOGOUT_CSRF,
+    ...(withClient ? { client_id: 'cli_acme' } : {}),
+    step: {
+      name: 'logout',
+      nodes: [
+        {
+          type: 'text',
+          name: 'logout_request',
+          text: { key: 'info.logout_request', text: 'Do you want to sign out?', type: 'info' },
+          messages: [],
+        },
+        ...(withClient
+          ? [
+              {
+                type: 'text',
+                name: 'logout_client',
+                text: {
+                  key: 'info.logout_client',
+                  text: '{client_name} asks to sign you out.',
+                  type: 'info',
+                  context: { client_name: 'Acme Notes' },
+                },
+                messages: [],
+              },
+            ]
+          : []),
+        { type: 'button', name: 'action', value: 'logout', label: { key: 'button.logout', text: 'Sign out' }, messages: [] },
+        { type: 'button', name: 'action', value: 'cancel', label: { key: 'button.cancel', text: 'Cancel' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
+  };
+}
+
+/* The results of the logout flow: `signed_out` after "Sign out", `redirect` with `redirect_to` = `null` after "Cancel". */
+export function logoutCompleted(result: { type: 'signed_out' | 'redirect'; redirect_to: string | null }, withClient = true) {
+  return { ...logout(withClient), state: 'completed', step: null, result };
+}

@@ -15,7 +15,7 @@ OathID release 1.
 | Folder | Package | Contents |
 |---|---|---|
 | `packages/flow` | `@oathid/flow` | The TypeScript flow SDK. It starts, reads, submits and cancels flows. It does the passkey ceremonies and PKCE. It contains no UI. |
-| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery, step-up and error screens. |
+| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery, step-up, logout and error screens. |
 | `packages/theme` | `@oathid/theme` | The design tokens for light and dark modes, the base CSS, the theme document type and its JSON Schema, and `applyTheme()` (record 0019). |
 | `apps/account` | `@oathid/account-app` | The standalone account app. It is static files around the web components. |
 | `apps/admin` | `@oathid/admin-app` | The admin app. It is a static React app on the Admin API. |
@@ -298,6 +298,7 @@ The Flow API sends the browser to these routes:
 | `/recovery?flow={flow_id}` | Account recovery: an email code or a recovery code, then a new passkey |
 | `/step-up?flow={flow_id}` | Step-up: a person with a session confirms that it is them with a second factor |
 | `/account?client_id={client_id}` | The account page: profile, email address, passkeys, second factors, consents, sessions, data export and account deletion (`<oathid-account>`, the `settings` flow) |
+| `/logout?flow={flow_id}` | The confirmation of a sign-out. The end session endpoint sends the browser to it if the request has no `id_token_hint`. |
 | `/error?code={code}&trace_id={trace_id}` | The error screen, with a next action |
 
 - If the URL has no flow ID, the app starts a browser flow with the `client_id` and the
@@ -311,6 +312,14 @@ The Flow API sends the browser to these routes:
   `client_id` and the `return_to` of the flow.
 - Each flow path accepts each flow type. The heading and the page title follow the type
   of the flow. For example, a `step_up` flow on `/sign-in` has the title "Confirm that it is you".
+- Only the end session endpoint starts a `logout` flow. Without a flow ID, the logout
+  screen starts no flow. It shows a message with a next action. After "Cancel", the
+  screen shows "You are still signed in." Each state of the logout screen without a
+  redirect gives at least one next action:
+  - "Back", if the tab has a history.
+  - A link to `/account` with the client of the flow, if the flow has a client (not after
+    the sign-out).
+  - Else a link to the start page `/`.
 - The build writes `index.html` also into each route folder. Thus a static server
   without a fallback to `index.html` also serves each route.
 - The app must be on the same origin as the Flow API. The image `account-ui` sends the API
@@ -377,6 +386,13 @@ if (hasErrors(flow)) {
 - The `redirect` node shows a link to an upstream provider, with the name of the
   provider. The URL must be an `https` URL, or an `http` URL on `localhost` or
   `127.0.0.1`. The renderer does not show a node with a different URL.
+- `<oathid-logout>` shows the step `logout` of the `logout` flow: "Sign out" ends the
+  session, and "Cancel" keeps it. The component does not start a `logout` flow. The
+  attributes `account-href` and `home-href` set the links to the account page and to the
+  start page.
+- The text of a result comes from the first key that exists of
+  `status.complete.<flow type>.<result type>`, `status.complete.<result type>` and
+  `status.complete.default`.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client (`GET /v1/theme`) sets CSS custom properties with the prefix

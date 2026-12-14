@@ -8,7 +8,8 @@ export type Route =
         | 'oathid-verification'
         | 'oathid-recovery'
         | 'oathid-step-up'
-        | 'oathid-account';
+        | 'oathid-account'
+        | 'oathid-logout';
       titleKey: string;
     }
   | { kind: 'error' }
@@ -21,6 +22,7 @@ const FLOW_ROUTES: Record<string, Route> = {
   '/recovery': { kind: 'flow', tag: 'oathid-recovery', titleKey: 'title.recovery' },
   '/step-up': { kind: 'flow', tag: 'oathid-step-up', titleKey: 'title.step_up' },
   '/account': { kind: 'flow', tag: 'oathid-account', titleKey: 'title.account' },
+  '/logout': { kind: 'flow', tag: 'oathid-logout', titleKey: 'title.logout' },
   '/error': { kind: 'error' },
 };
 
