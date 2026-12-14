@@ -169,6 +169,22 @@ jobs:
           git tag -a "$VERSION" -m "OathID SDK for Node.js $VERSION"
           # One atomic push: if main moved, nothing is pushed and the release stops.
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$VERSION"
+      # Only the push above needs the deploy key. The next steps run the package
+      # build and other actions, thus the key must not stay on the runner.
+      # actions/checkout keeps the key and its known_hosts file in $RUNNER_TEMP
+      # and names them in core.sshCommand.
+      - name: Remove the release deploy key
+        if: ${{ always() }}
+        run: |
+          cmd=$(git config --local --get core.sshCommand || true)
+          for name in $(printf '%s\n' "$cmd" | grep -o 'RUNNER_TEMP/[^" ]*' | sed 's|^RUNNER_TEMP/||'); do
+            rm -f -- "${RUNNER_TEMP:?}/${name:?}"
+          done
+          git config --local --unset-all core.sshCommand || true
+          if git config --local --get core.sshCommand >/dev/null; then
+            echo "::error::core.sshCommand still exists."
+            exit 1
+          fi
       - name: Set the version, build and pack the packages
         if: steps.version.outputs.version != ''
         env:

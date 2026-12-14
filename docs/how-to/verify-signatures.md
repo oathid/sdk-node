@@ -12,7 +12,7 @@ The signatures use a key. They are not in the public transparency log (Rekor). T
 can examine them without access to the internet. The commands on this page are for
 cosign v2.6.6.
 
-Release 0.3.0 and the releases before it have no signatures.
+Release 0.5.0 and the releases before it have no signatures.
 
 ## Release files
 
@@ -51,12 +51,12 @@ WARNING: Skipping tlog verification is an insecure practice that lacks transpare
 
 ## Examine the package files
 
-1. Download the files of the release into a new folder. Replace `0.4.0` with the
+1. Download the files of the release into a new folder. Replace `0.6.0` with the
    version of the release:
 
    ```bash
-   gh release download v0.4.0 --repo oathid/sdk-node --dir oathid-sdk-0.4.0
-   cd oathid-sdk-0.4.0
+   gh release download v0.6.0 --repo oathid/sdk-node --dir oathid-sdk-0.6.0
+   cd oathid-sdk-0.6.0
    ```
 
 2. Examine the signature of `checksums.txt`:
@@ -83,7 +83,7 @@ If a command shows an error, do not use the package files.
 1. Get the digest of the image index:
 
    ```bash
-   docker buildx imagetools inspect ghcr.io/oathid/account-ui:0.4.0 --format '{{.Manifest.Digest}}'
+   docker buildx imagetools inspect ghcr.io/oathid/account-ui:0.6.0 --format '{{.Manifest.Digest}}'
    ```
 
    The command writes `sha256:<hex>`.
@@ -142,7 +142,7 @@ To examine the image in your registry, do these steps:
 1. Load the image and its signature into the registry:
 
    ```bash
-   cosign load --dir account-ui registry.example.internal/oathid/account-ui:0.4.0
+   cosign load --dir account-ui registry.example.internal/oathid/account-ui:0.6.0
    ```
 
 2. Examine the signature:
@@ -174,7 +174,7 @@ On a computer with access to the internet, do these steps:
 
    ```bash
    skopeo copy --all --preserve-digests \
-     docker://ghcr.io/oathid/account-ui@sha256:<hex> oci:account-ui:0.4.0
+     docker://ghcr.io/oathid/account-ui@sha256:<hex> oci:account-ui:0.6.0
    skopeo copy --preserve-digests \
      docker://ghcr.io/oathid/account-ui:sha256-<hex>.sig oci:account-ui:sha256-<hex>.sig
    ```
@@ -188,7 +188,7 @@ At the site without access to the internet, do these steps:
 
    ```bash
    skopeo copy --all --preserve-digests \
-     oci:account-ui:0.4.0 docker://registry.example.internal/oathid/account-ui:0.4.0
+     oci:account-ui:0.6.0 docker://registry.example.internal/oathid/account-ui:0.6.0
    skopeo copy --preserve-digests \
      oci:account-ui:sha256-<hex>.sig \
      docker://registry.example.internal/oathid/account-ui:sha256-<hex>.sig
