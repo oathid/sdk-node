@@ -100,8 +100,13 @@ export async function answerPasskeyOffer(page: Page, create: boolean): Promise<b
   );
   const offered = await Promise.race([offer, left]);
   if (!offered) return false;
-  if (create) await createButton.click();
-  else await skipButton.click();
+  if (!create) {
+    await skipButton.click();
+    return true;
+  }
+  // Without the WebAuthn API, the offer has no create button.
+  if (!(await createButton.isVisible())) return false;
+  await createButton.click();
   return true;
 }
 

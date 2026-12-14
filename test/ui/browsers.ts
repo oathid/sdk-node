@@ -6,9 +6,9 @@ import { expect, type Page } from '@playwright/test';
  * thus each test does the same check in each engine.
  */
 
-/** The browser engine of the page: "chromium", "firefox" or "webkit". */
+/** The browser engine of the page: "chromium", "firefox" or "webkit". A persistent context gives "unknown". */
 export function browserEngine(page: Page): string {
-  return page.context().browser()?.browserType().name() ?? 'chromium';
+  return page.context().browser()?.browserType().name() ?? 'unknown';
 }
 
 /*

@@ -39,10 +39,11 @@ async function startAuthorization(page: Page, tag: string) {
   return { config, verifier, state, callback };
 }
 
-// Each browser uses its own person D. Person A of the other gates would get more
-// than 12 flow submits with these two tests (rule identifier_velocity). With person D,
-// the count of different identifiers from the IP address of the runner stays below 10
-// (rule ip_identifiers) before the attack simulator runs.
+// Each browser uses its own person D. Person A of the other gates gets more than 12
+// flow submits with these two tests (rule identifier_velocity, block). With person D,
+// the count of different identifiers from the IP address of the runner can get to 5
+// (rule ip_identifiers, delay of 1.5 s for each submit), but it stays below 10 (block)
+// before the attack simulator runs.
 async function signIn(page: Page, browserName: string): Promise<void> {
   const email = personEmail('person-d', browserName);
   const inbox = await Inbox.open(email);

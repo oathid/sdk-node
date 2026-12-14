@@ -217,9 +217,13 @@ jobs:
           docker compose -f deploy/compose.yaml up --build --detach --wait --wait-timeout 300
       - name: "Gates in Firefox: quickstart (email code), axe-core, traceparent, consent"
         if: ${{ !cancelled() && steps.stack2.outcome == 'success' && contains(env.OATHID_BROWSERS, 'firefox') }}
+        env:
+          OATHID_E2E_OUTPUT: firefox
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:firefox
       - name: "Gates in WebKit: quickstart (email code), axe-core, traceparent, consent"
         if: ${{ !cancelled() && steps.stack2.outcome == 'success' && contains(env.OATHID_BROWSERS, 'webkit') }}
+        env:
+          OATHID_E2E_OUTPUT: webkit
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:webkit
       - name: Collect the logs of the stack of the Firefox and WebKit gates
         if: ${{ !cancelled() }}

@@ -56,6 +56,11 @@ const engineGates = [
 // all browsers. Thus CI runs the Chromium gates with the attack simulator
 // first, then starts a new stack for the gates in Firefox and WebKit. The
 // scripts e2e, e2e:firefox and e2e:webkit select these sets of projects.
+// OATHID_E2E_OUTPUT gives a folder for the results and the report of one run,
+// for example "firefox". Thus a later run does not delete the results of an
+// earlier run. CI sets it for the gates in Firefox and WebKit.
+const output = process.env.OATHID_E2E_OUTPUT ? `/${process.env.OATHID_E2E_OUTPUT}` : '';
+
 export default defineConfig({
   testDir: './specs',
   fullyParallel: false,
@@ -66,10 +71,10 @@ export default defineConfig({
   retries: 0,
   timeout: 90_000,
   expect: { timeout: 15_000 },
-  outputDir: './test-results',
+  outputDir: `./test-results${output}`,
   reporter: process.env.CI
-    ? [['list'], ['github'], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
-    : [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+    ? [['list'], ['github'], ['html', { open: 'never', outputFolder: `playwright-report${output}` }]]
+    : [['list'], ['html', { open: 'never', outputFolder: `playwright-report${output}` }]],
   globalSetup: './support/global-setup.ts',
   use: {
     baseURL: env.sampleUrl,

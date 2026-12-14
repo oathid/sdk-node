@@ -38,7 +38,9 @@ yarn workspace @oathid/e2e playwright test --project=a11y-webkit
 ```
 
 `OATHID_BROWSERS` selects the browsers, for example `chromium webkit`. The default is
-the three browsers. The configuration has no projects for the other browsers. CI sets the
+the three browsers. The configuration has no projects for the other browsers. Thus put
+`chromium` in the list for the script `e2e`, `firefox` for `e2e:firefox`, and `webkit` for
+`e2e:webkit`. CI sets the
 same variable in `.github/workflows/ci.yml`. Keep `chromium` in the list of CI, because
 the passkey test and the attack simulator run in Chromium only.
 
@@ -179,6 +181,7 @@ The default values agree with the two stacks.
 | `OATHID_COMPOSE_FILE` | `deploy/compose.yaml` of this repository. The trace gate reads the server log through it. |
 | `OATHID_BROWSER_CHANNEL` | Not set: the Chromium of Playwright. `chrome`: Google Chrome. It has no effect on Firefox and WebKit. |
 | `OATHID_BROWSERS` | `chromium firefox webkit`: the browsers of the gates |
+| `OATHID_E2E_OUTPUT` | Not set. A name, for example `firefox`, puts the results and the report of the run in `test-results/<name>` and `playwright-report/<name>`. |
 
 ## Change the tests after a UI change
 
