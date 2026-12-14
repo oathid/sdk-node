@@ -324,6 +324,8 @@ test.describe('a key with assigned tenants', () => {
     await go(page, `#/tenants/${OTHER_TENANT_ID}/clients`);
     await expect(h1(page, 'No access to this page')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Tenants']);
+    await expect(page.locator('.nav-tenant')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('list')).toHaveCount(1);
     await go(page, `${T}/clients`);
     await expect(page.getByRole('link', { name: 'Create client' })).toBeVisible();
     expect(refused(requests)).toEqual([]);
@@ -469,6 +471,18 @@ test.describe('the credential of the session', () => {
     await go(page, '#/tenants');
     await page.getByRole('button', { name: 'Open tenant' }).hover();
     await expectNoAxeViolations(page);
+  });
+
+  test('a response of GET /me without a role stops the sign-in with an error', async ({ page }) => {
+    await mockRolesApi(page, { status: 200, body: undefined });
+    await page.goto('/#/sign-in');
+    await page.getByLabel('API key').fill(API_KEY);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('The sign-in failed.');
+    await expect(alert).toContainText('The response of the server does not give the role of the API key.');
+    await expect(h1(page, 'Sign in')).toBeVisible();
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
   });
 
   test('an unknown role shows its value, and gets no action', async ({ page }) => {

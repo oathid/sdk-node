@@ -194,6 +194,8 @@ function list<T>(items: T[]) {
  */
 export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promise<Recorded[]> {
   const answers = Array.isArray(me) ? [...me] : [me];
+  // The answer of the last GET /me: the requests after it use its credential.
+  let served = answers[0]!;
   const requests: Recorded[] = [];
   await page.route('**/admin/v1/**', async (route) => {
     const request = route.request();
@@ -209,6 +211,7 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
     }
     if (path === '/me') {
       const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
+      served = answer;
       if ('status' in answer) {
         record(answer.status);
         return fulfill(route, answer.status, answer.body);
@@ -216,9 +219,9 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
       record(200);
       return fulfill(route, 200, answer);
     }
-    const current = answers[0]!;
-    const credential = 'status' in current ? null : current;
-    const [, tenantId, collection, itemId, sub] = path.split('/').filter(Boolean);
+    const credential = 'status' in served ? null : served;
+    const parts = path.split('/').filter(Boolean);
+    const [, tenantId, collection, itemId, sub] = parts[0] === 'tenants' ? parts : [];
     if (credential && operation) {
       const tenantDenied = tenantId !== undefined && credential.tenant_ids.length > 0 && !credential.tenant_ids.includes(tenantId);
       if (!operation.roles.includes(credential.role) || tenantDenied) {
@@ -226,27 +229,31 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
         return fulfill(route, 403, problem(403, 'The role of the API key cannot do this operation.', 'forbidden'));
       }
     }
-    record(200);
-    if (method !== 'GET') return fulfill(route, 405, problem(405, 'The method is not allowed.', 'method_not_allowed'));
-    if (path === '/tenants') return fulfill(route, 200, list(tenants));
-    if (path === '/api-keys') return fulfill(route, 200, list(apiKeys));
+    // Record the status that the mock sends.
+    const send = (status: number, body: unknown) => {
+      record(status);
+      return fulfill(route, status, body);
+    };
+    if (method !== 'GET') return send(405, problem(405, 'The method is not allowed.', 'method_not_allowed'));
+    if (path === '/tenants') return send(200, list(tenants));
+    if (path === '/api-keys') return send(200, list(apiKeys));
     const tenant = tenants.find((t) => t.id === tenantId);
-    if (!tenant) return fulfill(route, 404, problem(404, 'The tenant does not exist.', 'not_found'));
-    if (!collection) return fulfill(route, 200, tenant);
-    if (collection === 'clients') return fulfill(route, 200, itemId ? clients[0] : list(clients));
-    if (collection === 'audit-events') return fulfill(route, 200, list(auditEvents));
-    if (collection === 'schemas') return fulfill(route, 200, itemId ? schemas[0] : list(schemas));
-    if (collection === 'keys') return fulfill(route, 200, list(signingKeys));
+    if (!tenant) return send(404, problem(404, 'The tenant does not exist.', 'not_found'));
+    if (!collection) return send(200, tenant);
+    if (collection === 'clients') return send(200, itemId ? clients[0] : list(clients));
+    if (collection === 'audit-events') return send(200, list(auditEvents));
+    if (collection === 'schemas') return send(200, itemId ? schemas[0] : list(schemas));
+    if (collection === 'keys') return send(200, list(signingKeys));
     // The configuration resources of the tenant (oathid/sdk-node#14, part A).
-    if (collection === 'themes') return fulfill(route, 200, itemId ? themes[0] : list(themes));
-    if (collection === 'webhooks') return fulfill(route, 200, itemId ? webhooks[0] : list(webhooks));
-    if (collection === 'risk-policy') return fulfill(route, 200, riskPolicyFixture());
-    if (collection === 'flow-definitions' && itemId) return fulfill(route, 200, flowDefinitions[itemId] ?? flowDefinitions.sign_in);
-    if (collection === 'identities' && !itemId) return fulfill(route, 200, list(identities));
-    if (collection === 'identities' && sub === 'credentials') return fulfill(route, 200, list(credentials));
-    if (collection === 'identities' && sub === 'sessions') return fulfill(route, 200, list(sessions));
-    if (collection === 'identities') return fulfill(route, 200, identities[0]);
-    return fulfill(route, 404, problem(404, 'Not found.', 'not_found'));
+    if (collection === 'themes') return send(200, itemId ? themes[0] : list(themes));
+    if (collection === 'webhooks') return send(200, itemId ? webhooks[0] : list(webhooks));
+    if (collection === 'risk-policy') return send(200, riskPolicyFixture());
+    if (collection === 'flow-definitions' && itemId) return send(200, flowDefinitions[itemId] ?? flowDefinitions.sign_in);
+    if (collection === 'identities' && !itemId) return send(200, list(identities));
+    if (collection === 'identities' && sub === 'credentials') return send(200, list(credentials));
+    if (collection === 'identities' && sub === 'sessions') return send(200, list(sessions));
+    if (collection === 'identities') return send(200, identities[0]);
+    return send(404, problem(404, 'Not found.', 'not_found'));
   });
   return requests;
 }

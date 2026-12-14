@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { AdminApiError, apiRequest } from './client';
 import type { ApiObject } from './types';
 
@@ -40,10 +41,17 @@ export interface PrincipalRequest {
  * role of each request.
  */
 export async function readPrincipal(options: PrincipalRequest = {}): Promise<Principal | null> {
+  let body: unknown;
   try {
-    return toPrincipal(await apiRequest<unknown>('/me', options));
+    body = await apiRequest<unknown>('/me', options);
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 404) return null;
     throw error;
   }
+  // A body without a role, for example a page of a proxy, is not a credential. Show an error.
+  const role = body && typeof body === 'object' ? (body as Record<string, unknown>).role : undefined;
+  if (typeof role !== 'string') {
+    throw new AdminApiError(0, { title: t('api.unexpected'), detail: t('principal.invalid') });
+  }
+  return toPrincipal(body);
 }

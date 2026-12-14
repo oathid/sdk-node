@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { t } from '../i18n';
+import { tenantHome } from '../permissions';
 import { routeHref, tenantIdOf, type Route } from '../router';
 import { usePermissions } from './Permitted';
 import { PrincipalSummary } from './PrincipalSummary';
@@ -75,7 +76,10 @@ function NavLink({ target, current, section, children }: NavLinkProps) {
 }
 
 function MainNav({ route }: { route: Route }) {
-  const tenantId = tenantIdOf(route);
+  // Show the pages of the tenant only if the role can open one of them (oathid/sdk-node#16).
+  const permissions = usePermissions();
+  const routeTenant = tenantIdOf(route);
+  const tenantId = routeTenant && tenantHome(permissions, routeTenant) ? routeTenant : null;
   return (
     <nav aria-label={t('nav.label')} className="main-nav">
       <ul>

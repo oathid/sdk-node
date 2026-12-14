@@ -23,6 +23,7 @@ const en: Record<string, string> = {
   'principal.loading': 'Loading the role of the API key.',
   'principal.error': 'Cannot load the role of the API key.',
   'principal.retry': 'Try again',
+  'principal.invalid': 'The response of the server does not give the role of the API key.',
   'notPermitted.title': 'No access to this page',
   'notPermitted.text': 'The role of the API key does not give access to this page.',
   'notPermitted.link': 'Go to the start page',

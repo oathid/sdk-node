@@ -193,6 +193,13 @@ describe('readPrincipal', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer oak_test');
   });
 
+  it('throws when the body of a 200 response has no role, for example a page of a proxy', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html></html>', { status: 200 })));
+    await expect(readPrincipal({ apiKey: 'oak_test' })).rejects.toMatchObject({ status: 0 });
+    answer(200, { id: 'key_1', name: 'No role' });
+    await expect(readPrincipal({ apiKey: 'oak_test' })).rejects.toBeInstanceOf(AdminApiError);
+  });
+
   it('gives null when the server has no GET /me (404)', async () => {
     answer(404, { status: 404, code: 'not_found' });
     expect(await readPrincipal({ apiKey: 'oak_test' })).toBeNull();
