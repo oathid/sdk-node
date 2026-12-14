@@ -87,7 +87,9 @@ jobs:
     steps:
       # A manual run (workflow_dispatch) releases only the branch main, and only a
       # commit whose CI run on main ended with success. CI calls this workflow
-      # after its own jobs pass, thus a call from CI needs no check.
+      # after its own jobs pass, thus a call from CI needs no check. To retry a
+      # release job that failed in CI, use "Re-run failed jobs" of that CI run:
+      # its CI run did not end with success, thus a manual run stops here.
       - name: Guard of a manual run
         if: github.event_name == 'workflow_dispatch'
         env:
