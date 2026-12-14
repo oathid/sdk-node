@@ -402,6 +402,17 @@ export interface ExportConsent {
   [extra: string]: unknown;
 }
 
+/** A known device of the identity in a data export. The export never gives the device cookie. */
+export interface ExportDevice {
+  id: string;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  user_agent: string | null;
+  [extra: string]: unknown;
+}
+
 /** An audit event of the identity in a data export. */
 export interface ExportAuditEvent {
   id: string;
@@ -434,6 +445,8 @@ export interface IdentityExport {
   credentials: ExportCredential[];
   sessions: ExportSession[];
   consents: ExportConsent[];
+  /** The known devices, also the revoked and the expired devices. */
+  devices: ExportDevice[];
   audit_events: ExportAuditEvent[];
   [extra: string]: unknown;
 }
