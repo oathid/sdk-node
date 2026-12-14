@@ -209,6 +209,9 @@ jobs:
       - name: "Gate: confirmation of a sign-out without id_token_hint (skipped without OATHID_E2E_PREVIEW2)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:logout
+      - name: "Gate: dark colors of a tenant theme (skipped without OATHID_E2E_PREVIEW2)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:theme
       - name: "Gate: attack simulator"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:attacks

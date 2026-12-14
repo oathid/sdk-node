@@ -45,6 +45,12 @@ const en: Record<string, string> = {
   'form.notCreated': 'The item is not created.',
   'form.correctFields': 'Correct the fields that show an error. Then try again.',
   'form.unmatched': '{pointer}: {text}',
+  'form.contrast.title': 'These color pairs do not have the contrast of WCAG 2.2 level AA:',
+  'form.contrast.item': '{scheme}: {foreground} on {background} has a contrast of {ratio}:1. The minimum is {required}:1.',
+  'form.contrast.itemNoMinimum': '{scheme}: {foreground} on {background} has a contrast of {ratio}:1.',
+  'form.contrast.light': 'Light colors',
+  'form.contrast.dark': 'Dark colors',
+  'form.contrast.anyScheme': 'Colors',
 
   // Column headers and property names
   'col.name': 'Name',

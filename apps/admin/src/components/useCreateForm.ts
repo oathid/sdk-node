@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminApiError, toApiError } from '../api/client';
-import { t } from '../i18n';
-import { fieldErrorText, fieldOfPointer } from './fields';
+import { mapProblem } from './problem';
 
 interface CreateFormOptions<V, R> {
   initial: V;
@@ -72,19 +71,11 @@ export function useCreateForm<V, R>(options: CreateFormOptions<V, R>): CreateFor
       (err: unknown) => {
         setBusy(false);
         const error = toApiError(err);
-        const mapped: Partial<Record<string, string>> = {};
-        const rest: string[] = [];
-        for (const fieldError of error.fieldErrors) {
-          const field = fieldOfPointer(fieldError.pointer, pointers);
-          const text = fieldErrorText(fieldError.code, typeof fieldError.detail === 'string' ? fieldError.detail : undefined);
-          if (field && !mapped[field]) mapped[field] = text;
-          else if (!field) rest.push(t('form.unmatched', { pointer: fieldError.pointer || '/', text }));
-        }
-        const byCode = error.code ? problemFields?.[error.code] : undefined;
-        if (byCode && !mapped[byCode.field]) mapped[byCode.field] = byCode.text;
-        setErrors(mapped as Partial<Record<keyof V & string, string>>);
+        const { fields: mapped, unmatched: rest } = mapProblem(error, pointers, problemFields);
+        setErrors(mapped);
         setUnmatched(rest);
         setApiError(error);
+        // Move the focus to the first field with an error, else to the problem.
         setFocusId(firstInvalid(mapped) ?? 'form-error');
       },
     );
