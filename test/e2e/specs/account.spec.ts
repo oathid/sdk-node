@@ -33,8 +33,12 @@ const ACCOUNT = `${env.issuer}/account?client_id=${encodeURIComponent(env.client
 async function openAccount(page: Page, email: string, inbox: Inbox): Promise<void> {
   await page.goto(ACCOUNT);
   const heading = page.getByRole('heading', { level: 1, name: 'Your account' });
-  // A form with only hidden inputs has no size. Thus find a form that a person can see.
-  const settings = page.locator('oathid-account form[data-step]').filter({ visible: true }).first();
+  // A form of the steps settings and overview (SETTINGS_STEPS of the account element). A
+  // form with only hidden inputs has no size. Thus find a form that a person can see.
+  const settings = page
+    .locator('oathid-account form[data-step="settings"], oathid-account form[data-step="overview"]')
+    .filter({ visible: true })
+    .first();
   // The account page also has the section "Email address" and the field "New email
   // address". Thus find the field of the sign-in by its exact name.
   const signIn = page.getByRole('textbox', { name: ui.labels.identifier, exact: true });
