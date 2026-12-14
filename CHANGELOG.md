@@ -10,6 +10,33 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
+### Added
+
+- `@oathid/flow` has the functions `listDevices()` for `GET /v1/devices` (with `cursor`
+  and `limit`) and `revokeDevice(id)` for `DELETE /v1/devices/{device_id}`, and the types
+  `DeviceItem` and `DevicePage`. In browser mode, `revokeDevice()` sends the CSRF token of
+  the session.
+- The account page has the section "Known devices", after the sessions. Each device shows
+  its browser, its operating system, the date when OathID added it, and its last use. The
+  device of this browser has the label "This browser". A person can revoke each device.
+  The page shows a confirmation before it revokes the device of this browser. The session
+  stays, and this browser then uses the shared limits for the sign-in codes of the email
+  address. If the server has no device endpoints, the page shows no section.
+- In a browser without WebAuthn, the section "Passkeys" of the account page tells that
+  this browser cannot use passkeys. It also tells this if the person has no passkey.
+- `@oathid/elements` has the English default text of the server key
+  `button.use_other_method` ("Use a different method"). The server sends this key for the
+  button `action` = `back` of the step `recovery_code` (oathid/oathid#151). The key
+  `button.back` stays the key of the "Back" button of the UIs.
+
+### Fixed
+
+- After the revoke of a session on the account page, the session goes away from the list,
+  also if the list does not load again. The section then shows the result of the revoke
+  and the error of the list. "Show more" of the sessions does not operate during a revoke.
+
 ## [0.12.0] - 2026-12-14
 
 ### Added
@@ -183,7 +210,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/oathid/sdk-node/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/oathid/sdk-node/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/oathid/sdk-node/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/oathid/sdk-node/compare/v0.10.0...v0.11.0
