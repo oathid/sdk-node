@@ -34,6 +34,12 @@ export const labels = {
   /** The passkey button of the passkey_enroll step. Default text: "Add a passkey". */
   createPasskey: /(create|add|save) (a )?passkey/i,
   skipPasskey: /^(skip|not now|later|maybe later|skip for now)$/i,
+  /**
+   * The passkey_enroll step in a browser without the WebAuthn API (sdk-node#54). Default
+   * texts: "This browser cannot use passkeys. ..." and the skip button "Continue".
+   */
+  passkeyUnsupported: /cannot use passkeys/i,
+  skipPasskeyUnsupported: /^continue$/i,
   /** The buttons of the consent step. Server texts: "Allow" and "Deny". */
   acceptConsent: /^(allow|accept)$/i,
   denyConsent: /^(deny|cancel)$/i,
@@ -118,13 +124,25 @@ export async function enterTotpCode(page: Page, code: string): Promise<void> {
  */
 export async function answerConsent(page: Page, accept: boolean): Promise<void> {
   const acceptButton = page.getByRole('button', { name: labels.acceptConsent });
-  const skipButton = page.getByRole('button', { name: labels.skipPasskey });
+  const skipButton = passkeySkipButton(page);
   await expect(acceptButton.or(skipButton)).toBeVisible({ timeout: 30_000 });
   if (await skipButton.isVisible()) {
     await skipButton.click();
   }
   await expect(acceptButton).toBeVisible();
   await page.getByRole('button', { name: accept ? labels.acceptConsent : labels.denyConsent }).click();
+}
+
+/**
+ * The skip button of the passkey_enroll step. In a browser without the WebAuthn API, the
+ * step tells that the browser cannot use passkeys, and its skip button is "Continue". The
+ * form of the code step also has a "Continue" button. Thus that name applies only in the
+ * form with the text about the browser.
+ */
+function passkeySkipButton(page: Page): Locator {
+  return page
+    .getByRole('button', { name: labels.skipPasskey })
+    .or(page.locator('form').filter({ hasText: labels.passkeyUnsupported }).getByRole('button', { name: labels.skipPasskeyUnsupported }));
 }
 
 /** Waits for the first step of the sign_in flow. */
@@ -152,14 +170,14 @@ export async function signInWithEmailCode(page: Page, email: string, inbox: Inbo
  * authenticator answers the WebAuthn request.
  *
  * A browser without the WebAuthn API (the WebKit of Playwright on Linux)
- * shows the offer with the skip button only. Thus the test finds the offer
- * by its skip button.
+ * shows no create button. Thus the test finds the step by its skip button
+ * (see passkeySkipButton).
  */
 export async function answerPasskeyOffer(page: Page, create: boolean): Promise<boolean> {
   // After the code step, the page shows the offer, or it leaves the account
   // app for the redirect URI. Wait for the first of the two.
   const createButton = page.getByRole('button', { name: labels.createPasskey });
-  const skipButton = page.getByRole('button', { name: labels.skipPasskey });
+  const skipButton = passkeySkipButton(page);
   const accountOrigin = new URL(env.issuer).origin;
   const offer = skipButton.waitFor({ state: 'visible', timeout: 30_000 }).then(
     () => true,

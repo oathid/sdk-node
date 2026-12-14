@@ -268,7 +268,8 @@ test.describe('the recovery route', () => {
       },
     });
     await page.goto('/recovery?flow=flw_rec');
-    await page.getByRole('button', { name: 'Not now' }).click();
+    /* A browser without the WebAuthn API shows "Continue" in place of "Not now" (account.no-webauthn.spec.ts). */
+    await page.locator('button[value="skip"]').click();
     await page.waitForURL(`${ACCOUNT_URL}/recovered`);
     await expect(page.getByRole('heading', { name: 'The app' })).toBeVisible();
     expect(bodies).toEqual([{ step: 'passkey_enroll', values: { action: 'skip' } }]);
