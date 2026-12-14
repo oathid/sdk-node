@@ -26,13 +26,17 @@ x-oathid-env: &oathid-env
   OATHID_ADMIN_ADDR: ":8081"
   OATHID_DEV_ADMIN_KEY: ${OATHID_DEV_ADMIN_KEY:-oak_dev_local_only_0000000000000000}
   # The server reads X-Forwarded-For only from these peers: the three UI
-  # containers and the gateway of the network (172.30.57.1). The network of this
-  # stack sets their addresses. Caddy in the UI images writes the address of the
-  # client into the header. The requests of the test runner come from the
-  # gateway. For account-ui-behind-lb, the test runner is the load balancer, thus
-  # the server must also trust the gateway. A server before release 0.7.0
-  # ignores the variable, and reads X-Forwarded-For from each private peer.
-  OATHID_TRUSTED_PROXIES: 172.30.57.10/32,172.30.57.11/32,172.30.57.12/32,172.30.57.1/32
+  # containers and the test runner. The network of this stack sets the addresses
+  # of the UI containers. Caddy in the UI images writes the address of the client
+  # into the header. The requests of the test runner come from the gateway of the
+  # network (OATHID_RUNNER_ADDRESS, default 172.30.57.1).
+  #
+  # For account-ui-behind-lb, the test runner is the load balancer, thus the
+  # server must also trust the runner. The server has no published port: the
+  # runner gets to it only through the UI containers. A server before release
+  # 0.7.0 ignores the variable, and reads X-Forwarded-For from each private
+  # peer.
+  OATHID_TRUSTED_PROXIES: 172.30.57.10/32,172.30.57.11/32,172.30.57.12/32,${OATHID_RUNNER_ADDRESS:-172.30.57.1}/32
   # The fixed rate limits of the server (oathid/oathid issue #9) count the
   # requests of each client address. All requests of the gates and of the load
   # test come from one address, thus the test stack turns the limits off
@@ -129,15 +133,15 @@ services:
     restart: unless-stopped
 
   # A second account-ui, as behind a load balancer: OATHID_UI_TRUSTED_PROXIES
-  # trusts the gateway of the network. Thus Caddy keeps the X-Forwarded-For of
-  # the test runner, and appends the address of the runner. The gate
-  # test/e2e/specs/proxies.spec.ts uses it. The image comes from the service
-  # account-ui.
+  # trusts the test runner. Thus Caddy keeps the X-Forwarded-For of the runner,
+  # and appends the address of the runner. The gate
+  # test/e2e/specs/proxies.spec.ts uses it. The service account-ui builds the
+  # image, thus Compose does not pull it.
   account-ui-behind-lb:
     image: oathid-account-ui:dev
     environment:
       OATHID_PUBLIC_UPSTREAM: oathid:8080
-      OATHID_UI_TRUSTED_PROXIES: 172.30.57.1/32
+      OATHID_UI_TRUSTED_PROXIES: ${OATHID_RUNNER_ADDRESS:-172.30.57.1}/32
     networks:
       default:
         ipv4_address: 172.30.57.12
@@ -186,14 +190,14 @@ services:
       timeout: 3s
       retries: 20
 
-# The subnet and the gateway (172.30.57.1) do not change. Thus the addresses of
-# the UI containers and of the gateway in OATHID_TRUSTED_PROXIES stay correct.
+# The subnet does not change, thus the addresses of the UI containers in
+# OATHID_TRUSTED_PROXIES stay correct. Docker gives the first address of the
+# subnet (172.30.57.1) to the gateway, the address of the test runner.
 networks:
   default:
     ipam:
       config:
         - subnet: 172.30.57.0/24
-          gateway: 172.30.57.1
 
 volumes:
   postgres-data:

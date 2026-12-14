@@ -11,7 +11,7 @@
 #               listener of oathid (OATHID_ADMIN_UPSTREAM, default oathid:8081).
 #
 # Behind a load balancer, set OATHID_UI_TRUSTED_PROXIES in the two images (read
-# the README, section "Images").
+# the README, section "Behind a load balancer").
 #
 # The build context is the root of this repository. Give the target each time:
 #

@@ -179,7 +179,7 @@ The default values agree with the two stacks.
 | `OATHID_ISSUER` | `http://localhost:8000` |
 | `OATHID_ADMIN_URL` | `http://localhost:8001` |
 | `OATHID_BEHIND_LB_URL` | `http://localhost:8002`: the service `account-ui-behind-lb` of the test stack, an `account-ui` with `OATHID_UI_TRUSTED_PROXIES` |
-| `OATHID_RUNNER_ADDRESS` | `172.30.57.1`: the address of the test computer for the UI containers, the gateway of the network of the test stack |
+| `OATHID_RUNNER_ADDRESS` | `172.30.57.1`: the address of the test computer for the UI containers, the gateway of the network of the test stack. `deploy/compose.yaml` also reads this variable. If you change it, set it for `docker compose up` too. |
 | `OATHID_SAMPLE_URL` | `http://localhost:3001` |
 | `OATHID_MAILPIT_URL` | `http://localhost:8025` |
 | `OATHID_DEV_ADMIN_KEY` | `oak_dev_local_only_0000000000000000` |

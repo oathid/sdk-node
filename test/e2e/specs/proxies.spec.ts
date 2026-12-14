@@ -14,10 +14,16 @@ import { RISK_AUDIT_ACTION } from '../support/risk';
 //   The test runner is the load balancer: its requests come from the gateway of
 //   the network (env.runnerAddress). Caddy keeps X-Forwarded-For and appends the
 //   address of the runner.
+//
 // The server trusts the three UI containers and the gateway
-// (OATHID_TRUSTED_PROXIES). It takes the rightmost address that it does not trust.
-// A server before 0.7.0 ignores that variable. It takes the rightmost address
-// that is not private, thus the result is the same.
+// (OATHID_TRUSTED_PROXIES). It reads X-Forwarded-For from the right, and takes
+// the first address that it does not trust. If it trusts all the addresses, it
+// takes the leftmost address. Through account-ui, the header has only the
+// gateway, thus the server takes the gateway.
+//
+// A server before 0.7.0 ignores OATHID_TRUSTED_PROXIES. It takes the rightmost
+// address that is not private, or the leftmost address if all the addresses are
+// private. Thus the results of the two tests are the same.
 //
 // Each test sends one flow submit with a false client address in
 // X-Forwarded-For, and reads the address in the audit event of the risk
