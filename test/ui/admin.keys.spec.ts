@@ -508,7 +508,7 @@ test.describe('API keys', () => {
     await expect(alert).toContainText('The API key is not revoked.');
     await expect(alert).toContainText('an API key cannot revoke itself');
     await expect(alert).toContainText('conflict');
-    // The button keeps the focus during the request, thus Escape still applies.
+    // The button keeps the focus during the request, thus Escape cancels the confirmation.
     await expect(confirmButton).toBeFocused();
     await expectNoAxeViolations(page);
 
