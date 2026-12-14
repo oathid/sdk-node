@@ -176,6 +176,21 @@ the latency of each step in `baseline.json`, for each environment. The script se
 risk policy with very high thresholds (`load/risk-policy-load.json`), and restores the
 original policy after the run.
 
+| Step | Request |
+|---|---|
+| `start_flow` | `POST /v1/flows`: start a `sign_in` flow |
+| `read_flow` | `GET /v1/flows/{id}` |
+| `submit_identifier` | The `identifier` step of the `sign_in` flow, with a new address for each request |
+| `recovery_identifier` | The `identifier` step of the `recovery` flow, with a verified address. Each request sends an email code. |
+| `recovery_code` | The `code` step of the `recovery` flow, with the code from Mailpit |
+| `settings_start` | `POST /v1/flows`: start a `settings` flow with a session |
+| `settings_save_profile` | The `settings` step: the action `save_profile` with `traits.name` |
+| `settings_done` | The `settings` step: the action `done` |
+
+The script makes the persons of the `recovery` and `settings` steps with the Admin API,
+and reads their email codes in Mailpit (`OATHID_MAILPIT_URL`). If the server does not
+have the `recovery` or the `settings` flow, the script skips the steps of that flow.
+
 ```bash
 docker compose -f deploy/compose.yaml restart oathid
 ```
@@ -189,6 +204,10 @@ LOAD_RISK_POLICY_FILE=load/risk-policy-load.json yarn workspace @oathid/e2e load
 | `--mode=auto` (default) | Compares with the baseline of this environment. If there is no baseline for this environment, it records one. |
 | `--mode=record` | Writes the result to `baseline.json` |
 | `--mode=check` | Stops with an error if the p95 of a step is more than the baseline plus `LOAD_TOLERANCE` (default 25 %) |
+
+The check compares only the steps that the baseline of the environment has. A new step
+gets its value at the next record. Each mode stops with an error if less than 99 % of
+the requests of a step are successful.
 
 Set `LOAD_ENV` to the name of the environment. CI uses `ci-ubuntu-24.04`. Compare
 results only from the same environment.
