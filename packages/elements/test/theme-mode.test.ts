@@ -54,6 +54,7 @@ const value = (el: HTMLElement, name: string) => el.style.getPropertyValue(`--oa
 
 afterEach(() => {
   document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-oathid-theme');
   vi.unstubAllGlobals();
 });
 
@@ -81,6 +82,16 @@ describe('the theme of the tenant and the color scheme', () => {
     scheme.set(false);
     expect(value(el, 'color-primary')).toBe('#0b5fff');
     expect(value(el, 'radius')).toBe('8px');
+  });
+
+  it('applies the theme again when the page changes data-oathid-theme', async () => {
+    fakeScheme(false);
+    const el = await mount(theme);
+    expect(value(el, 'color-primary')).toBe('#0b5fff');
+    document.documentElement.setAttribute('data-oathid-theme', 'dark');
+    await vi.waitFor(() => expect(value(el, 'color-primary')).toBe('#8ab4ff'));
+    document.documentElement.setAttribute('data-oathid-theme', 'light');
+    await vi.waitFor(() => expect(value(el, 'color-primary')).toBe('#0b5fff'));
   });
 
   it('removes the light colors in the dark mode if the theme has no dark set', async () => {

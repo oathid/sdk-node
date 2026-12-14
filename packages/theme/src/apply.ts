@@ -109,10 +109,15 @@ export interface ApplyThemeOptions {
   mode?: ColorMode;
 }
 
+/* The properties that applyTheme set on each target. A new call removes the ones that it does not set again. */
+const applied = new WeakMap<HTMLElement, Set<string>>();
+
 /**
  * Apply the tokens of a theme as CSS custom properties for a color mode.
  * The default target is the document root. The function removes the color properties of
- * the theme that do not apply in the mode. Returns the names of the properties that it set.
+ * the theme that do not apply in the mode. It also removes the properties of an earlier
+ * call on the same target that do not apply in this call, for example the tokens of an
+ * earlier theme. Returns the names of the properties that it set.
  */
 export function applyTheme(
   theme: ThemeInput | null | undefined,
@@ -123,15 +128,21 @@ export function applyTheme(
     return [];
   }
   const properties = themeToCssProperties(theme, options.mode ?? colorMode(target));
-  const known = { ...tokensToCssProperties(theme?.tokens), ...tokensToCssProperties(theme?.tokens_dark) };
-  for (const name of Object.keys(known)) {
-    if (COLOR.test(name) && !(name in properties)) {
+  const stale = new Set(applied.get(target));
+  for (const name of Object.keys({ ...tokensToCssProperties(theme?.tokens), ...tokensToCssProperties(theme?.tokens_dark) })) {
+    if (COLOR.test(name)) {
+      stale.add(name);
+    }
+  }
+  for (const name of stale) {
+    if (!(name in properties)) {
       target.style.removeProperty(name);
     }
   }
   for (const [name, value] of Object.entries(properties)) {
     target.style.setProperty(name, value);
   }
+  applied.set(target, new Set(Object.keys(properties)));
   return Object.keys(properties);
 }
 

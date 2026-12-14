@@ -30,9 +30,11 @@ color tokens for the dark mode, with the same names as `tokens`.
 - The tokens that are not colors, for example the fonts and the radius, come from
   `tokens` in the two modes.
 
-`applyTheme` removes the color properties of the theme that do not apply in the mode. When
-the mode changes, call `applyTheme` again. The components of `@oathid/elements` do this
-automatically.
+`applyTheme` removes the color properties of the theme that do not apply in the mode. It
+also removes the properties of an earlier call on the same target that do not apply in the
+new call.
+When the mode changes, call `applyTheme` again. The components of `@oathid/elements` do
+this automatically.
 
 The Admin API refuses a theme if a color pair does not have the contrast of WCAG 2.2
 level AA. This rule applies to the light colors and to the dark colors.

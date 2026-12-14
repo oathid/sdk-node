@@ -99,6 +99,23 @@ describe('applyTheme', () => {
     });
   });
 
+  it('removes the properties of an earlier theme that the new theme does not have', () => {
+    const el = document.createElement('div');
+    applyTheme({ tokens: { radius: '8px' }, tokens_dark: { 'color-surface': '#1a1a2e' } }, el, { mode: 'dark' });
+    expect(el.style.getPropertyValue('--oathid-color-surface')).toBe('#1a1a2e');
+    expect(applyTheme({ tokens: { 'font-size': '1.125rem' } }, el, { mode: 'dark' })).toEqual(['--oathid-font-size']);
+    expect(el.style.getPropertyValue('--oathid-color-surface')).toBe('');
+    expect(el.style.getPropertyValue('--oathid-radius')).toBe('');
+    expect(el.style.getPropertyValue('--oathid-font-size')).toBe('1.125rem');
+  });
+
+  it('keeps the properties that a page set itself', () => {
+    const el = document.createElement('div');
+    el.style.setProperty('--oathid-color-text', '#222222');
+    applyTheme({ tokens: { radius: '8px' } }, el, { mode: 'dark' });
+    expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#222222');
+  });
+
   it.each([
     ['no dark set', undefined],
     ['a dark set of null', null],

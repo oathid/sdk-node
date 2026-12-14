@@ -340,8 +340,8 @@ if (hasErrors(flow)) {
   the system.
 - In the light mode, the components apply the colors of `tokens` of the theme. In the dark
   mode, they apply the colors of `tokens_dark`. If the theme has no `tokens_dark`, the dark
-  colors of OathID apply. When the color scheme of the system changes, the components
-  apply the theme again. The Admin API refuses a theme with too little contrast (WCAG 2.2
+  colors of OathID apply. When the color scheme of the system or the attribute
+  `data-oathid-theme` changes, the components apply the theme again. The Admin API refuses a theme with too little contrast (WCAG 2.2
   level AA). The form error of the admin app shows each color pair with too little
   contrast, with its contrast ratio and the minimum ratio.
 - Each text comes from a label key. The English default text is in `src/i18n.ts`. The

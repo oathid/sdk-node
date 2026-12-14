@@ -24,9 +24,11 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   not in the public transparency log. Thus a site without access to the internet can
   examine them. Read `docs/how-to/verify-signatures.md`.
 - `@oathid/theme` applies the dark colors of a tenant theme (`tokens_dark`) in the dark
-  mode. If the theme has no dark colors, the dark colors of OathID apply. The account app
-  applies the theme again when the color scheme of the system changes. The contract is
-  from oathid/oathid `9b6687f`.
+  mode. If the theme has no dark colors, the dark colors of OathID apply. Changed
+  behavior: without a mode, `applyTheme` uses the mode of the target (`colorMode`). Thus
+  the light colors of a theme do not apply in the dark mode. The components apply the
+  theme again when the color scheme of the system or `data-oathid-theme` changes. The
+  contract is from oathid/oathid `9b6687f`.
 - The admin app follows the light or dark mode of the system. When the Admin API refuses
   a theme with too little contrast, the form error shows each color pair with too little
   contrast, and its ratio.
