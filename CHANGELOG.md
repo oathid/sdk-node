@@ -10,6 +10,17 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+
+### Security
+
+- The images `account-ui` and `admin-ui` have the new variable `OATHID_UI_TRUSTED_PROXIES`:
+  the CIDR ranges of the load balancers in front of the image. Caddy keeps `X-Forwarded-For`
+  from these peers and appends the address of the peer. Thus behind a load balancer, the
+  server gets the address of each client, and one attacker cannot block the flow submits of
+  all clients. Also set the load balancer in `OATHID_TRUSTED_PROXIES` of the server. The
+  default value is empty, and Caddy then trusts no peer, as before.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added
@@ -146,7 +157,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/oathid/sdk-node/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/oathid/sdk-node/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/oathid/sdk-node/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/oathid/sdk-node/compare/v0.7.0...v0.8.0
