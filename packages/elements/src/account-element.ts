@@ -1,9 +1,22 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { ProblemError, ReauthenticationRequiredError, hasErrors, type ButtonNode, type Flow, type FlowNode, type SessionItem, type Step, type UnknownNode } from '@oathid/flow';
+import {
+  ProblemError,
+  ReauthenticationRequiredError,
+  hasErrors,
+  type ButtonNode,
+  type DeviceItem,
+  type Flow,
+  type FlowNode,
+  type Message,
+  type SessionItem,
+  type Step,
+  type TextNode,
+  type UnknownNode,
+} from '@oathid/flow';
 import { OathIDFlowElement } from './flow-element';
 import { DEFAULT_TEXTS, isTestLocale } from './i18n';
-import { stepBlocks, type StepBlock } from './render';
+import { nodeGroup, stepBlocks, type StepBlock } from './render';
 
 interface SectionMessage {
   text: string;
@@ -26,7 +39,10 @@ export const SETTINGS_STEPS: readonly string[] = ['settings', 'overview'];
 const ITEM_ACTIONS = new Set(['remove_credential', 'revoke_consent']);
 
 const SESSIONS_SECTION = 'sessions';
-/* The default and the maximum page size of GET /v1/sessions. */
+const DEVICES_SECTION = 'devices';
+/* The group of the passkeys in the settings step. */
+const PASSKEY_GROUP = 'passkey';
+/* The default and the maximum page size of GET /v1/sessions and GET /v1/devices. */
 const DEFAULT_PAGE = 50;
 const MAX_PAGE = 200;
 const EXPORT_SECTION = 'export';
@@ -85,16 +101,25 @@ export function describeUserAgent(userAgent: string | null | undefined): { brows
 }
 
 /**
- * `<oathid-account>`: the account page. It uses the `settings` flow and the session endpoints.
+ * `<oathid-account>`: the account page. It uses the `settings` flow, the session endpoints
+ * and the device endpoints.
  *
  * The step `settings` has nodes with a `group`. The generic renderer gives one form for
  * each group. This component puts each form into a section with an `h2`. It adds the
- * sessions section (`GET /v1/sessions`) and a link to the data export
- * (`GET /v1/session/export`). The other steps of the flow, for example the TOTP
- * enrollment, show as on the other screens.
+ * sessions section (`GET /v1/sessions`), the known devices (`GET /v1/devices`) and a link
+ * to the data export (`GET /v1/session/export`). The other steps of the flow, for example
+ * the TOTP enrollment, show as on the other screens.
  *
  * Each session that is not the current session has a "Revoke" button. The current
  * session has a "Sign out" button (`DELETE /v1/session`).
+ *
+ * Each known device has a "Revoke" button (`DELETE /v1/devices/{device_id}`). The page shows
+ * a confirmation before it revokes the device of this browser. That revocation removes
+ * the device cookie, but the session stays. If the server has no device endpoints (404),
+ * the page shows no devices section.
+ *
+ * In a browser without WebAuthn, the section of the passkeys tells that this browser cannot
+ * use passkeys, in place of the button "Add a passkey".
  *
  * Without a session, the server returns 401. The page then goes to the sign-in page
  * (attribute `sign-in-url`, default `/sign-in`) with `client_id` and the `return_to` of
@@ -112,6 +137,12 @@ export class OathIDAccountElement extends OathIDFlowElement {
     sessionsState: { state: true },
     sessionsMessage: { state: true },
     sessionAction: { state: true },
+    devices: { state: true },
+    devicesCursor: { state: true },
+    devicesState: { state: true },
+    devicesMessage: { state: true },
+    deviceAction: { state: true },
+    confirmDevice: { state: true },
     sectionNotice: { state: true },
     signInHref: { state: true },
     signedOut: { state: true },
@@ -130,6 +161,15 @@ export class OathIDAccountElement extends OathIDFlowElement {
   protected sessionsMessage: SectionMessage | null = null;
   /** The ID of the session of a revoke in progress. */
   protected sessionAction: string | null = null;
+  protected devices: DeviceItem[] = [];
+  protected devicesCursor: string | null = null;
+  /** `unavailable`: the server has no device endpoints. */
+  protected devicesState: 'idle' | 'loading' | 'ready' | 'error' | 'unavailable' = 'idle';
+  protected devicesMessage: SectionMessage | null = null;
+  /** The ID of the device of a revoke in progress. */
+  protected deviceAction: string | null = null;
+  /** The ID of the current device while the page shows the confirmation of its revoke. */
+  protected confirmDevice: string | null = null;
   /** A status text for the section of the last submit, if the server sent no message. */
   protected sectionNotice = '';
   /** The sign-in URL, when the server returned 401 or after the sign-out. */
@@ -137,6 +177,9 @@ export class OathIDAccountElement extends OathIDFlowElement {
   protected signedOut = false;
 
   private sessionsSeq = 0;
+  private devicesSeq = 0;
+  /* The control of a device item that gets the focus after the next render. */
+  private deviceFocus: { id: string; part: 'confirm' | 'revoke' } | undefined;
 
   constructor() {
     super();
@@ -166,6 +209,9 @@ export class OathIDAccountElement extends OathIDFlowElement {
     if (this.sessionsState === 'idle') {
       void this.loadSessions();
     }
+    if (this.devicesState === 'idle') {
+      void this.loadDevices();
+    }
     if (!this.exportChecked) {
       this.exportChecked = true;
       this.resumeExport();
@@ -190,6 +236,38 @@ export class OathIDAccountElement extends OathIDFlowElement {
       return;
     }
     super.handleError(error, duringLoad);
+  }
+
+  /**
+   * In a browser without WebAuthn, the renderer shows no button "Add a passkey". The section
+   * of the passkeys then tells that this browser cannot use passkeys, also if the person has
+   * no passkey.
+   */
+  protected override displayStep(step: Step): Step {
+    const shown = super.displayStep(step);
+    if (this.passkeySupported || !this.isSettingsStep(shown)) {
+      return shown;
+    }
+    const key = this.flowTextKey('info.passkey_unsupported');
+    return withPasskeyNotice(shown, PASSKEY_GROUP, {
+      key,
+      text: DEFAULT_TEXTS[key] ?? DEFAULT_TEXTS['info.passkey_unsupported']!,
+      type: 'info',
+    });
+  }
+
+  protected override applyFocus(): void {
+    const target = this.deviceFocus;
+    if (target) {
+      this.deviceFocus = undefined;
+      const item = Array.from(this.querySelectorAll<HTMLElement>('[data-device]')).find((el) => el.dataset.device === target.id);
+      const element = item?.querySelector<HTMLElement>(target.part === 'confirm' ? '.oathid-device-confirm-text' : 'button[data-action="revoke"]');
+      if (element) {
+        element.focus();
+        return;
+      }
+    }
+    super.applyFocus();
   }
 
   /** The URL of the sign-in page, with the client ID and the URL of this page as `return_to`. */
@@ -405,6 +483,115 @@ export class OathIDAccountElement extends OathIDFlowElement {
     this.focusSection = SESSIONS_SECTION;
   }
 
+  /**
+   * Read the first page of the known devices again, or the next page with `cursor`. With
+   * `limit`, the first page has that number of items, for example all the loaded items.
+   */
+  async loadDevices(cursor?: string, limit?: number): Promise<void> {
+    const seq = ++this.devicesSeq;
+    this.devicesState = 'loading';
+    try {
+      const page = await this.client.listDevices({ ...(cursor ? { cursor } : {}), ...(limit ? { limit } : {}) });
+      if (seq !== this.devicesSeq) {
+        return;
+      }
+      this.devices = cursor ? [...this.devices, ...page.data.filter((d) => !this.devices.some((o) => o.id === d.id))] : page.data;
+      this.devicesCursor = page.next_cursor;
+      this.devicesState = 'ready';
+    } catch (error) {
+      if (seq !== this.devicesSeq) {
+        return;
+      }
+      if (error instanceof ProblemError && error.status === 401) {
+        this.requireSignIn();
+        return;
+      }
+      if (error instanceof ProblemError && error.status === 404 && !cursor && !this.devices.length) {
+        /* A server without the known devices (oathid/oathid#142): the page shows no devices section. */
+        this.devicesState = 'unavailable';
+        return;
+      }
+      this.devicesState = 'error';
+      this.devicesMessage = { kind: 'alert', text: this.t('error.devices.load') };
+    }
+  }
+
+  private async loadMoreDevices(): Promise<void> {
+    if (!this.devicesCursor || this.devicesState === 'loading') {
+      return;
+    }
+    this.devicesMessage = null;
+    await this.loadDevices(this.devicesCursor);
+    if (!this.devicesCursor) {
+      /* The "Show more" button is gone. Keep the focus in the section. */
+      this.focusSection = DEVICES_SECTION;
+      this.requestUpdate();
+    }
+  }
+
+  private async retryDevices(): Promise<void> {
+    this.devicesMessage = null;
+    await this.loadDevices();
+    this.focusSection = DEVICES_SECTION;
+    this.requestUpdate();
+  }
+
+  /* The button "Revoke" of a device. For the device of this browser, show a confirmation first. */
+  private askRevokeDevice(device: DeviceItem): void {
+    if (this.deviceAction || this.busy) {
+      return;
+    }
+    if (!device.current) {
+      void this.revokeDevice(device);
+      return;
+    }
+    this.devicesMessage = null;
+    this.deviceFocus = { id: device.id, part: 'confirm' };
+    this.confirmDevice = device.id;
+  }
+
+  private cancelRevokeDevice(device: DeviceItem): void {
+    if (this.deviceAction) {
+      return;
+    }
+    this.deviceFocus = { id: device.id, part: 'revoke' };
+    this.confirmDevice = null;
+  }
+
+  /** Revoke a known device. The sessions stay. */
+  private async revokeDevice(device: DeviceItem): Promise<void> {
+    if (this.deviceAction || this.busy) {
+      return;
+    }
+    this.deviceAction = device.id;
+    this.devicesMessage = null;
+    let message: SectionMessage;
+    try {
+      await this.client.revokeDevice(device.id);
+      message = { kind: 'status', text: this.t(device.current ? 'status.device.revoked_current' : 'status.device.revoked') };
+    } catch (error) {
+      if (error instanceof ProblemError && error.status === 401) {
+        this.requireSignIn();
+        return;
+      }
+      message =
+        error instanceof ProblemError && error.status === 404
+          ? { kind: 'status', text: this.t('status.device.not_found') }
+          : { kind: 'alert', text: this.t('error.device.revoke') };
+    } finally {
+      this.deviceAction = null;
+      this.confirmDevice = null;
+    }
+    /* Read again all the items that the page showed, thus "Show more" stays in effect. */
+    const loaded = this.devices.length;
+    await this.loadDevices(undefined, loaded > DEFAULT_PAGE ? Math.min(loaded, MAX_PAGE) : undefined);
+    if (this.status !== 'ready') {
+      return;
+    }
+    this.devicesMessage = message;
+    this.focusSection = DEVICES_SECTION;
+  }
+
   protected override renderBody(): TemplateResult {
     if (this.status === 'ended' && this.signInHref) {
       const t = this.t;
@@ -423,7 +610,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
   protected override renderStep(step: Step): TemplateResult {
     if (this.isSettingsStep(step) && !stepBlocks(step).some((b) => b.group)) {
       /* A settings step without groups: the generic form, then the sessions and the export. */
-      return html`${super.renderStep(step)}${this.renderSessions()}${this.renderExport()}`;
+      return html`${super.renderStep(step)}${this.renderSessions()}${this.renderDevices()}${this.renderExport()}`;
     }
     return super.renderStep(step);
   }
@@ -432,7 +619,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     if (!this.isSettingsStep(step)) {
       return super.renderBlocks(step, blocks);
     }
-    /* The sessions and the data export come before the deletion, else at the end of the groups. */
+    /* The sessions, the devices and the data export come before the deletion, else at the end of the groups. */
     const marked = blocks.map((block) => (block.group ? { ...block, nodes: block.nodes.map(itemAction) } : block));
     const deleteAt = marked.findIndex((b) => b.group === 'delete');
     const at = deleteAt >= 0 ? deleteAt : Math.max(0, marked.map((b) => !!b.group).lastIndexOf(true) + 1);
@@ -447,7 +634,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
       return super.renderBlock(step, block);
     }
     if (block.group === '\u0000extra') {
-      return html`${this.renderSessions()}${this.renderExport()}`;
+      return html`${this.renderSessions()}${this.renderDevices()}${this.renderExport()}`;
     }
     if (!block.group) {
       /* The nodes without a group, for example the button "Done". */
@@ -467,6 +654,17 @@ export class OathIDAccountElement extends OathIDFlowElement {
     </section>`;
   }
 
+  /* The status or the error of a section, in a container that stays in the page. */
+  private renderSectionMessage(message: SectionMessage | null): TemplateResult {
+    return html`<div class="oathid-messages">
+      ${message
+        ? html`<p class="oathid-message ${message.kind === 'alert' ? 'oathid-message-error' : 'oathid-message-success'}" role=${message.kind}>
+            ${message.text}
+          </p>`
+        : nothing}
+    </div>`;
+  }
+
   private renderExport(): TemplateResult {
     const t = this.t;
     const headingId = `${this.idPrefix}-section-export`;
@@ -474,13 +672,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     return html`<section class="oathid-section" data-section=${EXPORT_SECTION} aria-labelledby=${headingId}>
       <h2 class="oathid-section-title" id=${headingId} tabindex="-1">${t('title.account.export')}</h2>
       <p class="oathid-text">${t('info.account.export')}</p>
-      <div class="oathid-messages">
-        ${message
-          ? html`<p class="oathid-message ${message.kind === 'alert' ? 'oathid-message-error' : 'oathid-message-success'}" role=${message.kind}>
-              ${message.text}
-            </p>`
-          : nothing}
-      </div>
+      ${this.renderSectionMessage(message)}
       <button
         type="button"
         class="oathid-button oathid-button-secondary"
@@ -498,16 +690,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     const message = this.sessionsMessage;
     return html`<section class="oathid-section" data-section=${SESSIONS_SECTION} aria-labelledby=${headingId}>
       <h2 class="oathid-section-title" id=${headingId} tabindex="-1">${t('title.account.sessions')}</h2>
-      <div class="oathid-messages">
-        ${message
-          ? html`<p
-              class="oathid-message ${message.kind === 'alert' ? 'oathid-message-error' : 'oathid-message-success'}"
-              role=${message.kind}
-            >
-              ${message.text}
-            </p>`
-          : nothing}
-      </div>
+      ${this.renderSectionMessage(message)}
       ${this.sessionsState === 'loading' && !this.sessions.length
         ? html`<p class="oathid-text" role="status">${t('status.sessions.loading')}</p>`
         : nothing}
@@ -574,6 +757,105 @@ export class OathIDAccountElement extends OathIDFlowElement {
     </li>`;
   }
 
+  private renderDevices(): TemplateResult | typeof nothing {
+    if (this.devicesState === 'unavailable') {
+      return nothing;
+    }
+    const t = this.t;
+    const headingId = `${this.idPrefix}-section-devices`;
+    return html`<section
+      class="oathid-section"
+      data-section=${DEVICES_SECTION}
+      data-state=${this.devicesState}
+      aria-labelledby=${headingId}
+    >
+      <h2 class="oathid-section-title" id=${headingId} tabindex="-1">${t('title.account.devices')}</h2>
+      <p class="oathid-text">${t('info.account.devices')}</p>
+      ${this.renderSectionMessage(this.devicesMessage)}
+      ${this.devicesState === 'loading' && !this.devices.length
+        ? html`<p class="oathid-text" role="status">${t('status.devices.loading')}</p>`
+        : nothing}
+      ${this.devicesState === 'ready' && !this.devices.length ? html`<p class="oathid-text">${t('text.devices.empty')}</p>` : nothing}
+      ${this.devices.length
+        ? html`<ul class="oathid-devices" aria-labelledby=${headingId}>
+            ${repeat(
+              this.devices,
+              (d) => d.id,
+              (d) => this.renderDevice(d),
+            )}
+          </ul>`
+        : nothing}
+      ${this.devicesState === 'error'
+        ? html`<button type="button" class="oathid-button oathid-button-secondary" @click=${() => void this.retryDevices()}>
+            ${t('button.try_again')}
+          </button>`
+        : nothing}
+      ${this.devicesCursor
+        ? html`<button
+            type="button"
+            class="oathid-button oathid-button-secondary"
+            aria-disabled=${this.devicesState === 'loading' ? 'true' : 'false'}
+            @click=${() => void this.loadMoreDevices()}
+          >
+            ${t('button.devices.more')}
+          </button>`
+        : nothing}
+    </section>`;
+  }
+
+  private renderDevice(device: DeviceItem): TemplateResult {
+    const t = this.t;
+    const id = `${this.idPrefix}-device-${device.id.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+    const disabled = this.deviceAction !== null || this.busy ? 'true' : 'false';
+    const confirming = device.current && this.confirmDevice === device.id;
+    return html`<li class="oathid-device" data-device=${device.id} aria-labelledby=${`${id}-name`}>
+      <p class="oathid-device-name" id=${`${id}-name`}>${this.deviceText(device.user_agent)}</p>
+      ${device.current ? html`<p class="oathid-badge">${t('label.device.current')}</p>` : nothing}
+      ${typeof device.created_at === 'string' && device.created_at
+        ? html`<p class="oathid-text">${t('label.device.added', { time: this.formatDate(device.created_at) })}</p>`
+        : nothing}
+      ${typeof device.last_used_at === 'string' && device.last_used_at
+        ? html`<p class="oathid-text">${t('label.device.last_used', { time: this.formatRelative(device.last_used_at) })}</p>`
+        : nothing}
+      ${confirming
+        ? html`<div
+            class="oathid-device-confirm"
+            role="group"
+            aria-labelledby=${`${id}-confirm`}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                this.cancelRevokeDevice(device);
+              }
+            }}
+          >
+            <p class="oathid-text oathid-device-confirm-text" id=${`${id}-confirm`} tabindex="-1">${t('info.device.revoke_current')}</p>
+            <button
+              type="button"
+              class="oathid-button oathid-button-primary"
+              data-action="confirm"
+              aria-disabled=${disabled}
+              @click=${() => void this.revokeDevice(device)}
+            >
+              ${t('button.device.revoke_current')}
+            </button>
+            <button type="button" class="oathid-button oathid-button-secondary" data-action="cancel" @click=${() => this.cancelRevokeDevice(device)}>
+              ${t('button.cancel')}
+            </button>
+          </div>`
+        : html`<button
+            type="button"
+            class="oathid-button oathid-button-secondary"
+            data-action="revoke"
+            aria-describedby=${`${id}-name`}
+            aria-disabled=${disabled}
+            @click=${() => this.askRevokeDevice(device)}
+          >
+            ${t('button.device.revoke')}
+          </button>`}
+    </li>`;
+  }
+
   private deviceText(userAgent: string | null | undefined): TemplateResult | string {
     const t = this.t;
     const { browser, os } = describeUserAgent(userAgent);
@@ -625,6 +907,26 @@ export class OathIDAccountElement extends OathIDFlowElement {
       return this.formatDate(iso);
     }
   }
+}
+
+/*
+ * Put the notice in place of the passkey nodes of a group. Without WebAuthn, the renderer
+ * shows no passkey button, thus the section tells that this browser cannot use passkeys.
+ */
+function withPasskeyNotice(step: Step, group: string, notice: Message): Step {
+  let placed = false;
+  const nodes = step.nodes.flatMap((node): Array<FlowNode | UnknownNode> => {
+    if (node.type !== 'passkey' || nodeGroup(node) !== group) {
+      return [node];
+    }
+    if (placed) {
+      return [];
+    }
+    placed = true;
+    const text: TextNode = { type: 'text', name: 'passkey_unsupported', group, text: notice };
+    return [text];
+  });
+  return placed ? { ...step, nodes } : step;
 }
 
 /* A remove or revoke button of a list item is a secondary action, if the server gives no variant. */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FlowClient, ProblemError, StepMismatchError, type Flow, type SessionItem, type Step } from '@oathid/flow';
+import { FlowClient, ProblemError, StepMismatchError, type DeviceItem, type Flow, type SessionItem, type Step } from '@oathid/flow';
 import '../src/index';
 import {
   collectValues,
@@ -55,6 +55,15 @@ const session = (id: string, extra: Partial<SessionItem> = {}): SessionItem => (
   amr: ['hwk', 'user'],
   acr: 'urn:oathid:aal2',
   device: { user_agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Gecko/20100101 Firefox/140.0', ip_address: '192.0.2.10' },
+  ...extra,
+});
+
+const device = (id: string, extra: Partial<DeviceItem> = {}): DeviceItem => ({
+  id,
+  current: false,
+  created_at: '2026-11-01T08:00:00Z',
+  last_used_at: '2026-12-01T08:00:00Z',
+  user_agent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
   ...extra,
 });
 
@@ -122,11 +131,13 @@ describe('user agent', () => {
   });
 });
 
-function fakeClient(options: { get?: () => Promise<Flow>; sessions?: SessionItem[] } = {}) {
+function fakeClient(options: { get?: () => Promise<Flow>; sessions?: SessionItem[]; devices?: DeviceItem[] | (() => Promise<never>) } = {}) {
   const client = new FlowClient({ fetch: async () => new Response('{}') });
   client.get = vi.fn(options.get ?? (async () => settingsFlow()));
   client.theme = vi.fn(async () => ({}));
   client.listSessions = vi.fn(async () => ({ data: options.sessions ?? [], next_cursor: null }));
+  const devices = options.devices;
+  client.listDevices = vi.fn(typeof devices === 'function' ? devices : async () => ({ data: devices ?? [], next_cursor: null }));
   return client;
 }
 
@@ -145,9 +156,9 @@ describe('<oathid-account>', () => {
     const el = await mount(fakeClient({ sessions: [session('ses_1', { current: true })] }));
     await vi.waitFor(() => expect(el.querySelector('.oathid-session')).not.toBeNull());
     const sections = Array.from(el.querySelectorAll<HTMLElement>('[data-section]')).map((s) => s.dataset.section);
-    expect(sections).toEqual(['group:profile', 'group:', 'group:email', 'group:passkey', 'sessions', 'export', 'group:delete', 'group:']);
+    expect(sections).toEqual(['group:profile', 'group:', 'group:email', 'group:passkey', 'sessions', 'devices', 'export', 'group:delete', 'group:']);
     const headings = Array.from(el.querySelectorAll('h2')).map((h) => h.textContent?.trim());
-    expect(headings).toEqual(['Profile', 'Email address', 'Passkeys', 'Sessions', 'Your data', 'Delete your account']);
+    expect(headings).toEqual(['Profile', 'Email address', 'Passkeys', 'Sessions', 'Known devices', 'Your data', 'Delete your account']);
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Your account');
     expect(el.querySelector('.oathid-session')?.textContent).toContain('Firefox on macOS');
     expect(el.querySelector('.oathid-session')?.textContent).toContain('This device');
@@ -260,5 +271,118 @@ describe('<oathid-flow> with groups', () => {
     await vi.waitFor(() => expect(el.querySelectorAll('form').length).toBe(6));
     expect(el.querySelectorAll('h2')).toHaveLength(0);
     expect(client.listSessions).not.toHaveBeenCalled();
+  });
+});
+
+describe('<oathid-account> known devices', () => {
+  const deviceButton = (el: Element, id: string, action: string) =>
+    el.querySelector<HTMLButtonElement>(`[data-device="${id}"] button[data-action="${action}"]`);
+
+  it('shows each device with its browser and system, and "This browser" for the current device', async () => {
+    const el = await mount(fakeClient({ devices: [device('dvc_1', { current: true }), device('dvc_2', { user_agent: null })] }));
+    await vi.waitFor(() => expect(el.querySelectorAll('[data-device]')).toHaveLength(2));
+    const [first, second] = Array.from(el.querySelectorAll<HTMLElement>('[data-device]'));
+    expect(first!.querySelector('.oathid-device-name')?.textContent?.trim()).toBe('Chrome on Android');
+    expect(first!.textContent).toContain('This browser');
+    expect(first!.textContent).toContain('Added: Nov 1, 2026');
+    expect(second!.querySelector('.oathid-device-name')?.textContent?.trim()).toBe('Unknown device');
+    expect(second!.textContent).not.toContain('This browser');
+    expect(deviceButton(el, 'dvc_2', 'revoke')?.getAttribute('aria-describedby')).toBe(second!.querySelector('.oathid-device-name')?.id);
+  });
+
+  it('revokes a different device at once, and reads the list again', async () => {
+    const client = fakeClient({ devices: [device('dvc_1', { current: true }), device('dvc_2')] });
+    const revoke = vi.fn(async (_id: string) => undefined);
+    client.revokeDevice = revoke;
+    const el = await mount(client);
+    await vi.waitFor(() => expect(deviceButton(el, 'dvc_2', 'revoke')).not.toBeNull());
+    deviceButton(el, 'dvc_2', 'revoke')!.click();
+    await vi.waitFor(() => expect(el.querySelector('[data-section="devices"] [role="status"]')?.textContent?.trim()).toBe('The device is revoked.'));
+    expect(revoke.mock.calls).toEqual([['dvc_2']]);
+    expect(client.listDevices).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for a confirmation before it revokes the device of this browser, and keeps the session', async () => {
+    const client = fakeClient({ devices: [device('dvc_1', { current: true })] });
+    const revoke = vi.fn(async (_id: string) => undefined);
+    const signOut = vi.fn(async () => undefined);
+    client.revokeDevice = revoke;
+    client.signOut = signOut;
+    const el = await mount(client);
+    await vi.waitFor(() => expect(deviceButton(el, 'dvc_1', 'revoke')).not.toBeNull());
+    deviceButton(el, 'dvc_1', 'revoke')!.click();
+    await vi.waitFor(() => expect(el.querySelector('.oathid-device-confirm-text')).not.toBeNull());
+    expect(document.activeElement).toBe(el.querySelector('.oathid-device-confirm-text'));
+    expect(el.querySelector('.oathid-device-confirm-text')?.textContent).toContain('You stay signed in.');
+    expect(revoke).not.toHaveBeenCalled();
+
+    deviceButton(el, 'dvc_1', 'cancel')!.click();
+    await vi.waitFor(() => expect(el.querySelector('.oathid-device-confirm-text')).toBeNull());
+    expect(document.activeElement).toBe(deviceButton(el, 'dvc_1', 'revoke'));
+
+    deviceButton(el, 'dvc_1', 'revoke')!.click();
+    await vi.waitFor(() => expect(deviceButton(el, 'dvc_1', 'confirm')).not.toBeNull());
+    deviceButton(el, 'dvc_1', 'confirm')!.click();
+    await vi.waitFor(() =>
+      expect(el.querySelector('[data-section="devices"] [role="status"]')?.textContent?.trim()).toBe(
+        'This browser is not a known device. You stay signed in.',
+      ),
+    );
+    expect(revoke.mock.calls).toEqual([['dvc_1']]);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('shows no devices section if the server has no device endpoints (404)', async () => {
+    const notFound = new ProblemError({ code: 'not_found', status: 404, title: 'Not found.' }, 404);
+    const el = await mount(fakeClient({ sessions: [session('ses_1', { current: true })], devices: async () => Promise.reject(notFound) }));
+    await vi.waitFor(() => expect(el.querySelector('.oathid-session')).not.toBeNull());
+    await vi.waitFor(() => expect(el.querySelector('[data-section="devices"]')).toBeNull());
+    expect(el.querySelector('[data-section="export"]')).not.toBeNull();
+  });
+
+  it('shows an alert and "Try again" if the list does not load', async () => {
+    const failed = new ProblemError({ code: 'internal', status: 500, title: 'Error.' }, 500);
+    const el = await mount(fakeClient({ devices: async () => Promise.reject(failed) }));
+    await vi.waitFor(() => expect(el.querySelector('[data-section="devices"] [role="alert"]')?.textContent?.trim()).toBe(
+      'The list of devices did not load. Try again.',
+    ));
+    expect(el.querySelector('[data-section="devices"] button')?.textContent?.trim()).toBe('Try again');
+  });
+});
+
+describe('<oathid-account> without WebAuthn', () => {
+  /* happy-dom has no WebAuthn API. */
+  const addPasskey = {
+    type: 'passkey',
+    name: 'passkey',
+    group: 'passkey',
+    ceremony: 'create',
+    mediation: 'optional',
+    label: { key: 'button.passkey_create', text: 'Add a passkey' },
+    options: { rp: { id: 'localhost', name: 'OathID' }, user: { id: 'dXNlcg', name: 'ada', displayName: 'Ada' }, challenge: 'Yw', pubKeyCredParams: [] },
+  } as unknown as Step['nodes'][number];
+  const notice = 'This browser cannot use passkeys. You can add a passkey on a different device.';
+
+  it('tells in the passkeys section that this browser cannot use passkeys, also without a passkey', async () => {
+    const nodes = settingsStep().nodes.filter((n) => n.group !== 'passkey');
+    const at = nodes.findIndex((n) => n.group === 'delete');
+    nodes.splice(at, 0, addPasskey);
+    const el = await mount(fakeClient({ get: async () => settingsFlow({ step: { name: 'settings', nodes, messages: [] } }) }));
+    await vi.waitFor(() => expect(el.querySelector('[data-section="group:passkey"]')).not.toBeNull());
+    const section = el.querySelector('[data-section="group:passkey"]')!;
+    expect(section.querySelector('h2')?.textContent?.trim()).toBe('Passkeys');
+    expect(section.querySelector('.oathid-text')?.textContent?.trim()).toBe(notice);
+    expect(section.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('keeps the passkeys and their "Remove" buttons, and puts the notice in place of "Add a passkey"', async () => {
+    const nodes = [...settingsStep().nodes];
+    nodes.splice(nodes.findIndex((n) => n.name === 'remove_credential') + 1, 0, addPasskey);
+    const el = await mount(fakeClient({ get: async () => settingsFlow({ step: { name: 'settings', nodes, messages: [] } }) }));
+    await vi.waitFor(() => expect(el.querySelector('[data-section="group:passkey"]')).not.toBeNull());
+    const section = el.querySelector('[data-section="group:passkey"]')!;
+    const texts = Array.from(section.querySelectorAll('.oathid-text')).map((p) => p.textContent?.trim());
+    expect(texts).toEqual(['MacBook, added on 1 Dec', notice]);
+    expect(Array.from(section.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(['Remove']);
   });
 });

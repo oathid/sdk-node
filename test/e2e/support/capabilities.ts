@@ -22,6 +22,7 @@ export type ServerFeature =
   | 'recovery'
   | 'settings'
   | 'sessions'
+  | 'devices'
   | 'account_deletion'
   | 'step_up'
   | 'consent'
@@ -33,6 +34,7 @@ const TITLES: Record<ServerFeature, string> = {
   recovery: 'the recovery flow (oathid/oathid#17)',
   settings: 'the settings flow (oathid/oathid#18, #20)',
   sessions: 'the session endpoints (oathid/oathid#22)',
+  devices: 'the known devices (oathid/oathid#142)',
   account_deletion: 'the account deletion and the data export (oathid/oathid#23)',
   step_up: 'the step_up flow and acr_values (oathid/oathid#19)',
   consent: 'the consent of a third-party client (oathid/oathid#24)',
@@ -68,6 +70,11 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
   async sessions() {
     const res = await new FlowClient().request('GET', '/v1/sessions');
     return res.status === 401 ? null : `GET /v1/sessions without a session gave ${summary(res)}, not 401`;
+  },
+  // A server without the known devices has no route: 404, not 401.
+  async devices() {
+    const res = await new FlowClient().request('GET', '/v1/devices');
+    return res.status === 401 ? null : `GET /v1/devices without a session gave ${summary(res)}, not 401`;
   },
   async account_deletion() {
     const res = await new FlowClient().request('GET', '/v1/session/export');
