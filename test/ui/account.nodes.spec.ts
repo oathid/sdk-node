@@ -140,10 +140,15 @@ test.describe('redirect node', () => {
 
   test('a start URL that is not safe gives no link', async ({ page }) => {
     const flow = signInWithProviders();
-    const nodes = flow.step.nodes.map((n) => (n.type === 'redirect' && (n as { provider?: string }).provider === 'saml' ? { ...n, url: 'http://evil.example.com/start' } : n));
-    await openScreen(page, { ...redirectScreen, mock: mockFlow({ ...flow, step: { ...flow.step, nodes } }), ready: async (p) => {
-      await expect(p.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
-    } });
+    const unsafe = (n: { type: string; provider?: unknown }) => n.type === 'redirect' && n.provider === 'saml';
+    const nodes = flow.step.nodes.map((n) => (unsafe(n) ? { ...n, url: 'http://evil.example.com/start' } : n));
+    await openScreen(page, {
+      ...redirectScreen,
+      mock: mockFlow({ ...flow, step: { ...flow.step, nodes } }),
+      ready: async (p) => {
+        await expect(p.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
+      },
+    });
     await expect(page.locator('a.oathid-redirect')).toHaveCount(1);
     await expect(page.getByText('Acme Corp')).toHaveCount(0);
   });
