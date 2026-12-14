@@ -247,9 +247,23 @@ export function sessionItems(count: number) {
   }));
 }
 
+/** A list of known devices (GET /v1/devices). The first is the device of this browser. */
+export function deviceItems(count: number) {
+  const agents = [ANDROID_CHROME, DESKTOP_FIREFOX, WINDOWS_EDGE, null];
+  return Array.from({ length: count }, (_, i) => ({
+    id: `dvc_${i + 1}`,
+    current: i === 0,
+    created_at: `2026-11-0${(i % 9) + 1}T08:00:00Z`,
+    last_used_at: `2026-12-0${(i % 9) + 1}T08:00:00Z`,
+    user_agent: agents[i % agents.length] ?? null,
+  }));
+}
+
 export interface Recorded {
   submits: Array<{ step: string; values: Record<string, unknown> }>;
   revoked: Array<{ id: string; csrf: string | null }>;
+  /** The DELETE requests of /v1/devices/{device_id}. */
+  revokedDevices: Array<{ id: string; csrf: string | null }>;
   signOuts: Array<{ csrf: string | null }>;
   starts: unknown[];
   exports: number;
@@ -263,6 +277,12 @@ export interface AccountMockOptions {
   sessions?: ReturnType<typeof sessionItems>;
   /** The page size of `GET /v1/sessions`. */
   pageSize?: number;
+  /** The known devices of `GET /v1/devices`. The default is three devices. */
+  devices?: ReturnType<typeof deviceItems>;
+  /** The page size of `GET /v1/devices`. */
+  devicePageSize?: number;
+  /** `GET /v1/devices` returns this status with a problem, for example 404 for a server without devices. */
+  devicesStatus?: number;
   /** `POST /v1/flows` returns 401 (no session). */
   unauthenticated?: boolean;
   /** `GET /v1/session/export` returns 403 `reauthentication_required` until a step_up flow completes. */
@@ -308,8 +328,10 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
   const state = options.state ?? defaultState();
   let sessions = options.sessions ?? sessionItems(3);
   const pageSize = options.pageSize ?? 20;
+  let devices = options.devices ?? deviceItems(3);
+  const devicePageSize = options.devicePageSize ?? 20;
   let current: unknown = options.flow ?? settingsFlow(state);
-  const recorded: Recorded = { submits: [], revoked: [], signOuts: [], starts: [], exports: 0 };
+  const recorded: Recorded = { submits: [], revoked: [], revokedDevices: [], signOuts: [], starts: [], exports: 0 };
   let steppedUp = !options.exportNeedsStepUp;
   let stepUpReturn: string | null = null;
 
@@ -400,6 +422,28 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
       return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'not_found', title: 'Not found.' }) });
     }
     sessions = sessions.filter((s) => s.id !== id);
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.route(/\/v1\/devices(\?.*)?$/, (route) => {
+    if (options.devicesStatus) {
+      const status = options.devicesStatus;
+      return route.fulfill({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code: 'not_found', title: 'Not found.' }) });
+    }
+    const url = new URL(route.request().url());
+    const start = Number(url.searchParams.get('cursor') ?? '0');
+    const size = Number(url.searchParams.get('limit') ?? devicePageSize);
+    const data = devices.slice(start, start + size);
+    const nextCursor = start + size < devices.length ? String(start + size) : null;
+    return route.fulfill(json({ data, next_cursor: nextCursor }));
+  });
+  /* As the server: an unknown or revoked device gives 404. */
+  await page.route(/\/v1\/devices\/[^/?]+$/, async (route: Route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+    recorded.revokedDevices.push({ id, csrf: await route.request().headerValue('x-oathid-csrf') });
+    if (!devices.some((d) => d.id === id)) {
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'not_found', title: 'Not found.' }) });
+    }
+    devices = devices.filter((d) => d.id !== id);
     return route.fulfill({ status: 204, body: '' });
   });
   await page.route(/\/v1\/session\/export$/, (route) => {

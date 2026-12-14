@@ -46,6 +46,8 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   /* The label keys of the recovery flow (Flow API, Preview 2). */
   'button.use_recovery_code': 'Use a recovery code',
   'field.recovery_code': 'Recovery code',
+  /* The button action=back of the step recovery_code (oathid/oathid#151). The UI key for its own "Back" button is button.back. */
+  'button.use_other_method': 'Use a different method',
   'info.recovery_passkey_offer': 'Your account is recovered. Add a passkey to sign in next time.',
   /* The label and message keys of the second factors, the recovery codes and step-up (Flow API, Preview 2). */
   'info.second_factor': 'Confirm the sign-in with a second method.',
@@ -194,6 +196,25 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'label.session.signed_in': 'Signed in: {time}',
   'label.session.last_used': 'Last used: {time}',
   'label.session.ip': 'IP address',
+  /* The known devices of the account page (GET /v1/devices). */
+  'title.account.devices': 'Known devices',
+  'info.account.devices':
+    'A known device is a browser where you signed in. Other browsers do not use its limits for sign-in codes. Thus you can sign in with a known device also during an attack on your email address. Revoke each device that you do not use.',
+  'status.devices.loading': 'The devices load.',
+  'text.devices.empty': 'No device is known.',
+  'error.devices.load': 'The list of devices did not load. Try again.',
+  'button.devices.more': 'Show more',
+  'button.device.revoke': 'Revoke',
+  'status.device.revoked': 'The device is revoked.',
+  'status.device.revoked_current': 'This browser is not a known device. You stay signed in.',
+  'status.device.not_found': 'The device was revoked before, or it expired.',
+  'error.device.revoke': 'The device is not revoked. Try again.',
+  'label.device.current': 'This browser',
+  'label.device.added': 'Added: {time}',
+  'label.device.last_used': 'Last used: {time}',
+  'info.device.revoke_current':
+    'Revoke the known device of this browser? You stay signed in. Until you sign in again, this browser uses the shared limits for the sign-in codes of your email address.',
+  'button.device.revoke_current': 'Revoke this browser',
   /* The authentication methods of a session (RFC 8176). */
   'amr.hwk': 'Passkey or security key',
   'amr.swk': 'Software key',

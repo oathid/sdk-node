@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ReauthenticationRequiredError, type FlowApi } from '../src/index';
 import type {
+  DeviceItem,
+  DevicePage,
   Flow,
   FlowNode,
   IdentityExport,
@@ -48,6 +50,8 @@ export const fromServer = {
   sessionCsrf: (v: FlowApi.Session): string | undefined => v.csrf_token,
   theme: (v: FlowApi.ThemeDocument): Theme => v,
   identityExport: (v: FlowApi.IdentityExport): IdentityExport => v,
+  deviceItem: (v: FlowApi.DeviceSummary): DeviceItem => v,
+  devicePage: (v: FlowApi.DeviceList): DevicePage => v,
 };
 
 export const toServer = {
@@ -74,11 +78,14 @@ export const preview2 = {
   messageContext: (v: NonNullable<FlowApi.Message['context']>): NonNullable<Message['context']> => v,
   /* The recovery and step_up flows give the result session. */
   sessionResult: (v: FlowApi.SessionResult): FlowResult => v,
+  /* The known devices (oathid/oathid#142): each member of the SDK type has the type of the server member. */
+  deviceItemBack: (v: DeviceItem): FlowApi.DeviceSummary => v,
+  devicePageBack: (v: DevicePage): FlowApi.DeviceList => v,
 };
 
 describe('contract with flow.yaml', () => {
   it('has the checks for the type checker', () => {
-    expect(Object.keys(fromServer)).toHaveLength(12);
+    expect(Object.keys(fromServer)).toHaveLength(14);
     expect(toServer.submit('identifier', { identifier: 'ada@example.com' })).toEqual({
       step: 'identifier',
       values: { identifier: 'ada@example.com' },

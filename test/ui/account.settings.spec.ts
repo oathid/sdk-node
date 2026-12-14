@@ -109,6 +109,7 @@ test.describe('account page', () => {
       'Recovery codes',
       'Apps with access',
       'Sessions',
+      'Known devices',
       'Your data',
       'Delete your account',
     ]);

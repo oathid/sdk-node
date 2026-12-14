@@ -8,12 +8,14 @@ import { authorize, client, discover } from '../support/oidc';
 import { addVirtualAuthenticator } from '../support/webauthn';
 
 // Gate: the account page (oathid/sdk-node#7). Each section of the page operates
-// against the server: profile, passkeys, sessions, consents and the deletion of
-// the account. A revocation of a session on the page ends that session. The
-// deletion signs the person out, and the identity does not exist after it.
+// against the server: profile, passkeys, sessions, known devices, consents and the
+// deletion of the account. A revocation of a session on the page ends that session.
+// A revocation of a known device stops the device cookie of that browser, and its
+// session stays (oathid/sdk-node#65). The deletion signs the person out, and the
+// identity does not exist after it.
 //
-// The settings flow, the session endpoints, the consent and the deletion are server
-// features of Preview 2. A test skips if the server of the stack does not have its
+// The settings flow, the session endpoints, the known devices, the consent and the
+// deletion are server features of Preview 2. A test skips if the server of the stack does not have its
 // feature (support/capabilities.ts).
 
 test.describe.configure({ mode: 'serial' });
@@ -152,6 +154,81 @@ test('sessions: a revocation on the page ends that session', async ({ page, brow
   expect(refresh).toBeInstanceOf(client.ResponseBodyError);
   expect((refresh as InstanceType<typeof client.ResponseBodyError>).error).toBe('invalid_grant');
   await other.close();
+});
+
+interface DeviceSummary {
+  id: string;
+  current: boolean;
+}
+
+/** The status and the items of GET /v1/devices in a browser context, with its cookies. */
+async function devicesOf(context: BrowserContext): Promise<{ status: number; data: DeviceSummary[] }> {
+  const res = await context.request.get(`${env.issuer}/v1/devices`, { headers: { Accept: 'application/json' } });
+  const data = res.ok() ? ((await res.json()) as { data: DeviceSummary[] }).data : [];
+  return { status: res.status(), data };
+}
+
+/** The device cookie of a browser context: `oathid_device`, with the prefix and the suffix of the tenant cookie rules. */
+async function deviceCookie(context: BrowserContext): Promise<string | undefined> {
+  return (await context.cookies(env.issuer)).find((c) => /oathid_device/.test(c.name))?.value;
+}
+
+test('devices: a revocation on the page stops the known device of a second browser, and its session stays', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await requireServerFeatures('devices');
+  // A new person: the list has only the devices of this test.
+  const email = uniqueEmail('account-dev');
+  const inbox = await Inbox.open(email);
+
+  // 1. This browser signs in. The page shows it as the current known device.
+  await openAccount(page, email, inbox);
+  const devices = section(page, 'devices');
+  const items = devices.getByRole('listitem');
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText('This browser');
+  expect((await devicesOf(context)).data.filter((d) => d.current)).toHaveLength(1);
+
+  // 2. A second browser signs in, and gets a second known device.
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  await openAccount(otherPage, email, inbox);
+  const second = (await devicesOf(other)).data.find((d) => d.current);
+  expect(second, 'the current device of the second browser').toBeTruthy();
+  expect(await deviceCookie(other), 'the device cookie of the second browser').toBeTruthy();
+
+  // 3. This browser revokes the device of the second browser on the page.
+  await openAccount(page, email, inbox);
+  await expect(items).toHaveCount(2);
+  const secondItem = devices.locator(`[data-device="${second!.id}"]`);
+  await expect(secondItem).not.toContainText('This browser');
+  await secondItem.getByRole('button', { name: 'Revoke' }).click();
+  await expect(devices.getByRole('status')).toContainText('The device is revoked.');
+  await expect(items).toHaveCount(1);
+  await expect(secondItem).toHaveCount(0);
+
+  // 4. The session of the second browser stays. Its device cookie is not a known device
+  // after the revocation: its list has no current device. The contract gives such a
+  // cookie the shared counters of the email address.
+  expect(await sessionStatus(other)).toBe(200);
+  const afterRevoke = await devicesOf(other);
+  expect(afterRevoke.status).toBe(200);
+  expect(afterRevoke.data.map((d) => d.id)).not.toContain(second!.id);
+  expect(afterRevoke.data.filter((d) => d.current)).toEqual([]);
+  await other.close();
+
+  // 5. This browser revokes its own device after the confirmation. The server removes the
+  // device cookie, and the session stays.
+  expect(await deviceCookie(context), 'the device cookie of this browser').toBeTruthy();
+  const current = items.filter({ hasText: 'This browser' });
+  await current.getByRole('button', { name: 'Revoke', exact: true }).click();
+  await current.getByRole('button', { name: 'Revoke this browser' }).click();
+  await expect(devices.getByRole('status')).toContainText('This browser is not a known device.');
+  await expect(items).toHaveCount(0);
+  expect(await deviceCookie(context)).toBeUndefined();
+  expect(await sessionStatus(context)).toBe(200);
 });
 
 test('deletion: the person is signed out, and the identity does not exist after it', async ({ page, context }) => {

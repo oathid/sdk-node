@@ -360,7 +360,7 @@ export function recoveryCodeStep() {
         messages: [],
       },
       { type: 'button', name: 'action', value: 'submit', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
-      { type: 'button', name: 'action', value: 'back', label: { key: 'button.back', text: 'Use a different method' }, messages: [] },
+      { type: 'button', name: 'action', value: 'back', label: { key: 'button.use_other_method', text: 'Use a different method' }, messages: [] },
     ],
     messages: [],
   });
@@ -606,7 +606,7 @@ export function recoveryCodeEntry() {
       messages: [],
     },
     { type: 'button', name: 'action', value: 'submit', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
-    { type: 'button', name: 'action', value: 'back', label: { key: 'button.back', text: 'Use a different method' }, messages: [] },
+    { type: 'button', name: 'action', value: 'back', label: { key: 'button.use_other_method', text: 'Use a different method' }, messages: [] },
   ]);
 }
 
