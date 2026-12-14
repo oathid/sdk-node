@@ -23,21 +23,30 @@ test.beforeAll(() => requireServerFeatures('settings'));
 
 const ACCOUNT = `${env.issuer}/account?client_id=${encodeURIComponent(env.clientId)}`;
 
-/** Opens the account page. Without a session, the page goes to the sign-in, and comes back after it. */
+/**
+ * Opens the account page. Without a session, the page goes to the sign-in, and comes back after it.
+ *
+ * The account page shows its h1 before the settings flow loads. Without a session, the page
+ * then goes to the sign-in page. Thus the h1 does not tell if the page has a session
+ * (oathid/sdk-node#78). Wait for a form of the settings flow or for the field of the sign-in.
+ */
 async function openAccount(page: Page, email: string, inbox: Inbox): Promise<void> {
   await page.goto(ACCOUNT);
   const heading = page.getByRole('heading', { level: 1, name: 'Your account' });
+  // A form with only hidden inputs has no size. Thus find a form that a person can see.
+  const settings = page.locator('oathid-account form[data-step]').filter({ visible: true }).first();
   // The account page also has the section "Email address" and the field "New email
   // address". Thus find the field of the sign-in by its exact name.
   const signIn = page.getByRole('textbox', { name: ui.labels.identifier, exact: true });
-  await expect(heading.or(signIn)).toBeVisible();
+  await expect(settings.or(signIn)).toBeVisible();
   if (await signIn.isVisible()) {
     await ui.signInWithEmailCode(page, email, inbox);
     await ui.answerPasskeyOffer(page, false);
+    await page.waitForURL(/\/account\?/);
   }
-  await page.waitForURL(/\/account\?/);
   await expect(heading).toBeVisible();
-  await expect(page.locator('[data-section="sessions"]').getByText('The sessions load.')).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await expect(section(page, 'sessions').getByText('The sessions load.')).toHaveCount(0);
 }
 
 function section(page: Page, key: string) {
