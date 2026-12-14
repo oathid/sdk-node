@@ -43,6 +43,7 @@ const SESSIONS_SECTION = 'sessions';
 const DEVICES_SECTION = 'devices';
 /* The group of the passkeys in the settings step. */
 const PASSKEY_GROUP = 'passkey';
+const SECURITY_KEY_GROUP = 'security_key';
 /* The default and the maximum page size of GET /v1/sessions and GET /v1/devices. */
 const DEFAULT_PAGE = 50;
 const MAX_PAGE = 200;
@@ -240,9 +241,10 @@ export class OathIDAccountElement extends OathIDFlowElement {
   }
 
   /**
-   * In a browser without WebAuthn, the renderer shows no button "Add a passkey". The section
-   * of the passkeys then tells that this browser cannot use passkeys, also if the person has
-   * no passkey.
+   * In a browser without WebAuthn, the renderer shows no button "Add a passkey" and no button
+   * "Add a security key". The section of the passkeys then tells that this browser cannot use
+   * passkeys, and the section of the security keys tells that it cannot use security keys,
+   * also if the person has none.
    */
   protected override displayStep(step: Step): Step {
     const shown = super.displayStep(step);
@@ -250,12 +252,13 @@ export class OathIDAccountElement extends OathIDFlowElement {
       return shown;
     }
     const key = this.flowTextKey('info.passkey_unsupported');
-    /* In a settings step without groups, the passkey nodes have no group. */
-    return withPasskeyNotice(shown, stepGroups(shown).length ? PASSKEY_GROUP : '', {
-      key,
-      text: DEFAULT_TEXTS[key] ?? DEFAULT_TEXTS['info.passkey_unsupported']!,
-      type: 'info',
-    });
+    const notice = (k: string, fallback: string): Message => ({ key: k, text: DEFAULT_TEXTS[k] ?? DEFAULT_TEXTS[fallback]!, type: 'info' });
+    /* In a settings step without groups, the passkey nodes have no group: one notice for all. */
+    if (!stepGroups(shown).length) {
+      return withPasskeyNotice(shown, '', notice(key, 'info.passkey_unsupported'));
+    }
+    const passkeys = withPasskeyNotice(shown, PASSKEY_GROUP, notice(key, 'info.passkey_unsupported'));
+    return withPasskeyNotice(passkeys, SECURITY_KEY_GROUP, notice('info.security_key_unsupported', 'info.security_key_unsupported'));
   }
 
   protected override applyFocus(): void {
@@ -948,7 +951,7 @@ function withPasskeyNotice(step: Step, group: string, notice: Message): Step {
       return messages;
     }
     placed = true;
-    return [{ type: 'text', name: 'passkey_unsupported', ...inGroup, text: notice } satisfies TextNode, ...messages];
+    return [{ type: 'text', name: `${group || 'passkey'}_unsupported`, ...inGroup, text: notice } satisfies TextNode, ...messages];
   });
   return placed ? { ...step, nodes } : step;
 }
