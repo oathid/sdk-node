@@ -110,7 +110,12 @@ export async function answerPasskeyOffer(page: Page, create: boolean): Promise<b
  * button.
  */
 export async function signInWithPasskey(page: Page): Promise<void> {
-  await expectSignInScreen(page);
+  // The autofill request can complete before the test sees the field. Then the
+  // browser is back in the app before expectSignInScreen() looks. Thus wait
+  // for the sign-in screen or for the signed-in page of the app (#signed-in).
+  const signedIn = page.locator('#signed-in');
+  await expect(page.getByLabel(labels.identifier).or(signedIn)).toBeVisible({ timeout: 15_000 });
+  if (await signedIn.isVisible()) return;
   const accountOrigin = new URL(env.issuer).origin;
   const leftAccount = page.waitForURL((url) => url.origin !== accountOrigin, { timeout: 45_000 });
   const enabledButton = page
