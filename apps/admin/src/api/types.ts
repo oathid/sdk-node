@@ -405,3 +405,127 @@ export interface WebhookWithSecret extends Webhook {
 export interface WebhookTestResult extends ApiObject {
   event_id: string;
 }
+
+// Connections and identity imports (oathid/sdk-node#15). A connection is an upstream
+// provider for social sign-in, OIDC or SAML 2.0. An identity import is a job that makes
+// identities from an NDJSON file.
+
+export const CONNECTION_TYPES = ['oidc', 'oauth2', 'saml'] as const;
+export type ConnectionType = (typeof CONNECTION_TYPES)[number];
+export const CONNECTION_PRESETS = ['google', 'apple', 'microsoft', 'facebook', 'github'] as const;
+/** A preset gives the values of a known provider. Null for a generic connection. */
+export type ConnectionPreset = (typeof CONNECTION_PRESETS)[number] | null;
+
+/** SAML 2.0 only. The connection has `idp_metadata_url` or `idp_metadata_xml`. */
+export interface ConnectionSaml {
+  idp_metadata_url?: string;
+  idp_metadata_xml?: string;
+  entity_id?: string;
+}
+
+/** The preset `apple` only. The private key is write only. */
+export interface ConnectionAppleWrite {
+  team_id?: string;
+  key_id?: string;
+  private_key?: string;
+}
+
+/** The members of a connection that a create or an update sends. */
+export interface ConnectionWrite {
+  name?: string;
+  enabled?: boolean;
+  trust_email_verified?: boolean;
+  client_id?: string;
+  /** Write only. A read gives `client_secret_set`. */
+  client_secret?: string;
+  issuer?: string;
+  authorization_endpoint?: string;
+  token_endpoint?: string;
+  userinfo_endpoint?: string;
+  scopes?: string[];
+  mapping?: Record<string, string>;
+  saml?: ConnectionSaml;
+  apple?: ConnectionAppleWrite;
+}
+
+export interface ConnectionCreate extends ConnectionWrite {
+  type: ConnectionType;
+  preset?: ConnectionPreset;
+  name: string;
+  enabled: boolean;
+}
+
+/**
+ * The body of a connection update: a JSON Merge Patch (RFC 7396) of ConnectionWrite. A null
+ * value removes the member. A patch without `client_secret` or `apple.private_key` keeps the
+ * stored value.
+ */
+export interface ConnectionPatch {
+  name?: string;
+  enabled?: boolean;
+  trust_email_verified?: boolean;
+  client_id?: string | null;
+  client_secret?: string;
+  issuer?: string | null;
+  authorization_endpoint?: string | null;
+  token_endpoint?: string | null;
+  userinfo_endpoint?: string | null;
+  scopes?: string[] | null;
+  mapping?: Record<string, string | null> | null;
+  saml?: { idp_metadata_url?: string | null; idp_metadata_xml?: string | null; entity_id?: string | null } | null;
+  apple?: { team_id?: string | null; key_id?: string | null; private_key?: string } | null;
+}
+
+/** A connection. The API never sends the client secret or the private key. */
+export interface Connection extends ApiObject {
+  id: string;
+  type: ConnectionType;
+  preset: ConnectionPreset;
+  name: string;
+  enabled: boolean;
+  trust_email_verified: boolean;
+  client_id?: string;
+  client_secret_set: boolean;
+  issuer?: string;
+  authorization_endpoint?: string;
+  token_endpoint?: string;
+  userinfo_endpoint?: string;
+  scopes?: string[];
+  mapping?: Record<string, string>;
+  saml?: ConnectionSaml;
+  apple?: { team_id?: string; key_id?: string; private_key_set?: boolean; [extra: string]: unknown };
+  /** The redirect URI of the connection at the provider. */
+  callback_url: string;
+  /** The type `saml` only. The service provider metadata of OathID for the connection. */
+  saml_metadata_url?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export const IDENTITY_IMPORT_STATES = ['queued', 'running', 'completed', 'failed'] as const;
+export type IdentityImportState = (typeof IDENTITY_IMPORT_STATES)[number];
+
+/** One line with an error. It contains no value from the file. */
+export interface IdentityImportError extends ApiObject {
+  /** The line number in the file. The first line is 1. */
+  line: number;
+  code: string;
+  /** The JSON Pointer of the field with the error, for example "/identifiers/0/value". */
+  field?: string;
+}
+
+/** An identity import job. */
+export interface IdentityImport extends ApiObject {
+  id: string;
+  state: IdentityImportState;
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  /** The first errors of the job. */
+  errors: IdentityImportError[];
+  /** True if the job has more errors than the list. */
+  errors_truncated: boolean;
+  created_at: string;
+  completed_at: string | null;
+}

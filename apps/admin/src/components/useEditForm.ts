@@ -8,11 +8,11 @@ interface EditFormOptions<V, T> {
   initial: Tagged<T>;
   /** Make the form values of a version of the resource. */
   toValues: (data: T) => V;
-  /** The field ids in the order of the form. */
-  fields: readonly (keyof V & string)[];
+  /** The field ids in the order of the form. A form whose fields change gives a function of the values. */
+  fields: readonly (keyof V & string)[] | ((values: V) => readonly (keyof V & string)[]);
   validate: (values: V) => Partial<Record<keyof V & string, string>>;
-  /** Map JSON Pointer paths (without the first slash) to field ids. */
-  pointers: Record<string, keyof V & string>;
+  /** Map JSON Pointer paths (without the first slash) to field ids. A form whose fields change gives a function of the values. */
+  pointers: Record<string, keyof V & string> | ((values: V) => Record<string, keyof V & string>);
   /** Send the update. `base` is the version that the form edits, with its ETag for If-Match. */
   submit: (values: V, base: Tagged<T>) => Promise<Tagged<T>>;
   /** Load the current version of the resource, after a 412 response. */
@@ -77,7 +77,9 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
     }
   }, [focusId]);
 
-  const firstInvalid = (found: Partial<Record<string, string>>) => fields.find((f) => found[f]);
+  const fieldsOf = (current: V) => (typeof fields === 'function' ? fields(current) : fields);
+  const pointersOf = (current: V) => (typeof pointers === 'function' ? pointers(current) : pointers);
+  const firstInvalid = (found: Partial<Record<string, string>>) => fieldsOf(values).find((f) => found[f]);
 
   function clearProblems(): void {
     setErrors({});
@@ -128,7 +130,7 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
           setFocusId(CONFLICT_ALERT_ID);
           return;
         }
-        const { fields: mapped, unmatched: rest } = mapProblem(error, pointers);
+        const { fields: mapped, unmatched: rest } = mapProblem(error, pointersOf(values));
         setErrors(mapped);
         setUnmatched(rest);
         setApiError(error);
@@ -150,7 +152,7 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
         setConflict(null);
         setStatus(t('edit.reloaded'));
         onVersion(next);
-        setFocusId(fields[0] ?? null);
+        setFocusId(fieldsOf(toValues(next.data))[0] ?? null);
       },
       (err: unknown) => {
         setReloading(false);

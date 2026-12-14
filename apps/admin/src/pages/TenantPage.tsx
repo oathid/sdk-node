@@ -66,6 +66,13 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
               <li>
                 <a href={routeHref({ name: 'webhooks', tenantId })}>{t('nav.webhooks')}</a>
               </li>
+              {/* Connections and identity imports (oathid/sdk-node#15). */}
+              <li>
+                <a href={routeHref({ name: 'connections', tenantId })}>{t('nav.connections')}</a>
+              </li>
+              <li>
+                <a href={routeHref({ name: 'identity-imports', tenantId })}>{t('nav.identityImports')}</a>
+              </li>
             </ul>
           </section>
           <OtherFields fields={unknownFields(tenant, KNOWN)} />

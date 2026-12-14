@@ -32,6 +32,13 @@ import { ThemesPage } from './pages/ThemesPage';
 import { WebhookNewPage } from './pages/WebhookNewPage';
 import { WebhookPage } from './pages/WebhookPage';
 import { WebhooksPage } from './pages/WebhooksPage';
+// Connections and identity imports (oathid/sdk-node#15).
+import { ConnectionNewPage } from './pages/ConnectionNewPage';
+import { ConnectionPage } from './pages/ConnectionPage';
+import { ConnectionsPage } from './pages/ConnectionsPage';
+import { IdentityImportNewPage } from './pages/IdentityImportNewPage';
+import { IdentityImportPage } from './pages/IdentityImportPage';
+import { IdentityImportsPage } from './pages/IdentityImportsPage';
 
 
 function Page({ route }: { route: Route }) {
@@ -87,6 +94,19 @@ function Page({ route }: { route: Route }) {
       return <WebhookNewPage tenantId={route.tenantId} />;
     case 'webhook':
       return <WebhookPage tenantId={route.tenantId} webhookId={route.webhookId} />;
+    // Connections and identity imports (oathid/sdk-node#15).
+    case 'connections':
+      return <ConnectionsPage tenantId={route.tenantId} />;
+    case 'connection-new':
+      return <ConnectionNewPage tenantId={route.tenantId} />;
+    case 'connection':
+      return <ConnectionPage tenantId={route.tenantId} connectionId={route.connectionId} />;
+    case 'identity-imports':
+      return <IdentityImportsPage tenantId={route.tenantId} />;
+    case 'identity-import-new':
+      return <IdentityImportNewPage tenantId={route.tenantId} />;
+    case 'identity-import':
+      return <IdentityImportPage tenantId={route.tenantId} importId={route.importId} />;
     default:
       return <NotFoundPage />;
   }
