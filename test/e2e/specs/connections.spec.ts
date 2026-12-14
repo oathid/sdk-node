@@ -18,10 +18,12 @@ import { env } from '../support/env';
 // Connections are a server feature of Preview 3. The gate skips if the server of the
 // stack does not have them (support/capabilities.ts). The project "quickstart" runs this
 // file before quickstart.spec.ts, with one worker. The test removes the connection at
-// the end, thus the other gates do not see the redirect node.
+// the end, thus the other gates do not see the redirect node. It also removes the
+// connections of earlier runs that stopped before their end.
 
 const PROVIDER = 'https://upstream.example';
 const CLIENT_ID = 'oathid-e2e';
+const NAME_PREFIX = 'E2E provider ';
 
 interface Connection {
   id: string;
@@ -31,14 +33,25 @@ interface Connection {
 
 let connection: Connection | undefined;
 
+/** Removes the connections of earlier runs that stopped before their end. */
+async function removeOldConnections(tenantId: string): Promise<void> {
+  const list = await admin<{ data: Connection[] }>(`/tenants/${tenantId}/connections?limit=200`);
+  if (list.status !== 200) throw new Error(`GET connections: HTTP ${list.status}`);
+  for (const old of list.body.data.filter((c) => c.name.startsWith(NAME_PREFIX))) {
+    await admin(`/tenants/${tenantId}/connections/${old.id}`, { method: 'DELETE' });
+  }
+}
+
 test.beforeAll(async () => {
   await requireServerFeatures('connections');
-  const res = await admin<Connection>(`/tenants/${await devTenantId()}/connections`, {
+  const tenantId = await devTenantId();
+  await removeOldConnections(tenantId);
+  const res = await admin<Connection>(`/tenants/${tenantId}/connections`, {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify({
       type: 'oauth2',
-      name: `E2E provider ${env.runId}`,
+      name: `${NAME_PREFIX}${env.runId}`,
       enabled: true,
       client_id: CLIENT_ID,
       authorization_endpoint: `${PROVIDER}/authorize`,

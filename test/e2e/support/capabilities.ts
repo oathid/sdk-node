@@ -15,6 +15,9 @@ import { FlowClient, type ApiResponse } from './flow-api';
 //   not set  A gate runs if the server has the feature, and skips if not.
 //   1        Each gate runs. A gate does not pass if the server does not have its feature.
 //   0        Each gate of a Preview 2 server feature skips.
+//
+// OATHID_E2E_PREVIEW3 does the same for the server features of Preview 3
+// (PREVIEW3_FEATURES). Thus OATHID_E2E_PREVIEW2=1 stays correct for a Preview 2 server.
 
 const AAL2 = 'urn:oathid:aal2';
 
@@ -119,32 +122,48 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
   // route. It gives 404, and the body can be a text that is not JSON.
   async connections() {
     const path = `/tenants/${await devTenantId()}/connections?limit=1`;
-    const res = await admin<{ data?: unknown }>(path).catch(() => undefined);
-    return res?.status === 200 && Array.isArray(res.body?.data)
+    let res: Awaited<ReturnType<typeof admin<{ data?: unknown }>>>;
+    try {
+      res = await admin<{ data?: unknown }>(path);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return `GET /admin/v1/tenants/{tenant_id}/connections gave a body that is not JSON (${error.message}), not 200 with a list`;
+    }
+    return res.status === 200 && Array.isArray(res.body?.data)
       ? null
-      : `GET /admin/v1/tenants/{tenant_id}/connections gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}, not 200 with a list`;
+      : `GET /admin/v1/tenants/{tenant_id}/connections gave HTTP ${res.status}, not 200 with a list`;
   },
 };
 
 const results = new Map<ServerFeature, Promise<string | null>>();
 
-function preview2Mode(): 'probe' | 'all' | 'none' {
-  const value = (process.env.OATHID_E2E_PREVIEW2 ?? '').trim();
+/** The server features of Preview 3. OATHID_E2E_PREVIEW3 changes their probes. */
+const PREVIEW3_FEATURES: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['connections']);
+
+/** The variable that changes the probe of a feature. Without a feature: OATHID_E2E_PREVIEW2. */
+function switchName(feature?: ServerFeature): string {
+  return feature && PREVIEW3_FEATURES.has(feature) ? 'OATHID_E2E_PREVIEW3' : 'OATHID_E2E_PREVIEW2';
+}
+
+function previewMode(feature?: ServerFeature): 'probe' | 'all' | 'none' {
+  const value = (process.env[switchName(feature)] ?? '').trim();
   if (value === '') return 'probe';
   return value === '0' ? 'none' : 'all';
 }
 
-/** Skips the test or the group when OATHID_E2E_PREVIEW2=0. */
-function skipIfDisabled(): void {
-  test.skip(preview2Mode() === 'none', 'OATHID_E2E_PREVIEW2=0 skips the gates of the Preview 2 server features.');
+/** Skips the test or the group when the variable of the feature is 0. */
+function skipIfDisabled(feature?: ServerFeature): void {
+  const name = switchName(feature);
+  const release = name === 'OATHID_E2E_PREVIEW3' ? 'Preview 3' : 'Preview 2';
+  test.skip(previewMode(feature) === 'none', `${name}=0 skips the gates of the ${release} server features.`);
 }
 
-/** Applies the result of a probe: skip (no OATHID_E2E_PREVIEW2) or an error (OATHID_E2E_PREVIEW2=1). */
+/** Applies the result of a probe: skip (variable not set) or an error (variable = 1). */
 function apply(feature: ServerFeature, missing: string | null): void {
   if (missing === null) return;
   const text = `The server has no ${TITLES[feature]}: ${missing}.`;
-  if (preview2Mode() === 'all') {
-    throw new Error(`OATHID_E2E_PREVIEW2=1, but the feature is missing. ${text}`);
+  if (previewMode(feature) === 'all') {
+    throw new Error(`${switchName(feature)}=1, but the feature is missing. ${text}`);
   }
   test.skip(true, `${text} The gate runs when the server image of the stack has the feature.`);
 }
@@ -155,8 +174,9 @@ function apply(feature: ServerFeature, missing: string | null): void {
  * Each process asks the server one time for each feature.
  */
 export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, 'consent'>>): Promise<void> {
-  skipIfDisabled();
+  if (!features.length) skipIfDisabled();
   for (const feature of features) {
+    skipIfDisabled(feature);
     let result = results.get(feature);
     if (!result) {
       result = PROBES[feature]();

@@ -52,6 +52,10 @@ Set `OATHID_E2E_PREVIEW2=1` for a server that must have all features, for exampl
 server of a Preview 2 release. Then a gate does not pass if the server does not have its
 feature.
 
+The probes of the Preview 3 features obey `OATHID_E2E_PREVIEW3`, not `OATHID_E2E_PREVIEW2`.
+Thus a Preview 2 server with `OATHID_E2E_PREVIEW2=1` passes. Set `OATHID_E2E_PREVIEW3=1` for a
+server that must have the Preview 3 features.
+
 ## Browsers
 
 The gates that use the browser engine run in Chromium, Firefox and WebKit (record 0023).
@@ -234,6 +238,7 @@ The default values agree with the two stacks.
 | `OATHID_REDIRECT_URI` | `http://localhost:3001/callback` |
 | `OATHID_COMPOSE_FILE` | `deploy/compose.yaml` of this repository. The trace gate reads the server log through it. |
 | `OATHID_E2E_PREVIEW2` | Not set: a gate of a Preview 2 server feature runs if the server has the feature, and skips if not. `1`: each of these gates runs, and it does not pass if the server does not have the feature. `0`: each of these gates skips. Read "Server features of Preview 2". |
+| `OATHID_E2E_PREVIEW3` | The same as `OATHID_E2E_PREVIEW2`, for the server features of Preview 3 (the rows with "Preview 3" in "Server features of Preview 2"). |
 | `OATHID_BROWSER_CHANNEL` | Not set: the Chromium of Playwright. `chrome`: Google Chrome. It has no effect on Firefox and WebKit. |
 | `OATHID_BROWSERS` | `chromium firefox webkit`: the browsers of the gates |
 | `OATHID_E2E_OUTPUT` | Not set. A name, for example `firefox`, puts the results and the report of the run in `test-results/<name>` and `playwright-report/<name>`. |

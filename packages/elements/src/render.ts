@@ -381,15 +381,25 @@ function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult 
 }
 
 /**
- * The text of a redirect node. A node without a label gets the text `button.connection`
- * with the name of a provider preset, or else the text `button.connection_default`.
+ * The text of a redirect node: the label with the name of the connection in `context.name`.
+ * If the label has no name, a translation cannot show the name. Then the renderer uses the
+ * name of a provider preset, else the English text of the server. A node without a label
+ * and without a preset gets the text `button.connection_default`.
  */
 function redirectText(node: RedirectNode, provider: string | undefined, ctx: RenderContext): string {
-  if (node.label) {
-    return ctx.t(node.label);
+  const label = node.label;
+  const name = label?.context?.name;
+  if (label && typeof name === 'string' && name) {
+    return ctx.t(label);
   }
-  const name = provider ? PROVIDER_NAMES.get(provider) : undefined;
-  return name ? ctx.t('button.connection', { name }) : ctx.t('button.connection_default');
+  const preset = provider ? PROVIDER_NAMES.get(provider) : undefined;
+  if (preset) {
+    return ctx.t(label ?? 'button.connection', { ...label?.context, name: preset });
+  }
+  if (typeof label?.text === 'string' && label.text) {
+    return label.text;
+  }
+  return ctx.t('button.connection_default');
 }
 
 /*

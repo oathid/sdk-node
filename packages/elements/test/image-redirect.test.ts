@@ -226,6 +226,22 @@ describe('redirect node', () => {
     }
   });
 
+  it('puts the name of a preset into a translation if the label has no name', () => {
+    const t = createTranslator({ lang: 'de', translations: { de: { 'button.connection': 'Weiter mit {name}' } } });
+    const label = { key: 'button.connection', text: 'Continue with Google' };
+    const link = renderStep([redirectNode({ label })], ctx({ t })).querySelector('a')!;
+    expect(link.textContent!.trim()).toBe('Weiter mit Google');
+  });
+
+  it('shows the server text, and not a placeholder, if the label has no name and the provider is not a preset', () => {
+    const t = createTranslator({ lang: 'de', translations: { de: { 'button.connection': 'Weiter mit {name}' } } });
+    const label = { key: 'button.connection', text: 'Continue with Acme Corp' };
+    const link = renderStep([redirectNode({ provider: 'saml', label })], ctx({ t })).querySelector('a')!;
+    expect(link.textContent!.trim()).toBe('Continue with Acme Corp');
+    const noText = renderStep([redirectNode({ provider: 'saml', label: { key: 'button.connection' } })], ctx({ t })).querySelector('a')!;
+    expect(noText.textContent!.trim()).toBe('Continue with single sign-on');
+  });
+
   it('uses a default text if the label is missing and the provider is not a preset', () => {
     for (const provider of ['oidc', 'oauth2', 'saml', 'linkedin', 'constructor', '']) {
       const link = renderStep([redirectNode({ provider, label: undefined })]).querySelector('a')!;
