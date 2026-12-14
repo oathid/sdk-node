@@ -10,6 +10,14 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-14
+
+### Fixed
+
+- In a browser without WebAuthn, the section "Security keys" of the account page tells
+  that this browser cannot use security keys (key `info.security_key_unsupported`). Before,
+  the section hid its button "Add a security key" and showed nothing in its place.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added
@@ -210,7 +218,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/oathid/sdk-node/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/oathid/sdk-node/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/oathid/sdk-node/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/oathid/sdk-node/compare/v0.11.0...v0.11.1
