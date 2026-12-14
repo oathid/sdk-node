@@ -6,6 +6,7 @@ import type { ApiKey } from '../api/types';
 import { ButtonLink, Data, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { Confirm } from '../components/Confirm';
 import { PagedTable, type Column } from '../components/DataTable';
+import { usePermissions } from '../components/Permitted';
 import { formatTime } from '../format';
 import { t } from '../i18n';
 import { hasAllTenants, revokeButtonId, roleLabel } from '../keys';
@@ -26,6 +27,7 @@ function TenantList({ apiKey }: { apiKey: ApiKey }) {
 
 export function ApiKeysPage() {
   usePageTitle(t('apiKeys.title'));
+  const { can } = usePermissions();
   const list = usePagedList<ApiKey>((cursor, signal) => keysApi.listApiKeys({ limit: PAGE_SIZE, cursor }, signal), []);
   // The keys that this page revoked, with the time of the revocation. The list keeps the
   // pages that it loaded, and shows these keys as revoked.
@@ -95,7 +97,10 @@ export function ApiKeysPage() {
         return time ? t('apiKeys.revokedAt', { time: formatTime(time) }) : t('apiKeys.active');
       },
     },
-    {
+  ];
+  // The column of the revocation, only if the role can revoke a key.
+  if (can('revokeApiKey')) {
+    columns.push({
       header: t('col.actions'),
       cell: (k) =>
         revokedAt(k) ? null : (
@@ -109,8 +114,8 @@ export function ApiKeysPage() {
             {t('apiKeys.revoke')}
           </button>
         ),
-    },
-  ];
+    });
+  }
 
   return (
     <>

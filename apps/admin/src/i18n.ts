@@ -19,10 +19,6 @@ const en: Record<string, string> = {
   // The API key of the session and its role (oathid/sdk-node#16)
   'principal.key': 'API key',
   'principal.roleLabel': 'Role',
-  'principal.role.owner': 'Owner',
-  'principal.role.tenantAdmin': 'Tenant admin',
-  'principal.role.supportAgent': 'Support agent',
-  'principal.role.auditor': 'Auditor',
   'principal.title': 'Signing in',
   'principal.loading': 'Loading the role of the API key.',
   'principal.error': 'Cannot load the role of the API key.',

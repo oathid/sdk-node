@@ -40,47 +40,86 @@ interface Expected {
   /** listTenants: the start page lists the tenants. Else it shows a form for a tenant ID. */
   listTenants: boolean;
   createTenant: boolean;
+  /** The links of the navigation on the start page. */
+  startNav: string[];
   /** The links of the navigation on a page of the tenant. */
   nav: string[];
   /** The links of "Manage this tenant" on the tenant page, or null if the role cannot open the tenant page. */
   manage: string[] | null;
   createClient: boolean;
   createIdentity: boolean;
+  /** The schemas and the signing keys: null if the role cannot open them, else the permitted changes. */
+  keys: { createSchema: boolean; rotateKeys: boolean } | null;
+  /** The list of the API keys: the owner only. */
+  apiKeys: boolean;
   /** The pages that the role cannot open. */
   noAccess: string[];
 }
 
-const ALL_NAV = ['Tenants', 'Overview', 'Clients', 'Identities', 'Audit events'];
-const MANAGE = ['Clients', 'Identities', 'Audit events'];
+const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys'];
+const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys'];
+const NO_API_KEYS = ['#/api-keys', '#/api-keys/new'];
 
 const EXPECTED: Record<Role, Expected> = {
-  owner: { listTenants: true, createTenant: true, nav: ALL_NAV, manage: MANAGE, createClient: true, createIdentity: true, noAccess: [] },
-  tenant_admin: {
+  owner: {
     listTenants: true,
-    createTenant: false,
-    nav: ALL_NAV,
+    createTenant: true,
+    startNav: ['Tenants', 'API keys'],
+    nav: ['Tenants', 'API keys', ...TENANT_NAV],
     manage: MANAGE,
     createClient: true,
     createIdentity: true,
-    noAccess: ['#/tenants/new'],
+    keys: { createSchema: true, rotateKeys: true },
+    apiKeys: true,
+    noAccess: [],
+  },
+  tenant_admin: {
+    listTenants: true,
+    createTenant: false,
+    startNav: ['Tenants'],
+    nav: ['Tenants', ...TENANT_NAV],
+    manage: MANAGE,
+    createClient: true,
+    createIdentity: true,
+    keys: { createSchema: true, rotateKeys: true },
+    apiKeys: false,
+    noAccess: ['#/tenants/new', ...NO_API_KEYS],
   },
   support_agent: {
     listTenants: false,
     createTenant: false,
+    startNav: ['Tenants'],
     nav: ['Tenants', 'Identities', 'Audit events'],
     manage: null,
     createClient: false,
     createIdentity: false,
-    noAccess: ['#/tenants/new', T, `${T}/clients`, `${T}/clients/new`, `${T}/clients/cli_web01`, `${T}/identities/new`],
+    keys: null,
+    apiKeys: false,
+    noAccess: [
+      '#/tenants/new',
+      T,
+      `${T}/clients`,
+      `${T}/clients/new`,
+      `${T}/clients/cli_web01`,
+      `${T}/identities/new`,
+      `${T}/schemas`,
+      `${T}/schemas/new`,
+      `${T}/schemas/sch_default`,
+      `${T}/keys`,
+      ...NO_API_KEYS,
+    ],
   },
   auditor: {
     listTenants: true,
     createTenant: false,
-    nav: ALL_NAV,
+    startNav: ['Tenants'],
+    nav: ['Tenants', ...TENANT_NAV],
     manage: MANAGE,
     createClient: false,
     createIdentity: false,
-    noAccess: ['#/tenants/new', `${T}/clients/new`, `${T}/identities/new`],
+    keys: { createSchema: false, rotateKeys: false },
+    apiKeys: false,
+    noAccess: ['#/tenants/new', `${T}/clients/new`, `${T}/identities/new`, `${T}/schemas/new`, ...NO_API_KEYS],
   },
 };
 
@@ -120,7 +159,7 @@ test.describe('the actions of each role', () => {
       await go(page, '#/tenants');
       await expect(h1(page, 'Tenants')).toBeVisible();
       await expectHeader(page, principal(role).name, ROLE_LABELS[role]);
-      await expect(nav.getByRole('link')).toHaveText(['Tenants']);
+      await expect(nav.getByRole('link')).toHaveText(expected.startNav);
       if (expected.listTenants) {
         await expect(main.getByRole('table', { name: 'Tenants' }).getByRole('link', { name: 'Acme Corp' })).toBeVisible();
       } else {
@@ -155,6 +194,26 @@ test.describe('the actions of each role', () => {
         await go(page, `${T}/clients`);
         await expect(main.getByRole('link', { name: 'Acme web shop' })).toBeVisible();
         await expect(main.getByRole('link', { name: 'Create client' })).toHaveCount(expected.createClient ? 1 : 0);
+      }
+
+      // The schemas and the signing keys, if the role can open them.
+      if (expected.keys) {
+        await go(page, `${T}/schemas`);
+        await expect(main.getByRole('link', { name: 'Default' })).toBeVisible();
+        await expect(main.getByRole('link', { name: 'Create schema' })).toHaveCount(expected.keys.createSchema ? 1 : 0);
+        await go(page, `${T}/schemas/sch_default`);
+        await expect(main.getByRole('link', { name: 'Create a new schema' })).toHaveCount(expected.keys.createSchema ? 1 : 0);
+        await go(page, `${T}/keys`);
+        await expect(page.getByRole('table', { name: 'Signing keys' })).toBeVisible();
+        await expect(main.getByRole('button', { name: 'Rotate keys' })).toHaveCount(expected.keys.rotateKeys ? 1 : 0);
+        await expect(main.getByRole('heading', { name: 'Key rotation' })).toHaveCount(expected.keys.rotateKeys ? 1 : 0);
+      }
+
+      // The API keys: the owner only.
+      if (expected.apiKeys) {
+        await go(page, '#/api-keys');
+        await expect(main.getByRole('link', { name: 'Create API key' })).toBeVisible();
+        await expect(main.getByRole('button', { name: /^Revoke/ })).toHaveCount(1);
       }
 
       expect(refused(requests), 'requests that the role cannot do').toEqual([]);

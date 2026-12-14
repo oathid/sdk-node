@@ -25,15 +25,24 @@ const ROUTES: Route[] = [
   { name: 'identity-new', tenantId: TENANT },
   { name: 'identity', tenantId: TENANT, identityId: 'idn_1' },
   { name: 'audit-events', tenantId: TENANT },
+  { name: 'schemas', tenantId: TENANT },
+  { name: 'schema-new', tenantId: TENANT },
+  { name: 'schema', tenantId: TENANT, schemaId: 'sch_default' },
+  { name: 'signing-keys', tenantId: TENANT },
+  { name: 'api-keys' },
+  { name: 'api-key-new' },
   { name: 'not-found' },
 ];
 
 /* The pages that each role can open: x-oathid-roles of admin.yaml, read by hand from the contract. */
 const OPEN: Record<string, Route['name'][]> = {
-  owner: ['sign-in', 'tenants', 'tenant-new', 'tenant', 'clients', 'client-new', 'client', 'identities', 'identity-new', 'identity', 'audit-events', 'not-found'],
-  tenant_admin: ['sign-in', 'tenants', 'tenant', 'clients', 'client-new', 'client', 'identities', 'identity-new', 'identity', 'audit-events', 'not-found'],
+  owner: ROUTES.map((route) => route.name),
+  tenant_admin: [
+    'sign-in', 'tenants', 'tenant', 'clients', 'client-new', 'client', 'identities', 'identity-new', 'identity', 'audit-events',
+    'schemas', 'schema-new', 'schema', 'signing-keys', 'not-found',
+  ],
   support_agent: ['sign-in', 'tenants', 'identities', 'identity', 'audit-events', 'not-found'],
-  auditor: ['sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'not-found'],
+  auditor: ['sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'schemas', 'schema', 'signing-keys', 'not-found'],
 };
 
 describe('the generated roles table', () => {

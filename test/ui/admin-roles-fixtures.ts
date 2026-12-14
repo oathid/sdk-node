@@ -139,6 +139,23 @@ const auditEvents = [
   },
 ];
 
+const schemas = [
+  {
+    id: 'sch_default',
+    name: 'Default',
+    schema: { type: 'object', properties: { email: { type: 'string', format: 'email' } }, required: ['email'] },
+    created_at: now,
+  },
+];
+
+const signingKeys = [
+  { kid: 'kid_rs_current', alg: 'RS256', state: 'current', created_at: now, activated_at: now, public_jwk: { kty: 'RSA', kid: 'kid_rs_current' } },
+];
+
+const apiKeys = [
+  { id: 'key_01JOWNER', name: 'Bootstrap owner', role: 'owner', tenant_ids: [], created_at: now, last_used_at: now, revoked_at: null },
+];
+
 export function problem(status: number, title: string, code: string) {
   return { type: `https://docs.oathid.dev/errors/${code}`, title, status, code, trace_id: `trc_${code}_9b1c` };
 }
@@ -207,11 +224,14 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
     record(200);
     if (method !== 'GET') return fulfill(route, 405, problem(405, 'The method is not allowed.', 'method_not_allowed'));
     if (path === '/tenants') return fulfill(route, 200, list(tenants));
+    if (path === '/api-keys') return fulfill(route, 200, list(apiKeys));
     const tenant = tenants.find((t) => t.id === tenantId);
     if (!tenant) return fulfill(route, 404, problem(404, 'The tenant does not exist.', 'not_found'));
     if (!collection) return fulfill(route, 200, tenant);
     if (collection === 'clients') return fulfill(route, 200, itemId ? clients[0] : list(clients));
     if (collection === 'audit-events') return fulfill(route, 200, list(auditEvents));
+    if (collection === 'schemas') return fulfill(route, 200, itemId ? schemas[0] : list(schemas));
+    if (collection === 'keys') return fulfill(route, 200, list(signingKeys));
     if (collection === 'identities' && !itemId) return fulfill(route, 200, list(identities));
     if (collection === 'identities' && sub === 'credentials') return fulfill(route, 200, list(credentials));
     if (collection === 'identities' && sub === 'sessions') return fulfill(route, 200, list(sessions));
