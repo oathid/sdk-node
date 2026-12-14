@@ -1,7 +1,7 @@
 # @oathid/elements
 
-Lit web components for the OathID screens: sign-in, registration, verification and
-errors. The components use only the Flow API, through `@oathid/flow`.
+Lit web components for the OathID screens: sign-in, registration, verification,
+account recovery and errors. The components use only the Flow API, through `@oathid/flow`.
 
 ## Example
 
@@ -22,6 +22,16 @@ errors. The components use only the Flow API, through `@oathid/flow`.
 - The `redirect` node shows a link to an upstream provider, with the name of the
   provider. The URL must be an `https` URL, or an `http` URL on `localhost` or
   `127.0.0.1`. The renderer does not show a node with a different URL.
+- The components are `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,
+  `<oathid-verification>`, `<oathid-recovery>` and `<oathid-error-screen>`.
+- `<oathid-recovery>` shows the steps of the `recovery` flow. Without a flow ID and with
+  `auto-start`, it starts a `recovery` flow with `client-id` and `return-to`.
+- The attribute `recovery-href` of `<oathid-sign-in>` and `<oathid-error-screen>` sets the
+  link to the account recovery. The sign-in screen adds the client, the return URL and the
+  locale of its flow to the link. Without the attribute, the screens show no link to the
+  recovery.
+- Each error state gives at least one next action: try again, start again, go back, or
+  start the recovery.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client sets CSS custom properties with the prefix `--oathid-`.
