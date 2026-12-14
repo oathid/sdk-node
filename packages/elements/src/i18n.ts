@@ -46,6 +46,8 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   /* The label keys of the recovery flow (Flow API, Preview 2). */
   'button.use_recovery_code': 'Use a recovery code',
   'field.recovery_code': 'Recovery code',
+  /* The button action=back of the step recovery_code (oathid/oathid#151). The UI key for its own "Back" button is button.back. */
+  'button.use_other_method': 'Use a different method',
   'info.recovery_passkey_offer': 'Your account is recovered. Add a passkey to sign in next time.',
   /* The label and message keys of the second factors, the recovery codes and step-up (Flow API, Preview 2). */
   'info.second_factor': 'Confirm the sign-in with a second method.',

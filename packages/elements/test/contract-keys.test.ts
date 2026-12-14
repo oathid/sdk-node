@@ -10,7 +10,6 @@ import { DEFAULT_TEXTS } from '../src/i18n';
  */
 const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'button.accept': 'Allow',
-  'button.back': 'Use a different method',
   'button.back_to_app': 'Back to the app',
   'button.cancel': 'Cancel',
   'button.change_email': 'Change the email address',
@@ -34,6 +33,8 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'button.skip': 'Not now',
   'button.totp_add': 'Add an authenticator app',
   'button.use_recovery_code': 'Use a recovery code',
+  /* The button action=back of the step recovery_code (oathid/oathid#151). */
+  'button.use_other_method': 'Use a different method',
   'error.acr_unavailable':
     'You cannot confirm the sign-in at the level that the app asks for. Add a passkey or an authenticator app in your account settings.',
   'error.code_expired': 'The code expired. Ask for a new code.',
@@ -91,10 +92,7 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
  * Keys whose default text is different from the server text, with the cause. The placeholders must
  * stay the same.
  */
-const DIFFERENT_TEXTS: Readonly<Record<string, string>> = {
-  /* The UI also uses this key for its own "Back" button. The server text is for the recovery_code step. */
-  'button.back': 'Back',
-};
+const DIFFERENT_TEXTS: Readonly<Record<string, string>> = {};
 
 function placeholders(text: string): string[] {
   return [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -116,6 +114,12 @@ describe('the default texts of the contract keys', () => {
     for (const [key, text] of Object.entries(CONTRACT_TEXTS)) {
       expect(DEFAULT_TEXTS[key], key).toBe(DIFFERENT_TEXTS[key] ?? text);
     }
+  });
+
+  it('keep button.back as the key of the "Back" button of the UI, not of the recovery_code step', () => {
+    expect(CONTRACT_TEXTS['button.back']).toBeUndefined();
+    expect(DEFAULT_TEXTS['button.back']).toBe('Back');
+    expect(DEFAULT_TEXTS['button.use_other_method']).toBe('Use a different method');
   });
 
   it('include the wait before a new code, with the value in minutes', () => {
