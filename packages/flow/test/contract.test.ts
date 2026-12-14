@@ -6,10 +6,12 @@ import type {
   Flow,
   FlowNode,
   IdentityExport,
+  InputNode,
   Label,
   PasskeyCreationOptionsJSON,
   PasskeyRequestOptionsJSON,
   FlowResult,
+  RedirectNode,
   Message,
   Problem,
   Session,
@@ -81,6 +83,16 @@ export const preview2 = {
   /* The known devices (oathid/oathid#142): each member of the SDK type has the type of the server member. */
   deviceItemBack: (v: DeviceItem): FlowApi.DeviceSummary => v,
   devicePageBack: (v: DevicePage): FlowApi.DeviceList => v,
+};
+
+/* Preview 3, part A: the members of the SDK types have the types of the server members. */
+export const preview3 = {
+  /* The hint of an input node, for example `hint.password_length`. */
+  inputHint: (v: FlowApi.InputNode['hint']): InputNode['hint'] => v,
+  /* The redirect node: the server node, its provider and its connection ID. */
+  redirect: (v: FlowApi.RedirectNode): RedirectNode => v,
+  redirectProvider: (v: FlowApi.RedirectNode['provider']): RedirectNode['provider'] => v,
+  redirectValue: (v: RedirectNode['value']): FlowApi.RedirectNode['value'] => v,
 };
 
 describe('contract with flow.yaml', () => {

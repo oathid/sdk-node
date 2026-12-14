@@ -22,10 +22,11 @@ const imageNode = (extra: Record<string, unknown> = {}) => ({
 
 const redirectNode = (extra: Record<string, unknown> = {}) => ({
   type: 'redirect',
-  name: 'upstream',
-  url: 'https://login.example.com/t/dev/v1/flows/flw_1/upstream/google',
-  provider: { id: 'google', name: 'Google' },
-  label: { key: 'button.redirect', text: 'Continue with Google', context: { provider: 'Google' } },
+  name: 'connection',
+  value: 'con_google',
+  url: 'https://login.example.com/t/dev/v1/flows/flw_1/connections/con_google',
+  provider: 'google',
+  label: { key: 'button.connection', text: 'Continue with Google', context: { name: 'Google' } },
   messages: [],
   ...extra,
 });
@@ -140,20 +141,20 @@ describe('image node', () => {
 describe('redirect node', () => {
   it('renders a link to the provider with the name of the provider', () => {
     const link = renderStep([redirectNode()]).querySelector('a')!;
-    expect(link.getAttribute('href')).toBe('https://login.example.com/t/dev/v1/flows/flw_1/upstream/google');
+    expect(link.getAttribute('href')).toBe('https://login.example.com/t/dev/v1/flows/flw_1/connections/con_google');
     expect(link.textContent!.trim()).toBe('Continue with Google');
     expect(link.dataset.provider).toBe('google');
   });
 
   it('puts the provider name into a translated text', () => {
-    const t = createTranslator({ lang: 'de', translations: { de: { 'button.redirect': 'Weiter mit {provider}' } } });
+    const t = createTranslator({ lang: 'de', translations: { de: { 'button.connection': 'Weiter mit {name}' } } });
     const link = renderStep([redirectNode()], ctx({ t })).querySelector('a')!;
     expect(link.textContent!.trim()).toBe('Weiter mit Google');
   });
 
-  it('uses the default text with the provider name if the label is missing', () => {
+  it('uses the default text with the provider if the label is missing', () => {
     const link = renderStep([redirectNode({ label: undefined })]).querySelector('a')!;
-    expect(link.textContent!.trim()).toBe('Continue with Google');
+    expect(link.textContent!.trim()).toBe('Continue with google');
   });
 
   it('shows nothing if the URL is not safe', () => {

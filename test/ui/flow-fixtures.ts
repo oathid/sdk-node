@@ -210,15 +210,16 @@ export function totpEnroll() {
   return { ...settingsTotpEnroll(), id: 'flw_totp', type: 'sign_in', csrf_token: 'Y3NyZi10b3Rw' };
 }
 
-/* The identifier step with two upstream providers (Flow API 1.0: the redirect node). */
+/* The identifier step with two connections (Preview 3 contract: one redirect node for each connection). */
 export function signInWithProviders(base = ACCOUNT_URL) {
   const identifier = signInIdentifier();
-  const redirect = (id: string, name: string) => ({
+  const redirect = (provider: string, name: string) => ({
     type: 'redirect',
-    name: `upstream_${id}`,
-    url: `${base}/upstream/${id}?flow=flw_signin`,
-    provider: { id, name },
-    label: { key: 'button.redirect', text: `Continue with ${name}`, context: { provider: name } },
+    name: 'connection',
+    value: `con_${provider}`,
+    url: `${base}/upstream/${provider}?flow=flw_signin`,
+    provider,
+    label: { key: 'button.connection', text: `Continue with ${name}`, context: { name } },
     messages: [],
   });
   return {
