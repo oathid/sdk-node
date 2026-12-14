@@ -7,9 +7,10 @@
 # owner must give this repository read access to that package.
 #
 # The job "changes" classifies the change. If each changed file is a Markdown
-# file (*.md) or a file in docs/, the jobs build, e2e and load skip, and thus
-# the release job skips too. Their checks show "skipped", thus a required
-# check does not stay pending. If the job "changes" fails, the three jobs run.
+# file (*.md) or a file in docs/, the jobs build, ui-tests, e2e and load skip,
+# and thus the release job skips too. Their checks show "skipped", thus a
+# required check does not stay pending. If the job "changes" fails, these jobs
+# run.
 # The other jobs always run.
 
 name: CI
@@ -110,23 +111,55 @@ jobs:
         run: .github/scripts/hooks/yarn.sh install --immutable
       - name: Build
         run: .github/scripts/hooks/yarn.sh build
-      # The UI tests run in the three engines (record 0023). If a test does
-      # not pass in one engine, this job stops with an error, thus the release
-      # does not run. The browsers are not in a cache. The system packages of
-      # --with-deps must install each time, and the restore of a cache takes
-      # about as long as the download.
-      - name: Install the browsers of OATHID_BROWSERS for the UI tests
-        run: |
-          IFS=', ' read -ra engines <<< "$OATHID_BROWSERS"
-          .github/scripts/hooks/yarn.sh playwright install --with-deps "${engines[@]}"
-      - name: "Test: imports, types, API types, unit tests, bundle, axe-core, pseudo-locales, forced colors, keyboard, licenses (in each browser of OATHID_BROWSERS)"
-        run: .github/scripts/hooks/yarn.sh test
+      # The UI tests (Playwright) run in the jobs "UI tests (<engine>)" at the
+      # same time as this job.
+      - name: "Test: imports, types, API types, unit tests, bundle, packages, licenses"
+        run: .github/scripts/hooks/yarn.sh test:checks
       - name: "Packages: file lists and the consumer test (yarn pack:check runs check:packages)"
         run: .github/scripts/hooks/yarn.sh pack:check
+
+  # The UI tests (test/ui/: axe-core, pseudo-locales, forced colors, keyboard)
+  # in each engine of record 0023, one job for each engine at the same time.
+  # A failure in one engine stops the release. The browser files are in a
+  # cache (key: the Playwright version and the engine). The system packages
+  # of --with-deps install each time.
+  ui-tests:
+    name: UI tests (${{ matrix.engine }})
+    needs: [commits, changes]
+    # Run the job unless the classifier said "docs only". Thus a failed classifier
+    # runs the gates, and a skipped check never hides untested code.
+    if: ${{ always() && needs.commits.result == 'success' && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    env:
+      OATHID_BROWSERS: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: .github/scripts/hooks/yarn.sh install --immutable
+      - name: Cache key of the browser
+        id: browsers
+        run: .github/scripts/browser-cache-key.sh >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.key }}
+      - name: Install the browser of OATHID_BROWSERS
+        run: .github/scripts/hooks/yarn.sh playwright install --with-deps "$OATHID_BROWSERS"
+      - name: "Test: axe-core, pseudo-locales, forced colors, keyboard (yarn test:a11y)"
+        run: .github/scripts/hooks/yarn.sh test:a11y
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: ui-test-report
+          name: ui-test-report-${{ matrix.engine }}
           path: |
             playwright-report/
             test-results/
@@ -174,14 +207,26 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Start the test stack
-        id: stack
-        run: docker compose -f deploy/compose.yaml up --build --detach --wait --wait-timeout 300
+      # The stack starts in the background while the test tools install. The
+      # step "Start the test stack" waits for it, and has its result.
+      - name: Start the test stack in the background
+        run: .github/scripts/stack.sh start
       - name: Install the test tools
+        run: .github/scripts/hooks/yarn.sh install --immutable
+      - name: Cache key of the browsers
+        id: browsers
+        run: .github/scripts/browser-cache-key.sh >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.key }}
+      - name: Install the browsers of OATHID_BROWSERS
         run: |
-          .github/scripts/hooks/yarn.sh install --immutable
           IFS=', ' read -ra engines <<< "$OATHID_BROWSERS"
           .github/scripts/hooks/yarn.sh playwright install --with-deps "${engines[@]}"
+      - name: Start the test stack
+        id: stack
+        run: .github/scripts/stack.sh wait
       - name: "Gate: each UI image sends only its own API paths (account-ui, admin-ui)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:images
@@ -272,26 +317,42 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: stable
-          cache: false
-      - name: Install vegeta
-        run: go install github.com/tsenart/vegeta/v12@v12.13.0
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The stack starts in the background while the tools install. The step
+      # "Start the test stack" waits for it. The load test starts only after
+      # that step, thus nothing else runs on the runner during the test.
+      - name: Start the test stack in the background
+        run: .github/scripts/stack.sh start
+      # The release binary of vegeta (MIT), examined with its SHA-256. A build
+      # from the source (go install) took 14 to 29 seconds.
+      - name: Install vegeta
+        env:
+          VEGETA_VERSION: 12.13.0
+          # SHA-256 of vegeta_12.13.0_linux_amd64.tar.gz, from
+          # vegeta_12.13.0_checksums.txt of the vegeta release.
+          VEGETA_SHA256: e8759ce45c14e18374bdccd3ba6068197bc3a9f9b7e484db3837f701b9d12e61
+        run: |
+          archive="$RUNNER_TEMP/vegeta.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/tsenart/vegeta/releases/download/v$VEGETA_VERSION/vegeta_${VEGETA_VERSION}_linux_amd64.tar.gz"
+          echo "$VEGETA_SHA256  $archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bin" vegeta
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/vegeta" --version
+      - name: Install the test tools
+        run: .github/scripts/hooks/yarn.sh install --immutable
       - name: Start the test stack
-        run: docker compose -f deploy/compose.yaml up --build --detach --wait --wait-timeout 300
+        run: .github/scripts/stack.sh wait
       - name: Run the load test
         env:
           LOAD_ENV: ci-ubuntu-24.04
           LOAD_RISK_POLICY_FILE: load/risk-policy-load.json
-        run: |
-          .github/scripts/hooks/yarn.sh install --immutable
-          .github/scripts/hooks/yarn.sh workspace @oathid/e2e load --mode=auto
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e load --mode=auto
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -306,7 +367,7 @@ jobs:
 
   release:
     name: Release the next version
-    needs: [workflows, build, licenses, e2e, load]
+    needs: [workflows, build, ui-tests, licenses, e2e, load]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write

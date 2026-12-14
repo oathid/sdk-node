@@ -41,6 +41,8 @@ stops a commit that contains it.
 |---|---|
 | `yarn build` | Builds all workspace members |
 | `yarn test` | Type check, API types, unit tests, UI tests in Chromium, Firefox and WebKit, and license check |
+| `yarn test:checks` | The steps of `yarn test` without the UI tests |
+| `yarn test:a11y` | The UI tests (set `OATHID_BROWSERS` to select the browsers) |
 | `yarn pack:check` | Shows the files of each npm package |
 | `yarn workspace @oathid/e2e e2e` | The end-to-end gates, see `test/e2e/README.md` |
 

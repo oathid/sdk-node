@@ -1,0 +1,33 @@
+# Build context of deploy/ui.Dockerfile and examples/sample-web/Dockerfile.
+# The two builds install the dependencies and build the apps in the image.
+# Thus the context does not need the files that "yarn install", the builds
+# and the tests write on the host. With these rules, the context is the same
+# as a fresh clone, also when a build starts during "yarn install" on the
+# host (CI starts the test stack while the test tools install).
+
+# Node.js and Yarn (Berry). The Yarn release in .yarn/releases is necessary.
+**/node_modules
+.yarn/*
+!.yarn/releases
+!.yarn/patches
+!.yarn/plugins
+!.yarn/versions
+test/e2e/.yarn
+test/e2e/.pnp.*
+
+# Build output
+**/dist
+**/dist-test
+**/*.tsbuildinfo
+
+# Test output
+**/test-results
+**/playwright-report
+test/e2e/load/out
+
+# Local files that must not go into an image
+.docs
+.claude
+**/.env
+**/.env.*
+!**/.env.example
