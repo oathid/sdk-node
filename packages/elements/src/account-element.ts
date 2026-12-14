@@ -9,6 +9,7 @@ import {
   type Flow,
   type FlowNode,
   type Message,
+  type PasskeyNode,
   type SessionItem,
   type Step,
   type TextNode,
@@ -16,7 +17,7 @@ import {
 } from '@oathid/flow';
 import { OathIDFlowElement } from './flow-element';
 import { DEFAULT_TEXTS, isTestLocale } from './i18n';
-import { nodeGroup, stepBlocks, type StepBlock } from './render';
+import { nodeGroup, stepBlocks, stepGroups, type StepBlock } from './render';
 
 interface SectionMessage {
   text: string;
@@ -249,7 +250,8 @@ export class OathIDAccountElement extends OathIDFlowElement {
       return shown;
     }
     const key = this.flowTextKey('info.passkey_unsupported');
-    return withPasskeyNotice(shown, PASSKEY_GROUP, {
+    /* In a settings step without groups, the passkey nodes have no group. */
+    return withPasskeyNotice(shown, stepGroups(shown).length ? PASSKEY_GROUP : '', {
       key,
       text: DEFAULT_TEXTS[key] ?? DEFAULT_TEXTS['info.passkey_unsupported']!,
       type: 'info',
@@ -420,13 +422,13 @@ export class OathIDAccountElement extends OathIDFlowElement {
         this.requireSignIn();
         return;
       }
+      /* The section shows the alert error.sessions.load for this state. */
       this.sessionsState = 'error';
-      this.sessionsMessage = { kind: 'alert', text: this.t('error.sessions.load') };
     }
   }
 
   private async loadMoreSessions(): Promise<void> {
-    if (!this.sessionsCursor || this.sessionsState === 'loading') {
+    if (!this.sessionsCursor || this.sessionsState === 'loading' || this.sessionAction) {
       return;
     }
     this.sessionsMessage = null;
@@ -452,6 +454,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     }
     this.sessionAction = session.id;
     this.sessionsMessage = null;
+    const loaded = this.sessions.length;
     let message: SectionMessage;
     try {
       if (session.current) {
@@ -461,20 +464,24 @@ export class OathIDAccountElement extends OathIDFlowElement {
       }
       await this.client.revokeSession(session.id);
       message = { kind: 'status', text: this.t('status.session.revoked') };
+      this.sessions = this.sessions.filter((s) => s.id !== session.id);
     } catch (error) {
       if (error instanceof ProblemError && error.status === 401) {
         this.requireSignIn();
         return;
       }
-      message =
-        error instanceof ProblemError && error.status === 404
-          ? { kind: 'status', text: this.t('status.session.not_found') }
-          : { kind: 'alert', text: this.t('error.session.revoke') };
+      const gone = error instanceof ProblemError && error.status === 404;
+      message = gone ? { kind: 'status', text: this.t('status.session.not_found') } : { kind: 'alert', text: this.t('error.session.revoke') };
+      if (gone) {
+        this.sessions = this.sessions.filter((s) => s.id !== session.id);
+      }
     } finally {
       this.sessionAction = null;
     }
-    /* Read again all the items that the page showed, thus "Show more" stays in effect. */
-    const loaded = this.sessions.length;
+    /*
+     * Read again all the items that the page showed, thus "Show more" stays in effect. The
+     * item is gone from the list before the read, thus a failed read does not show it again.
+     */
     await this.loadSessions(undefined, loaded > DEFAULT_PAGE ? Math.min(loaded, MAX_PAGE) : undefined);
     if (this.status !== 'ready') {
       return;
@@ -511,13 +518,13 @@ export class OathIDAccountElement extends OathIDFlowElement {
         this.devicesState = 'unavailable';
         return;
       }
+      /* The section shows the alert error.devices.load for this state. */
       this.devicesState = 'error';
-      this.devicesMessage = { kind: 'alert', text: this.t('error.devices.load') };
     }
   }
 
   private async loadMoreDevices(): Promise<void> {
-    if (!this.devicesCursor || this.devicesState === 'loading') {
+    if (!this.devicesCursor || this.devicesState === 'loading' || this.deviceAction) {
       return;
     }
     this.devicesMessage = null;
@@ -565,25 +572,31 @@ export class OathIDAccountElement extends OathIDFlowElement {
     }
     this.deviceAction = device.id;
     this.devicesMessage = null;
+    const loaded = this.devices.length;
     let message: SectionMessage;
     try {
       await this.client.revokeDevice(device.id);
       message = { kind: 'status', text: this.t(device.current ? 'status.device.revoked_current' : 'status.device.revoked') };
+      this.devices = this.devices.filter((d) => d.id !== device.id);
     } catch (error) {
       if (error instanceof ProblemError && error.status === 401) {
         this.requireSignIn();
         return;
       }
-      message =
-        error instanceof ProblemError && error.status === 404
-          ? { kind: 'status', text: this.t('status.device.not_found') }
-          : { kind: 'alert', text: this.t('error.device.revoke') };
+      /* 404: the device is unknown, revoked or expired. Thus it is not active. */
+      const gone = error instanceof ProblemError && error.status === 404;
+      message = gone ? { kind: 'status', text: this.t('status.device.not_found') } : { kind: 'alert', text: this.t('error.device.revoke') };
+      if (gone) {
+        this.devices = this.devices.filter((d) => d.id !== device.id);
+      }
     } finally {
       this.deviceAction = null;
       this.confirmDevice = null;
     }
-    /* Read again all the items that the page showed, thus "Show more" stays in effect. */
-    const loaded = this.devices.length;
+    /*
+     * Read again all the items that the page showed, thus "Show more" stays in effect. The
+     * item is gone from the list before the read, thus a failed read does not show it again.
+     */
     await this.loadDevices(undefined, loaded > DEFAULT_PAGE ? Math.min(loaded, MAX_PAGE) : undefined);
     if (this.status !== 'ready') {
       return;
@@ -654,15 +667,22 @@ export class OathIDAccountElement extends OathIDFlowElement {
     </section>`;
   }
 
-  /* The status or the error of a section, in a container that stays in the page. */
-  private renderSectionMessage(message: SectionMessage | null): TemplateResult {
+  /* The status and the errors of a section, in a container that stays in the page. */
+  private renderSectionMessages(...messages: Array<SectionMessage | null>): TemplateResult {
     return html`<div class="oathid-messages">
-      ${message
-        ? html`<p class="oathid-message ${message.kind === 'alert' ? 'oathid-message-error' : 'oathid-message-success'}" role=${message.kind}>
-            ${message.text}
-          </p>`
-        : nothing}
+      ${messages.map((message) =>
+        message
+          ? html`<p class="oathid-message ${message.kind === 'alert' ? 'oathid-message-error' : 'oathid-message-success'}" role=${message.kind}>
+              ${message.text}
+            </p>`
+          : nothing,
+      )}
     </div>`;
+  }
+
+  /* The alert of a list that did not load. */
+  private loadAlert(failed: boolean, key: string): SectionMessage | null {
+    return failed ? { kind: 'alert', text: this.t(key) } : null;
   }
 
   private renderExport(): TemplateResult {
@@ -672,7 +692,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     return html`<section class="oathid-section" data-section=${EXPORT_SECTION} aria-labelledby=${headingId}>
       <h2 class="oathid-section-title" id=${headingId} tabindex="-1">${t('title.account.export')}</h2>
       <p class="oathid-text">${t('info.account.export')}</p>
-      ${this.renderSectionMessage(message)}
+      ${this.renderSectionMessages(message)}
       <button
         type="button"
         class="oathid-button oathid-button-secondary"
@@ -690,7 +710,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     const message = this.sessionsMessage;
     return html`<section class="oathid-section" data-section=${SESSIONS_SECTION} aria-labelledby=${headingId}>
       <h2 class="oathid-section-title" id=${headingId} tabindex="-1">${t('title.account.sessions')}</h2>
-      ${this.renderSectionMessage(message)}
+      ${this.renderSectionMessages(message, this.loadAlert(this.sessionsState === 'error', 'error.sessions.load'))}
       ${this.sessionsState === 'loading' && !this.sessions.length
         ? html`<p class="oathid-text" role="status">${t('status.sessions.loading')}</p>`
         : nothing}
@@ -713,7 +733,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
         ? html`<button
             type="button"
             class="oathid-button oathid-button-secondary"
-            aria-disabled=${this.sessionsState === 'loading' ? 'true' : 'false'}
+            aria-disabled=${this.sessionsState === 'loading' || this.sessionAction ? 'true' : 'false'}
             @click=${() => void this.loadMoreSessions()}
           >
             ${t('button.sessions.more')}
@@ -771,7 +791,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     >
       <h2 class="oathid-section-title" id=${headingId} tabindex="-1">${t('title.account.devices')}</h2>
       <p class="oathid-text">${t('info.account.devices')}</p>
-      ${this.renderSectionMessage(this.devicesMessage)}
+      ${this.renderSectionMessages(this.devicesMessage, this.loadAlert(this.devicesState === 'error', 'error.devices.load'))}
       ${this.devicesState === 'loading' && !this.devices.length
         ? html`<p class="oathid-text" role="status">${t('status.devices.loading')}</p>`
         : nothing}
@@ -794,7 +814,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
         ? html`<button
             type="button"
             class="oathid-button oathid-button-secondary"
-            aria-disabled=${this.devicesState === 'loading' ? 'true' : 'false'}
+            aria-disabled=${this.devicesState === 'loading' || this.deviceAction ? 'true' : 'false'}
             @click=${() => void this.loadMoreDevices()}
           >
             ${t('button.devices.more')}
@@ -910,21 +930,25 @@ export class OathIDAccountElement extends OathIDFlowElement {
 }
 
 /*
- * Put the notice in place of the passkey nodes of a group. Without WebAuthn, the renderer
- * shows no passkey button, thus the section tells that this browser cannot use passkeys.
+ * Put the notice in place of the passkey nodes of a group (an empty string for the nodes
+ * without a group). Without WebAuthn, the renderer shows no passkey button, thus the section
+ * tells that this browser cannot use passkeys. The messages of the passkey nodes stay as texts.
  */
 function withPasskeyNotice(step: Step, group: string, notice: Message): Step {
   let placed = false;
+  const inGroup = group ? { group } : {};
   const nodes = step.nodes.flatMap((node): Array<FlowNode | UnknownNode> => {
     if (node.type !== 'passkey' || nodeGroup(node) !== group) {
       return [node];
     }
+    const messages = ((node as PasskeyNode).messages ?? []).map(
+      (message, i): TextNode => ({ type: 'text', name: `passkey_message_${i}`, ...inGroup, text: message }),
+    );
     if (placed) {
-      return [];
+      return messages;
     }
     placed = true;
-    const text: TextNode = { type: 'text', name: 'passkey_unsupported', group, text: notice };
-    return [text];
+    return [{ type: 'text', name: 'passkey_unsupported', ...inGroup, text: notice } satisfies TextNode, ...messages];
   });
   return placed ? { ...step, nodes } : step;
 }

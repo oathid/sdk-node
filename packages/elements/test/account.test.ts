@@ -332,6 +332,46 @@ describe('<oathid-account> known devices', () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
+  it('removes a revoked device also when the list does not load again, and shows the two messages', async () => {
+    const client = fakeClient({ devices: [device('dvc_1', { current: true }), device('dvc_2')] });
+    client.revokeDevice = vi.fn(async (_id: string) => undefined);
+    const el = await mount(client);
+    await vi.waitFor(() => expect(deviceButton(el, 'dvc_2', 'revoke')).not.toBeNull());
+    client.listDevices = vi.fn(async () => Promise.reject(new ProblemError({ code: 'internal', status: 500, title: 'Error.' }, 500)));
+    deviceButton(el, 'dvc_2', 'revoke')!.click();
+    await vi.waitFor(() => expect(el.querySelector('[data-section="devices"] [role="status"]')?.textContent?.trim()).toBe('The device is revoked.'));
+    expect(el.querySelector('[data-section="devices"] [role="alert"]')?.textContent?.trim()).toBe('The list of devices did not load. Try again.');
+    expect(Array.from(el.querySelectorAll<HTMLElement>('[data-device]')).map((d) => d.dataset.device)).toEqual(['dvc_1']);
+  });
+
+  it('removes a revoked session also when the list does not load again, and shows the two messages', async () => {
+    const client = fakeClient({ sessions: [session('ses_1', { current: true }), session('ses_2')] });
+    client.revokeSession = vi.fn(async (_id: string) => undefined);
+    const el = await mount(client);
+    await vi.waitFor(() => expect(el.querySelectorAll('.oathid-session')).toHaveLength(2));
+    client.listSessions = vi.fn(async () => Promise.reject(new ProblemError({ code: 'internal', status: 500, title: 'Error.' }, 500)));
+    el.querySelector<HTMLButtonElement>('[data-session="ses_2"] button')!.click();
+    await vi.waitFor(() => expect(el.querySelector('[data-section="sessions"] [role="status"]')?.textContent?.trim()).toBe('The session is ended.'));
+    expect(el.querySelector('[data-section="sessions"] [role="alert"]')?.textContent?.trim()).toBe('The list of sessions did not load. Try again.');
+    expect(Array.from(el.querySelectorAll<HTMLElement>('[data-session]')).map((d) => d.dataset.session)).toEqual(['ses_1']);
+  });
+
+  it('disables "Show more" while a revoke is in progress', async () => {
+    const client = fakeClient();
+    client.listDevices = vi.fn(async () => ({ data: [device('dvc_1', { current: true }), device('dvc_2')], next_cursor: 'cur_2' }));
+    let finish: () => void = () => undefined;
+    client.revokeDevice = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const el = await mount(client);
+    const more = () => Array.from(el.querySelectorAll<HTMLButtonElement>('[data-section="devices"] > button')).at(-1)!;
+    await vi.waitFor(() => expect(more().textContent?.trim()).toBe('Show more'));
+    deviceButton(el, 'dvc_2', 'revoke')!.click();
+    await vi.waitFor(() => expect(more().getAttribute('aria-disabled')).toBe('true'));
+    more().click();
+    expect(client.listDevices).toHaveBeenCalledTimes(1);
+    finish();
+    await vi.waitFor(() => expect(more().getAttribute('aria-disabled')).toBe('false'));
+  });
+
   it('shows no devices section if the server has no device endpoints (404)', async () => {
     const notFound = new ProblemError({ code: 'not_found', status: 404, title: 'Not found.' }, 404);
     const el = await mount(fakeClient({ sessions: [session('ses_1', { current: true })], devices: async () => Promise.reject(notFound) }));
@@ -373,6 +413,28 @@ describe('<oathid-account> without WebAuthn', () => {
     expect(section.querySelector('h2')?.textContent?.trim()).toBe('Passkeys');
     expect(section.querySelector('.oathid-text')?.textContent?.trim()).toBe(notice);
     expect(section.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('keeps the messages of the server for the passkey node as texts', async () => {
+    const withMessage = { ...addPasskey, messages: [{ key: 'error.x', text: 'The passkey limit is reached.', type: 'error' }] } as Step['nodes'][number];
+    const nodes = [...settingsStep().nodes, withMessage];
+    const el = await mount(fakeClient({ get: async () => settingsFlow({ step: { name: 'settings', nodes, messages: [] } }) }));
+    await vi.waitFor(() => expect(el.querySelector('[data-section="group:passkey"] [role="alert"]')).not.toBeNull());
+    const section = el.querySelector('[data-section="group:passkey"]')!;
+    expect(section.textContent).toContain(notice);
+    expect(section.querySelector('[role="alert"]')?.textContent?.trim()).toBe('The passkey limit is reached.');
+  });
+
+  it('shows the notice also in a settings step without groups', async () => {
+    const { group: _g, ...plainPasskey } = addPasskey as { group?: string };
+    const plain: Step = {
+      name: 'settings',
+      nodes: [...settingsStep().nodes.map(({ group: _x, ...n }) => n), plainPasskey as Step['nodes'][number]],
+      messages: [],
+    };
+    const el = await mount(fakeClient({ get: async () => settingsFlow({ step: plain }) }));
+    await vi.waitFor(() => expect(el.textContent).toContain(notice));
+    expect(Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim())).not.toContain('Add a passkey');
   });
 
   it('keeps the passkeys and their "Remove" buttons, and puts the notice in place of "Add a passkey"', async () => {
