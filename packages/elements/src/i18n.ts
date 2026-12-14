@@ -28,11 +28,14 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.registration_failed': 'The registration failed. Try again later.',
   'error.registration_denied': 'The registration is not permitted.',
   'error.token_denied': 'The token issue is not permitted.',
-  /* The label keys of the image and redirect nodes (Flow API 1.0). */
+  /* The label keys of the image node (Flow API 1.0). */
   'image.default': 'Image from the server',
   'image.totp_qr': 'QR code with the key for the authenticator app',
   'label.totp_secret': 'Setup key',
-  'button.redirect': 'Continue with {provider}',
+  /* The label key of the redirect node (Preview 3). The context has `name`, the name of the connection. */
+  'button.connection': 'Continue with {name}',
+  /* The text of a redirect node without a label and without a provider preset. Only the UI shows it. */
+  'button.connection_default': 'Continue with single sign-on',
   /* The keys of the consent step of a third-party client (Flow API, Preview 2). */
   'info.consent_request': '{client_name} wants access to your account.',
   'scope.openid': 'Your account ID',
