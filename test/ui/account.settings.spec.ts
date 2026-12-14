@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectKeyboardFocusVisible } from './axe';
+import { pressTab } from './browsers';
+import { addVirtualAuthenticator } from './webauthn';
 import {
   accountDeleted,
   defaultState,
@@ -82,28 +84,13 @@ async function tabTo(page: Page, target: Locator, max = 80): Promise<void> {
     if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) {
       return;
     }
-    await page.keyboard.press('Tab');
+    await pressTab(page);
   }
   await expect(target).toBeFocused();
 }
 
 function section(page: Page, key: string): Locator {
   return page.locator(`[data-section="${key}"]`);
-}
-
-async function addAuthenticator(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
 }
 
 test.describe('account page', () => {
@@ -153,7 +140,7 @@ test.describe('account page', () => {
   });
 
   test('a person adds a passkey with the keyboard only', async ({ page }) => {
-    await addAuthenticator(page);
+    await addVirtualAuthenticator(page);
     const recorded = await openOverview(page);
     const passkeys = section(page, 'group:passkey');
     await tabTo(page, passkeys.getByRole('button', { name: 'Add a passkey' }));
@@ -301,12 +288,12 @@ test.describe('account page', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('OathID deletes your account and all its data. You cannot undo this.')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     const confirm = page.getByLabel('I want to delete my account');
     await expect(confirm).toBeFocused();
     await page.keyboard.press('Space');
     await expect(confirm).toBeChecked();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'Your account is deleted.' })).toBeVisible();
