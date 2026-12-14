@@ -238,6 +238,7 @@ test.describe('keyboard only', () => {
     await signIn(page);
     const requests = await mockRolesApi(page, principal('support_agent'));
     await go(page, '#/tenants');
+    await expectKeyboardFocusVisible(page);
     const field = page.getByLabel('Tenant ID');
     await tabTo(page, field);
     await page.keyboard.press('Enter');

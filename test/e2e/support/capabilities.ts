@@ -27,7 +27,8 @@ export type ServerFeature =
   | 'step_up'
   | 'consent'
   | 'logout'
-  | 'theme_dark';
+  | 'theme_dark'
+  | 'admin_principal';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -40,6 +41,7 @@ const TITLES: Record<ServerFeature, string> = {
   consent: 'the consent of a third-party client (oathid/oathid#24)',
   logout: 'the logout flow (oathid/oathid#10)',
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
+  admin_principal: 'the credential of the request, GET /admin/v1/me (oathid/oathid#185, Preview 3)',
 };
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
@@ -112,6 +114,13 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
     return res.status === 400 && pointers.some((p) => p.startsWith('/tokens_dark'))
       ? null
       : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
+  },
+  // GET /me gives the role of the API key (Preview 3). An earlier server has no route: 404.
+  async admin_principal() {
+    const res = await admin<{ role?: unknown }>('/me');
+    return res.status === 200 && typeof res.body?.role === 'string'
+      ? null
+      : `GET /admin/v1/me gave HTTP ${res.status}${typeof res.body?.role === 'string' ? '' : ' without a role'}, not 200 with a role`;
   },
 };
 
