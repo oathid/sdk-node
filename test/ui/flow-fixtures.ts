@@ -274,6 +274,58 @@ export function signInWithProviders(base = 'http://localhost:4173') {
 }
 
 /*
+ * The consent step of a third-party client (Flow API, Preview 2): a text with the client
+ * name in `context`, one text node for each requested scope, and the buttons `action` =
+ * `accept` and `action` = `deny`. A scope of a tenant has the key `scope.custom`.
+ */
+export function consent(scopes: string[] = ['openid', 'profile', 'email']) {
+  const standard: Record<string, string> = {
+    openid: 'Your account ID',
+    profile: 'Your name and profile',
+    email: 'Your email address',
+    phone: 'Your phone number',
+    offline_access: 'Access when you do not use the app',
+  };
+  return {
+    id: 'flw_consent',
+    type: 'sign_in',
+    mode: 'browser',
+    state: 'active',
+    locale: 'en',
+    csrf_token: 'Y3NyZi1jb25zZW50',
+    client_id: 'cli_acme',
+    step: {
+      name: 'consent',
+      nodes: [
+        {
+          type: 'text',
+          name: 'consent_request',
+          text: {
+            key: 'info.consent_request',
+            text: 'Acme Notes wants access to your account.',
+            type: 'info',
+            context: { client_name: 'Acme Notes', client_id: 'cli_acme' },
+          },
+          messages: [],
+        },
+        ...scopes.map((scope) => ({
+          type: 'text',
+          name: `scope.${scope}`,
+          text: standard[scope]
+            ? { key: `scope.${scope}`, text: standard[scope], type: 'info' }
+            : { key: 'scope.custom', text: `Access to ${scope}`, type: 'info', context: { scope } },
+          messages: [],
+        })),
+        { type: 'button', name: 'action', value: 'accept', label: { key: 'button.accept', text: 'Allow' }, messages: [] },
+        { type: 'button', name: 'action', value: 'deny', label: { key: 'button.deny', text: 'Deny' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
+  };
+}
+
+/*
  * The steps of the recovery flow (the Flow API contract of Preview 2): the identifier, then
  * the step `code` or `recovery_code`, then `passkey_enroll` with a passkey node (ceremony
  * create) and a skip button.

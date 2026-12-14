@@ -633,8 +633,11 @@ export class OathIDFlowElement extends LitElement {
     return this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true, cancelable }));
   }
 
-  /** The label key of the title. */
+  /** The label key of the title. The `consent` step has its own title. */
   protected titleKey(): string {
+    if (this.status === 'ready' && this.flow?.step?.name === 'consent') {
+      return 'title.consent';
+    }
     return `title.${this.flow?.type ?? this.flowType ?? 'flow'}`;
   }
 

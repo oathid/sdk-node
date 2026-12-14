@@ -52,4 +52,32 @@ export async function auditEvents(action: string, limit = 200): Promise<AuditEve
   return res.body.data;
 }
 
+export interface CreatedClient {
+  id: string;
+  first_party: boolean;
+  redirect_uris: string[];
+}
+
+/**
+ * Makes a public client of the dev tenant (PKCE, no secret). Without `firstParty`, the
+ * client is a third-party client, and the person must give consent (Preview 2).
+ */
+export async function createClient(options: { name: string; redirectUri: string; scopes: string[]; firstParty?: boolean }): Promise<CreatedClient> {
+  const t = await devTenantId();
+  const res = await admin<CreatedClient>(`/tenants/${t}/clients`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify({
+      name: options.name,
+      first_party: options.firstParty ?? false,
+      redirect_uris: [options.redirectUri],
+      grant_types: ['authorization_code', 'refresh_token'],
+      scopes: options.scopes,
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  if (res.status !== 201) throw new Error(`POST clients: HTTP ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}
+
 export { admin };

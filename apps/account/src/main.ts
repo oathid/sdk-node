@@ -133,6 +133,13 @@ if (route.kind === 'redirect') {
   element.addEventListener('oathid-flow-start', keepFlowInUrl);
   element.addEventListener('oathid-flow-change', keepFlowInUrl);
   element.addEventListener('oathid-step', keepFlowInUrl);
+  /* The page title follows the title of the step. The `consent` step has its own title. */
+  const titleKey = route.titleKey;
+  element.addEventListener('oathid-step', (event) => {
+    const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
+    setTitle(flow.step?.name === 'consent' ? 'title.consent' : titleKey);
+  });
+  element.addEventListener('oathid-complete', () => setTitle(titleKey));
   main.replaceChildren(element);
   setTitle(route.titleKey);
 }
