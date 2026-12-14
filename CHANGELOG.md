@@ -10,6 +10,24 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-14
+
+### Added
+
+- The admin app follows the light or dark mode of the system. When the Admin API refuses
+  a theme with too little contrast, the form error shows each color pair with too little
+  contrast, and its ratio.
+- `@oathid/theme` applies the dark colors of a tenant theme (`tokens_dark`) in the dark
+  mode. If the theme has no dark colors, the dark colors of OathID apply. The components
+  apply the theme again when the color scheme of the system or `data-oathid-theme`
+  changes. The contract is from oathid/oathid `9b6687f`.
+
+### Changed
+
+- Without a mode, `applyTheme` of `@oathid/theme` uses the mode of the target
+  (`colorMode`). Thus the light colors of a theme do not apply in the dark mode. It also
+  removes the properties of an earlier call on the same target that it does not set again.
+
 ## [0.8.0] - 2026-12-14
 
 ### Added
@@ -117,7 +135,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/oathid/sdk-node/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/oathid/sdk-node/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/oathid/sdk-node/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/oathid/sdk-node/compare/v0.5.0...v0.6.0
