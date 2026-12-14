@@ -10,6 +10,14 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- `@oathid/flow` follows the Flow API contract of Preview 2 (oathid/oathid
+  `ea48462`): the flow types `recovery`, `settings`, `step_up` and `logout`, the result
+  `signed_out`, the `values` of a `text` node (for example the recovery codes), and the
+  start fields `acr_values` and `max_age`. The contract test of the SDK does a check of
+  each new type against the generated types.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
