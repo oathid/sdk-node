@@ -1,30 +1,18 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { registration, signInCode } from './flow-fixtures';
+import { ACCOUNT_URL } from './servers';
+import { addVirtualAuthenticator, enableVirtualWebAuthn } from './webauthn';
 
 /*
  * These tests use the virtual WebAuthn authenticator of Chromium (DevTools protocol).
  * They do the real browser ceremonies through the components and the flow SDK.
+ * The helpers of webauthn.ts skip them in Firefox and WebKit (record 0023).
  */
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 const fromB64url = (value: string) => Buffer.from(value.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
-
-async function addAuthenticator(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-}
 
 function passkeySignIn() {
   return {
@@ -50,7 +38,7 @@ function passkeySignIn() {
 }
 
 test('a registration makes a passkey and sends the credential in its JSON form', async ({ page }) => {
-  await addAuthenticator(page);
+  await addVirtualAuthenticator(page);
   let body: { step?: string; values?: Record<string, any> } = {};
   await page.route('**/v1/theme**', (route) => route.fulfill(json({})));
   await page.route(/\/v1\/flows\/[^/]+$/, (route) => route.fulfill(json(registration())));
@@ -69,11 +57,11 @@ test('a registration makes a passkey and sends the credential in its JSON form',
   expect(credential.id).toBe(credential.rawId);
   expect(credential.response.attestationObject).toMatch(/^[A-Za-z0-9_-]+$/);
   const clientData = JSON.parse(fromB64url(credential.response.clientDataJSON));
-  expect(clientData).toMatchObject({ type: 'webauthn.create', challenge: 'Y2hhbGxlbmdl', origin: 'http://localhost:4173' });
+  expect(clientData).toMatchObject({ type: 'webauthn.create', challenge: 'Y2hhbGxlbmdl', origin: ACCOUNT_URL });
 });
 
 test('a sign-in with a passkey sends the assertion in its JSON form', async ({ page }) => {
-  await addAuthenticator(page);
+  await addVirtualAuthenticator(page);
   const bodies: Array<{ values?: Record<string, any> }> = [];
   await page.route('**/v1/theme**', (route) => route.fulfill(json({})));
   let current: unknown = registration();
@@ -114,8 +102,7 @@ test('a cancelled passkey request shows a message and a different method stays a
   await page.route('**/v1/theme**', (route) => route.fulfill(json({})));
   await page.route(/\/v1\/flows\/[^/]+$/, (route) => route.fulfill(json(flow)));
   await page.goto('/sign-in?flow=flw_pk');
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
+  await enableVirtualWebAuthn(page);
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page.getByRole('alert')).toHaveText(/The passkey request stopped|The passkey did not operate/, { timeout: 15_000 });
   await expectNoAxeViolations(page);

@@ -29,6 +29,10 @@ concurrency:
 
 env:
   OATHID_SKIP_HOOKS: "1"
+  # The browser engines of the UI tests and the e2e gates (record 0023). The
+  # Playwright configurations read this variable. Keep chromium in the list:
+  # the passkey tests and the attack simulator run in Chromium only.
+  OATHID_BROWSERS: chromium firefox webkit
 
 jobs:
   changes:
@@ -106,9 +110,16 @@ jobs:
         run: .github/scripts/hooks/yarn.sh install --immutable
       - name: Build
         run: .github/scripts/hooks/yarn.sh build
-      - name: Install Chromium for the accessibility tests
-        run: .github/scripts/hooks/yarn.sh playwright install --with-deps chromium
-      - name: "Test: imports, types, API types, unit tests, bundle, axe-core, pseudo-locales, forced colors, keyboard, licenses"
+      # The UI tests run in the three engines (record 0023). If a test does
+      # not pass in one engine, this job stops with an error, thus the release
+      # does not run. The browsers are not in a cache. The system packages of
+      # --with-deps must install each time, and the restore of a cache takes
+      # about as long as the download.
+      - name: Install the browsers of OATHID_BROWSERS for the UI tests
+        run: |
+          IFS=', ' read -ra engines <<< "$OATHID_BROWSERS"
+          .github/scripts/hooks/yarn.sh playwright install --with-deps "${engines[@]}"
+      - name: "Test: imports, types, API types, unit tests, bundle, axe-core, pseudo-locales, forced colors, keyboard, licenses (in each browser of OATHID_BROWSERS)"
         run: .github/scripts/hooks/yarn.sh test
       - name: "Packages: file lists and the consumer test (yarn pack:check runs check:packages)"
         run: .github/scripts/hooks/yarn.sh pack:check
@@ -169,11 +180,12 @@ jobs:
       - name: Install the test tools
         run: |
           .github/scripts/hooks/yarn.sh install --immutable
-          .github/scripts/hooks/yarn.sh playwright install --with-deps chromium
+          IFS=', ' read -ra engines <<< "$OATHID_BROWSERS"
+          .github/scripts/hooks/yarn.sh playwright install --with-deps "${engines[@]}"
       - name: "Gate: each UI image sends only its own API paths (account-ui, admin-ui)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:images
-      - name: "Gate: quickstart (passkey and email code through the sample app)"
+      - name: "Gate: quickstart (passkey and email code through the sample app, Chromium)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:quickstart
       - name: "Gate: a standard OIDC client library signs in"
@@ -191,7 +203,29 @@ jobs:
       - name: "Gate: attack simulator"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:attacks
-      - name: Collect the logs of the stack
+      - name: Collect the logs of the stack of the Chromium gates
+        if: ${{ !cancelled() }}
+        run: docker compose -f deploy/compose.yaml logs --no-color --timestamps > compose-chromium.log 2>&1 || true
+      # The attack simulator blocks the IP address of the runner, and the risk
+      # engine counts the flow submits of all browsers. Thus the gates in
+      # Firefox and WebKit run on a new stack with empty volumes (record 0023).
+      - name: Start a new test stack for Firefox and WebKit
+        id: stack2
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' && (contains(env.OATHID_BROWSERS, 'firefox') || contains(env.OATHID_BROWSERS, 'webkit')) }}
+        run: |
+          docker compose -f deploy/compose.yaml down --volumes
+          docker compose -f deploy/compose.yaml up --build --detach --wait --wait-timeout 300
+      - name: "Gates in Firefox: quickstart (email code), axe-core, traceparent, consent"
+        if: ${{ !cancelled() && steps.stack2.outcome == 'success' && contains(env.OATHID_BROWSERS, 'firefox') }}
+        env:
+          OATHID_E2E_OUTPUT: firefox
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:firefox
+      - name: "Gates in WebKit: quickstart (email code), axe-core, traceparent, consent"
+        if: ${{ !cancelled() && steps.stack2.outcome == 'success' && contains(env.OATHID_BROWSERS, 'webkit') }}
+        env:
+          OATHID_E2E_OUTPUT: webkit
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:webkit
+      - name: Collect the logs of the stack of the Firefox and WebKit gates
         if: ${{ !cancelled() }}
         run: docker compose -f deploy/compose.yaml logs --no-color --timestamps > compose.log 2>&1 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -201,6 +235,7 @@ jobs:
           path: |
             test/e2e/playwright-report/
             test/e2e/test-results/
+            compose-chromium.log
             compose.log
           retention-days: 14
       - name: Stop the stack

@@ -68,7 +68,7 @@ public transparency log. Thus you can examine them without access to the interne
   has no JavaScript source files (record 0015).
 - No global Yarn and no Corepack: `.yarnrc.yml` points to the Yarn release in
   `.yarn/releases/`. Each `yarn` command in this repository uses that release.
-- Google Chrome or the Chromium of Playwright, for the accessibility tests
+- The Chromium (or Google Chrome), Firefox and WebKit of Playwright, for the UI tests
 
 ## Commands
 
@@ -95,7 +95,7 @@ The build writes the apps to `apps/account/dist` and `apps/admin/dist`.
 3. The production build, and `yarn check:bundle` on it.
 4. A test build with the pseudo-locales (`dist-test/`), and then the accessibility tests of
    each screen and each admin page
-   (Playwright and axe-core). The tests use the WCAG 2.2 level A and AA rules and the
+   (Playwright and axe-core), in Chromium, Firefox and WebKit. The tests use the WCAG 2.2 level A and AA rules and the
    best practices of axe-core. They also move through each screen with the Tab key,
    and they make sure that you can see the focus indicator of each control.
 5. The license check of all installed packages.
@@ -228,17 +228,48 @@ shows the version in its header. The account app puts it in the attribute
 `yarn check:api` fails if the generated types do not agree with the copy in `openapi/`.
 Do not change the generated files or the copy by hand.
 
-## The browser of the accessibility tests
+## The browsers of the UI tests
 
-If the Chromium of Playwright is installed, the tests use it. If not, the tests use
-Google Chrome. To install the Chromium of Playwright, run this command:
+The UI tests run in Chromium, Firefox and WebKit (record 0023). A failure in one browser
+stops the release. Each app has one Playwright project for each browser:
+
+| App | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| Account app | `account` | `account-firefox` | `account-webkit` |
+| Admin app | `admin` | `admin-firefox` | `admin-webkit` |
+
+To install the three browsers, run this command:
 
 ```bash
-yarn playwright install --with-deps chromium
+yarn playwright install --with-deps chromium firefox webkit
 ```
 
-To select a browser channel, set `OATHID_BROWSER_CHANNEL`, for example to `chrome`.
-To do the tests of one app only, set `OATHID_A11Y_APPS` to `account` or `admin`.
+To run the tests in one browser, give the projects. For example, these commands run the
+tests in WebKit after `yarn test` or `yarn test:a11y` made the test build:
+
+```bash
+yarn playwright test --project=account-webkit --project=admin-webkit
+```
+
+```bash
+yarn playwright test --project='*-firefox'
+```
+
+`OATHID_BROWSERS` selects the browsers, for example `chromium` or `chromium webkit`. The
+default is the three browsers. CI sets the same variable in `.github/workflows/ci.yml`.
+
+The passkey tests run in Chromium only, because only Chromium has a virtual WebAuthn
+authenticator. `CONTRIBUTING.md` gives the rules for tests in three browsers.
+
+If the Chromium of Playwright is installed, the Chromium projects use it. If not, they use
+Google Chrome. To select a browser channel for the Chromium projects, set
+`OATHID_BROWSER_CHANNEL`, for example to `chrome`. To do the tests of one app only, set
+`OATHID_A11Y_APPS` to `account` or `admin`.
+
+The preview servers of the tests use the ports 4173 (account app) and 4174 (admin app).
+To use different ports, set `OATHID_ACCOUNT_PORT` and `OATHID_ADMIN_PORT`. Two worktrees
+on one computer can then run the tests at the same time. The tests get the addresses from
+`test/ui/servers.ts`. Do not write a port in a test.
 
 ## Development servers
 

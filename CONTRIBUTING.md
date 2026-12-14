@@ -40,9 +40,34 @@ stops a commit that contains it.
 | Command | Function |
 |---|---|
 | `yarn build` | Builds all workspace members |
-| `yarn test` | Type check, API types, unit tests, axe-core tests and license check |
+| `yarn test` | Type check, API types, unit tests, UI tests in Chromium, Firefox and WebKit, and license check |
 | `yarn pack:check` | Shows the files of each npm package |
 | `yarn workspace @oathid/e2e e2e` | The end-to-end gates, see `test/e2e/README.md` |
+
+## Tests in three browsers
+
+The UI tests (`test/ui/`) and the end-to-end gates (`test/e2e/`) run in Chromium, Firefox
+and WebKit (record 0023). A failure in one browser stops the release. Obey these rules:
+
+- **Passkey tests run in Chromium only.** Only Chromium has a virtual WebAuthn
+  authenticator. Each test with a WebAuthn ceremony calls a helper of
+  `test/ui/webauthn.ts` or `test/e2e/support/webauthn.ts` first. The helper skips the
+  test in Firefox and WebKit, and the skip text gives the cause. Do not open a CDP
+  session in a spec file.
+- **A test of a passkey button uses `hasWebAuthnApi(page)`** from `test/ui/webauthn.ts`.
+  The WebKit of Playwright on Linux has no WebAuthn API, and the UI then shows no passkey
+  button. Expect the button only if the browser has the API.
+- **Keyboard tests use `pressTab(page)`** from `test/ui/browsers.ts`, not
+  `page.keyboard.press('Tab')`. WebKit on macOS moves the focus with Tab to the text
+  fields only. The helper uses Option+Tab there, as a Safari user does.
+- **Forced-colors tests use `emulateForcedColors(page)`** from `test/ui/browsers.ts`. The
+  helper makes sure that the browser matches the media query.
+- If a test does not pass in one browser, repair the test or the product. Skip a test in one
+  browser only for a cause in the browser, and write the cause in the skip text.
+
+To run the tests in one browser, give the Playwright projects, for example
+`yarn playwright test --project=account-webkit`, or set `OATHID_BROWSERS`, for example
+`OATHID_BROWSERS=webkit`. `README.md` and `test/e2e/README.md` give the project names.
 
 ## TypeScript only
 

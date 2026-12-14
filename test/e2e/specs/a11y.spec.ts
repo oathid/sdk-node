@@ -6,10 +6,11 @@ import { Inbox } from '../support/mailpit';
 
 // Gate: axe-core finds no WCAG 2.2 level AA violation on each screen of the
 // account app (a gate of release 1). Each screen is examined
-// in the light color scheme and in the dark color scheme.
+// in the light color scheme and in the dark color scheme, in Chromium, Firefox
+// and WebKit.
 
-// All screens use one person, thus the risk engine does not stop the suite.
-const email = personEmail('person-c');
+// All screens use one person for each browser, thus the risk engine does not
+// stop the suite.
 
 // The injection of axe-core must not depend on the Content Security Policy
 // of the account app.
@@ -17,7 +18,7 @@ test.use({ bypassCSP: true });
 
 interface Screen {
   name: string;
-  open: (page: Page) => Promise<void>;
+  open: (page: Page, email: string) => Promise<void>;
 }
 
 async function openSignIn(page: Page): Promise<void> {
@@ -30,7 +31,7 @@ const screens: Screen[] = [
   { name: 'sign-in, identifier step', open: openSignIn },
   {
     name: 'sign-in, email code step',
-    open: async (page) => {
+    open: async (page, email) => {
       await openSignIn(page);
       await page.getByLabel(ui.labels.identifier).fill(email);
       await page.getByRole('button', { name: ui.labels.emailCodeButton }).click();
@@ -39,7 +40,7 @@ const screens: Screen[] = [
   },
   {
     name: 'sign-in, email code step with an error message',
-    open: async (page) => {
+    open: async (page, email) => {
       const inbox = await Inbox.open(email);
       await openSignIn(page);
       await page.getByLabel(ui.labels.identifier).fill(email);
@@ -88,8 +89,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme });
 
     for (const screen of screens) {
-      test(`axe: ${screen.name}`, async ({ page }) => {
-        await screen.open(page);
+      test(`axe: ${screen.name}`, async ({ page, browserName }) => {
+        await screen.open(page, personEmail('person-c', browserName));
         const violations = await axeViolations(page);
         expect(violations, `WCAG 2.2 AA violations on "${screen.name}"`).toEqual([]);
       });

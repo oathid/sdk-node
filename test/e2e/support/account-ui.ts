@@ -79,13 +79,18 @@ export async function signInWithEmailCode(page: Page, email: string, inbox: Inbo
  * After a sign-in with an email code, the account app offers to add a
  * passkey. With `create` true, the test adds the passkey. The virtual
  * authenticator answers the WebAuthn request.
+ *
+ * A browser without the WebAuthn API (the WebKit of Playwright on Linux)
+ * shows the offer with the skip button only. Thus the test finds the offer
+ * by its skip button.
  */
 export async function answerPasskeyOffer(page: Page, create: boolean): Promise<boolean> {
   // After the code step, the page shows the offer, or it leaves the account
   // app for the redirect URI. Wait for the first of the two.
   const createButton = page.getByRole('button', { name: labels.createPasskey });
+  const skipButton = page.getByRole('button', { name: labels.skipPasskey });
   const accountOrigin = new URL(env.issuer).origin;
-  const offer = createButton.waitFor({ state: 'visible', timeout: 30_000 }).then(
+  const offer = skipButton.waitFor({ state: 'visible', timeout: 30_000 }).then(
     () => true,
     () => false,
   );
@@ -95,8 +100,13 @@ export async function answerPasskeyOffer(page: Page, create: boolean): Promise<b
   );
   const offered = await Promise.race([offer, left]);
   if (!offered) return false;
-  if (create) await createButton.click();
-  else await page.getByRole('button', { name: labels.skipPasskey }).click();
+  if (!create) {
+    await skipButton.click();
+    return true;
+  }
+  // Without the WebAuthn API, the offer has no create button.
+  if (!(await createButton.isVisible())) return false;
+  await createButton.click();
   return true;
 }
 
