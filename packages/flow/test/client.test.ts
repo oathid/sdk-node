@@ -318,6 +318,107 @@ describe('FlowClient in browser mode', () => {
     expect((error as ProblemError).code).toBe(code);
   });
 
+  it('lists the known devices with the cookie, and gives the next cursor', async () => {
+    const item = {
+      id: 'dvc_01JF6V',
+      current: true,
+      created_at: '2026-12-01T08:00:00Z',
+      last_used_at: '2026-12-14T08:00:00Z',
+      user_agent: 'Mozilla/5.0 Firefox/140.0',
+      future_member: true,
+    };
+    const fetch = mockFetch(json({ data: [item], next_cursor: 'cur_2' }), json({ data: [], next_cursor: null }));
+    const client = new FlowClient({ fetch });
+    const page = await client.listDevices();
+    expect(page.data).toEqual([item]);
+    expect(page.next_cursor).toBe('cur_2');
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('/v1/devices');
+    expect(init?.method).toBe('GET');
+    expect(init?.credentials).toBe('include');
+    expect(headersOf(init)[CSRF_HEADER]).toBeUndefined();
+
+    const last = await client.listDevices({ cursor: 'cur_2', limit: 20 });
+    expect(last).toEqual({ data: [], next_cursor: null });
+    expect(fetch.mock.calls[1]![0]).toBe('/v1/devices?cursor=cur_2&limit=20');
+  });
+
+  it('gives an empty page of devices if the server sends no data member', async () => {
+    const client = new FlowClient({ fetch: mockFetch(json({ next_cursor: '' })) });
+    await expect(client.listDevices()).resolves.toEqual({ data: [], next_cursor: null });
+  });
+
+  it('throws a ProblemError with the status 401 for the devices when no session exists', async () => {
+    const client = new FlowClient({ fetch: mockFetch(problem('unauthenticated', 401)) });
+    const error = await client.listDevices().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProblemError);
+    expect((error as ProblemError).status).toBe(401);
+    expect((error as ProblemError).code).toBe('unauthenticated');
+  });
+
+  it('revokes a device with DELETE, the cookie and the CSRF token of GET /v1/session', async () => {
+    const fetch = mockFetch(
+      json({ id: 'ses_1', csrf_token: 'c2Vzcw' }),
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 204 }),
+    );
+    const client = new FlowClient({ fetch });
+    await expect(client.revokeDevice('dvc/2')).resolves.toBeUndefined();
+    expect(fetch.mock.calls[0]![0]).toBe('/v1/session');
+    const [url, init] = fetch.mock.calls[1]!;
+    expect(url).toBe('/v1/devices/dvc%2F2');
+    expect(init?.method).toBe('DELETE');
+    expect(init?.credentials).toBe('include');
+    expect(headersOf(init)[CSRF_HEADER]).toBe('c2Vzcw');
+
+    /* The SDK keeps the token: the second revoke does not read the session again. */
+    await client.revokeDevice('dvc_3');
+    expect(fetch.mock.calls).toHaveLength(3);
+    expect(fetch.mock.calls[2]![0]).toBe('/v1/devices/dvc_3');
+    expect(headersOf(fetch.mock.calls[2]![1])[CSRF_HEADER]).toBe('c2Vzcw');
+  });
+
+  it('revokes a device without the CSRF header when the session has no csrf_token', async () => {
+    const fetch = mockFetch(json({ id: 'ses_1' }), new Response(null, { status: 204 }));
+    await new FlowClient({ fetch }).revokeDevice('dvc_2');
+    expect(fetch.mock.calls[1]![0]).toBe('/v1/devices/dvc_2');
+    expect(headersOf(fetch.mock.calls[1]![1])[CSRF_HEADER]).toBeUndefined();
+  });
+
+  it('revokes a device in native mode without the CSRF header and without the cookie', async () => {
+    const fetch = mockFetch(new Response(null, { status: 204 }));
+    await new FlowClient({ mode: 'native', fetch, headers: { Authorization: 'Bearer at_1' } }).revokeDevice('dvc_2');
+    expect(fetch.mock.calls).toHaveLength(1);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('/v1/devices/dvc_2');
+    expect(init?.credentials).toBe('omit');
+    expect(headersOf(init)[CSRF_HEADER]).toBeUndefined();
+    expect(headersOf(init).Authorization).toBe('Bearer at_1');
+  });
+
+  it('reads the CSRF token again one time after 403 csrf_invalid for a device', async () => {
+    const fetch = mockFetch(
+      json({ id: 'ses_1', csrf_token: 'b2xk' }),
+      problem('csrf_invalid', 403),
+      json({ id: 'ses_1', csrf_token: 'bmV3' }),
+      new Response(null, { status: 204 }),
+    );
+    await new FlowClient({ fetch }).revokeDevice('dvc_2');
+    expect(headersOf(fetch.mock.calls[1]![1])[CSRF_HEADER]).toBe('b2xk');
+    expect(headersOf(fetch.mock.calls[3]![1])[CSRF_HEADER]).toBe('bmV3');
+  });
+
+  it.each([
+    [401, 'unauthenticated'],
+    [404, 'not_found'],
+  ] as const)('throws a ProblemError with the status %i for the revoke of a device', async (status, code) => {
+    const client = new FlowClient({ fetch: mockFetch(json({ id: 'ses_1', csrf_token: 'c2Vzcw' }), problem(code, status)) });
+    const error = await client.revokeDevice('dvc_x').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProblemError);
+    expect((error as ProblemError).status).toBe(status);
+    expect((error as ProblemError).code).toBe(code);
+  });
+
   it('reads the theme of a client', async () => {
     const fetch = mockFetch(json({ tokens: { 'color.primary': '#1a56db' } }));
     const theme = await new FlowClient({ fetch }).theme('cli_sample');

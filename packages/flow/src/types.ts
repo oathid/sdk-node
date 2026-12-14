@@ -298,6 +298,30 @@ export interface SessionPage {
   [extra: string]: unknown;
 }
 
+/**
+ * An item of `GET /v1/devices`: one known device of the signed-in person. A known device
+ * is a browser with a device cookie of the identity. The list never gives the device cookie.
+ */
+export interface DeviceItem {
+  /** The device ID, with the prefix `dvc_`. */
+  id: string;
+  /** True for the device of the device cookie of this request (this browser). */
+  current: boolean;
+  created_at: string;
+  /** The last sign-in or email code with this device. */
+  last_used_at: string;
+  /** The `User-Agent` header of the last sign-in with this device. The server does not parse it. */
+  user_agent: string | null;
+  [extra: string]: unknown;
+}
+
+/** A page of `GET /v1/devices`. `next_cursor` is null on the last page. */
+export interface DevicePage {
+  data: DeviceItem[];
+  next_cursor: string | null;
+  [extra: string]: unknown;
+}
+
 /** A legal link of a theme. `key` is the label key of its text, and `text` is the English default. */
 export interface ThemeLink {
   url: string;

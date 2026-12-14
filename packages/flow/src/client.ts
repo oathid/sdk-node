@@ -1,7 +1,7 @@
 import { CsrfInvalidError, NetworkError, OathIDError, errorFromResponse } from './errors';
 import { createPkcePair, type PkcePair } from './pkce';
 import { newTraceId, traceparent } from './trace';
-import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, SessionPage, StartFlowRequest, SubmitValues, Theme } from './types';
+import type { DevicePage, Flow, FlowMode, FlowType, FlowNode, Message, Session, SessionPage, StartFlowRequest, SubmitValues, Theme } from './types';
 
 export const CSRF_HEADER = 'X-OathID-CSRF';
 export const FLOW_TOKEN_HEADER = 'X-OathID-Flow-Token';
@@ -40,6 +40,36 @@ export interface ListSessionsOptions {
   cursor?: string;
   /** The maximum number of items on the page: 1 to 200. The server default is 50. */
   limit?: number;
+}
+
+/** The options of `listDevices`. */
+export interface ListDevicesOptions {
+  /** The `next_cursor` of the page before. */
+  cursor?: string;
+  /** The maximum number of items on the page: 1 to 200. The server default is 50. */
+  limit?: number;
+}
+
+/* The query of a list request: `?cursor=...&limit=...`, or an empty string. */
+function pageQuery(options: { cursor?: string; limit?: number }): string {
+  const query = new URLSearchParams();
+  if (options.cursor) {
+    query.set('cursor', options.cursor);
+  }
+  if (options.limit !== undefined) {
+    query.set('limit', String(options.limit));
+  }
+  const search = query.toString();
+  return search ? `?${search}` : '';
+}
+
+/* A list page with a `data` array and a `next_cursor` that is a string or null. */
+function listPage<T extends { data: unknown[]; next_cursor: string | null }>(page: T | undefined): T {
+  return {
+    ...(page as T),
+    data: Array.isArray(page?.data) ? page.data : [],
+    next_cursor: typeof page?.next_cursor === 'string' && page.next_cursor ? page.next_cursor : null,
+  };
 }
 
 /** The result of `exportData`: the file and its name. */
@@ -165,7 +195,8 @@ export class FlowClient {
 
   /**
    * Read the current session. Returns `null` if no session exists.
-   * In browser mode, the SDK keeps the `csrf_token` of the response for `signOut` and `revokeSession`.
+   * In browser mode, the SDK keeps the `csrf_token` of the response for `signOut`, `revokeSession`
+   * and `revokeDevice`.
    */
   async session(): Promise<Session | null> {
     try {
@@ -210,21 +241,7 @@ export class FlowClient {
    * Without a session, the server returns 401: the SDK throws a `ProblemError`.
    */
   async listSessions(options: ListSessionsOptions = {}): Promise<SessionPage> {
-    const query = new URLSearchParams();
-    if (options.cursor) {
-      query.set('cursor', options.cursor);
-    }
-    if (options.limit !== undefined) {
-      query.set('limit', String(options.limit));
-    }
-    const search = query.toString();
-    const suffix = search ? `?${search}` : '';
-    const page = await this.request<SessionPage>('GET', `/v1/sessions${suffix}`, {});
-    return {
-      ...page,
-      data: Array.isArray(page?.data) ? page.data : [],
-      next_cursor: typeof page?.next_cursor === 'string' && page.next_cursor ? page.next_cursor : null,
-    };
+    return listPage(await this.request<SessionPage>('GET', `/v1/sessions${pageQuery(options)}`, {}));
   }
 
   /**
@@ -234,6 +251,27 @@ export class FlowClient {
    */
   async revokeSession(sessionId: string): Promise<void> {
     await this.sessionDelete(`/v1/sessions/${encodeURIComponent(sessionId)}`);
+  }
+
+  /**
+   * Read a page of the known devices of the signed-in person (`GET /v1/devices`), the
+   * newest first. The item of the device cookie of this browser has `current: true`.
+   * Without a session, the server returns 401: the SDK throws a `ProblemError`.
+   */
+  async listDevices(options: ListDevicesOptions = {}): Promise<DevicePage> {
+    return listPage(await this.request<DevicePage>('GET', `/v1/devices${pageQuery(options)}`, {}));
+  }
+
+  /**
+   * Revoke a known device of the signed-in person (`DELETE /v1/devices/{device_id}`).
+   * Then the device cookie of that browser uses the shared counters of the email address
+   * again. The sessions stay. For the current device, the server also removes the device
+   * cookie of this browser. An unknown, foreign, revoked or expired device gives a
+   * `ProblemError` with the status 404. As `signOut`, this request sends the cookie and
+   * the CSRF token of the session.
+   */
+  async revokeDevice(deviceId: string): Promise<void> {
+    await this.sessionDelete(`/v1/devices/${encodeURIComponent(deviceId)}`);
   }
 
   /**
