@@ -101,3 +101,76 @@ export function contrastErrorText(error: ContrastError, locale: string = uiLocal
     ? t('form.contrast.itemNoMinimum', values)
     : t('form.contrast.item', { ...values, required: formatRatio(error.required, locale) });
 }
+
+// The contrast check of the theme preview (oathid/sdk-node#14). The Admin API is the authority:
+// it refuses a theme with too little contrast, and the form shows its field errors (above).
+// The preview uses the same pairs and the same ratios only to show a color pair with too
+// little contrast before the save.
+
+/** A color pair of the first-party UIs: a foreground token on a background token. */
+export interface ThemePair {
+  foreground: string;
+  background: string;
+  /** The necessary contrast ratio: 4.5 for text, 3 for other parts (WCAG 2.2 level AA). */
+  required: number;
+}
+
+/** The color pairs of the first-party UIs. The list agrees with the pairs of the Admin API. */
+export const THEME_PAIRS: readonly ThemePair[] = [
+  { foreground: 'color-text', background: 'color-background', required: 4.5 },
+  { foreground: 'color-text', background: 'color-surface', required: 4.5 },
+  { foreground: 'color-muted', background: 'color-background', required: 4.5 },
+  { foreground: 'color-muted', background: 'color-surface', required: 4.5 },
+  { foreground: 'color-primary', background: 'color-surface', required: 4.5 },
+  { foreground: 'color-primary', background: 'color-background', required: 4.5 },
+  { foreground: 'color-primary-contrast', background: 'color-primary', required: 4.5 },
+  { foreground: 'color-error', background: 'color-surface', required: 4.5 },
+  { foreground: 'color-error', background: 'color-error-surface', required: 4.5 },
+  { foreground: 'color-success', background: 'color-success-surface', required: 4.5 },
+  { foreground: 'color-border', background: 'color-surface', required: 3 },
+  { foreground: 'color-focus', background: 'color-surface', required: 3 },
+  { foreground: 'color-focus', background: 'color-background', required: 3 },
+];
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** Tell if a value is a color in the form #rgb or #rrggbb: the form that the Admin API accepts. */
+export function isHexColor(value: string): boolean {
+  return HEX.test(value);
+}
+
+function channel(value: number): number {
+  const c = value / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+/** The relative luminance of a color in the form #rgb or #rrggbb (WCAG 2.2). */
+function luminance(hex: string): number {
+  const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => channel(Number.parseInt(h.slice(i, i + 2), 16)));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+/** The contrast ratio of two colors in the form #rgb or #rrggbb, from 1 to 21 (WCAG 2.2). */
+export function contrastRatio(a: string, b: string): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high! + 0.05) / (low! + 0.05);
+}
+
+/**
+ * Return the pairs of a set of colors with too little contrast, as contrast errors. A pair
+ * with a value that is not a color is not examined: the form shows that field error.
+ */
+export function lowContrastPairs(colors: Readonly<Record<string, string>>, scheme: 'light' | 'dark'): ContrastError[] {
+  const out: ContrastError[] = [];
+  for (const pair of THEME_PAIRS) {
+    const fg = colors[pair.foreground];
+    const bg = colors[pair.background];
+    if (!fg || !bg || !isHexColor(fg) || !isHexColor(bg)) continue;
+    const ratio = contrastRatio(fg, bg);
+    if (ratio < pair.required) {
+      out.push({ pointer: '', scheme, foreground: pair.foreground, background: pair.background, ratio, required: pair.required });
+    }
+  }
+  return out;
+}
