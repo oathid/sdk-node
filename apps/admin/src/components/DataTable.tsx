@@ -49,7 +49,7 @@ interface PagedTableProps<T> {
   columns: Column<T>[];
   rowKey: (item: T, index: number) => string;
   /** The key group of the list texts, for example "tenants" for the keys "list.tenants.*". */
-  texts: 'tenants' | 'clients' | 'identities' | 'auditEvents';
+  texts: 'tenants' | 'clients' | 'identities' | 'auditEvents' | 'themes' | 'webhooks';
 }
 
 /** Show a list with the loading, error and empty states, and a "Load more" button. */

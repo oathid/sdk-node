@@ -6,15 +6,28 @@ import type {
   ClientCreate,
   ClientWithSecret,
   Credential,
+  FlowDefinition,
+  FlowDefinitionUpdate,
+  FlowType,
   Identity,
   IdentityCreate,
   ListQuery,
   ListResponse,
   ProblemDetails,
   ProblemFieldError,
+  RiskPolicy,
+  RiskPolicyWrite,
   Session,
   Tenant,
   TenantCreate,
+  Theme,
+  ThemePatch,
+  ThemeWrite,
+  Webhook,
+  WebhookCreate,
+  WebhookTestResult,
+  WebhookUpdate,
+  WebhookWithSecret,
 } from './types';
 
 /** The base path of the Admin API. The app calls it on the same origin. */
@@ -22,6 +35,9 @@ export const ADMIN_API_BASE = '/admin/v1';
 
 /** The page size for lists. */
 export const PAGE_SIZE = '50';
+
+/** The status of the problem `precondition_failed`: the resource changed after the read. */
+export const PRECONDITION_FAILED = 412;
 
 /** An error from the Admin API. It holds the fields of the problem. */
 export class AdminApiError extends Error {
@@ -54,6 +70,7 @@ function defaultTitle(status: number): string {
   if (status === 401) return t('api.unauthenticated');
   if (status === 403) return t('api.forbidden');
   if (status === 404) return t('api.notFound');
+  if (status === PRECONDITION_FAILED) return t('api.changed');
   if (status >= 500) return t('api.serverError');
   return t('api.failedStatus', { status });
 }
@@ -79,11 +96,15 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   query?: ListQuery | undefined;
   body?: unknown;
+  /** The media type of the body. The default is application/json. */
+  contentType?: 'application/json' | 'application/merge-patch+json';
   /** One key for each submit attempt. The client makes one if it is not given. */
   idempotencyKey?: string;
+  /** The ETag of the resource for an update. The client sends it in If-Match. */
+  ifMatch?: string | null;
   /** Use this key, not the stored key. The sign-in page uses this. */
   apiKey?: string;
   /** Set to false to keep the user on the page when the API sends 401. */
@@ -110,19 +131,34 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-/** Send a request to the Admin API. Throw an AdminApiError if it fails. */
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** A resource and its version. Send the ETag in If-Match with an update of the resource. */
+export interface Tagged<T> {
+  data: T;
+  /** The ETag header of the response, or null if the response has none. */
+  etag: string | null;
+}
+
+/** Tell if an error is a 412 response: a different person changed the resource after the read. */
+export function isConflict(error: unknown): boolean {
+  return error instanceof AdminApiError && error.status === PRECONDITION_FAILED;
+}
+
+/** Send a request to the Admin API. Return the body and the ETag. Throw an AdminApiError if the request is not successful. */
+export async function apiRequestTagged<T>(path: string, options: RequestOptions = {}): Promise<Tagged<T>> {
   const method = options.method ?? 'GET';
   const key = options.apiKey ?? getApiKey();
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
   if (key) headers.Authorization = `Bearer ${key}`;
   let body: string | undefined;
   if (options.body !== undefined) {
-    headers['Content-Type'] = 'application/json';
+    headers['Content-Type'] = options.contentType ?? 'application/json';
     body = JSON.stringify(options.body);
   }
   if (method === 'POST') {
     headers['Idempotency-Key'] = options.idempotencyKey ?? crypto.randomUUID();
+  }
+  if (options.ifMatch) {
+    headers['If-Match'] = options.ifMatch;
   }
 
   let response: Response;
@@ -149,7 +185,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     throw error;
   }
-  return data as T;
+  return { data: data as T, etag: response.headers.get('ETag') };
+}
+
+/** Send a request to the Admin API. Throw an AdminApiError if it fails. */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await apiRequestTagged<T>(path, options)).data;
 }
 
 const seg = encodeURIComponent;
@@ -190,4 +231,57 @@ export const api = {
 
   listAuditEvents: (tenantId: string, query: ListQuery, signal?: AbortSignal) =>
     apiRequest<ListResponse<AuditEvent>>(`/tenants/${seg(tenantId)}/audit-events`, { query, signal }),
+
+  // The configuration resources (oathid/sdk-node#14). Each read gives the ETag, and each update sends it in If-Match.
+  listThemes: (tenantId: string, query: ListQuery, signal?: AbortSignal) =>
+    apiRequest<ListResponse<Theme>>(`/tenants/${seg(tenantId)}/themes`, { query, signal }),
+  getTheme: (tenantId: string, themeId: string, signal?: AbortSignal) =>
+    apiRequestTagged<Theme>(`/tenants/${seg(tenantId)}/themes/${seg(themeId)}`, { signal }),
+  createTheme: (tenantId: string, body: ThemeWrite, idempotencyKey: string) =>
+    apiRequest<Theme>(`/tenants/${seg(tenantId)}/themes`, { method: 'POST', body, idempotencyKey }),
+  // A JSON Merge Patch (RFC 7396): null removes a member.
+  updateTheme: (tenantId: string, themeId: string, patch: ThemePatch, etag: string | null) =>
+    apiRequestTagged<Theme>(`/tenants/${seg(tenantId)}/themes/${seg(themeId)}`, {
+      method: 'PATCH',
+      body: patch,
+      contentType: 'application/merge-patch+json',
+      ifMatch: etag,
+    }),
+  deleteTheme: (tenantId: string, themeId: string) =>
+    apiRequest<void>(`/tenants/${seg(tenantId)}/themes/${seg(themeId)}`, { method: 'DELETE' }),
+
+  getRiskPolicy: (tenantId: string, signal?: AbortSignal) =>
+    apiRequestTagged<RiskPolicy>(`/tenants/${seg(tenantId)}/risk-policy`, { signal }),
+  updateRiskPolicy: (tenantId: string, body: RiskPolicyWrite, etag: string | null) =>
+    apiRequestTagged<RiskPolicy>(`/tenants/${seg(tenantId)}/risk-policy`, { method: 'PUT', body, ifMatch: etag }),
+
+  getFlowDefinition: (tenantId: string, flowType: FlowType, signal?: AbortSignal) =>
+    apiRequestTagged<FlowDefinition>(`/tenants/${seg(tenantId)}/flow-definitions/${seg(flowType)}`, { signal }),
+  updateFlowDefinition: (tenantId: string, flowType: FlowType, body: FlowDefinitionUpdate, etag: string | null) =>
+    apiRequestTagged<FlowDefinition>(`/tenants/${seg(tenantId)}/flow-definitions/${seg(flowType)}`, {
+      method: 'PUT',
+      body,
+      ifMatch: etag,
+    }),
+
+  listWebhooks: (tenantId: string, query: ListQuery, signal?: AbortSignal) =>
+    apiRequest<ListResponse<Webhook>>(`/tenants/${seg(tenantId)}/webhooks`, { query, signal }),
+  getWebhook: (tenantId: string, webhookId: string, signal?: AbortSignal) =>
+    apiRequestTagged<Webhook>(`/tenants/${seg(tenantId)}/webhooks/${seg(webhookId)}`, { signal }),
+  createWebhook: (tenantId: string, body: WebhookCreate, idempotencyKey: string) =>
+    apiRequest<WebhookWithSecret>(`/tenants/${seg(tenantId)}/webhooks`, { method: 'POST', body, idempotencyKey }),
+  updateWebhook: (tenantId: string, webhookId: string, patch: WebhookUpdate, etag: string | null) =>
+    apiRequestTagged<Webhook>(`/tenants/${seg(tenantId)}/webhooks/${seg(webhookId)}`, {
+      method: 'PATCH',
+      body: patch,
+      contentType: 'application/merge-patch+json',
+      ifMatch: etag,
+    }),
+  deleteWebhook: (tenantId: string, webhookId: string) =>
+    apiRequest<void>(`/tenants/${seg(tenantId)}/webhooks/${seg(webhookId)}`, { method: 'DELETE' }),
+  testWebhook: (tenantId: string, webhookId: string, idempotencyKey: string) =>
+    apiRequest<WebhookTestResult>(`/tenants/${seg(tenantId)}/webhooks/${seg(webhookId)}/test`, {
+      method: 'POST',
+      idempotencyKey,
+    }),
 };

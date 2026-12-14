@@ -108,6 +108,27 @@ function MainNav({ route }: { route: Route }) {
                 {t('nav.auditEvents')}
               </NavLink>
             </li>
+            {/* The configuration resources (oathid/sdk-node#14, part A). */}
+            <li>
+              <NavLink target={{ name: 'themes', tenantId }} current={route} section={['theme', 'theme-new']}>
+                {t('nav.themes')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'risk-policy', tenantId }} current={route} section={[]}>
+                {t('nav.riskPolicy')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'flow-definitions', tenantId }} current={route} section={['flow-definition']}>
+                {t('nav.flowDefinitions')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'webhooks', tenantId }} current={route} section={['webhook', 'webhook-new']}>
+                {t('nav.webhooks')}
+              </NavLink>
+            </li>
           </ul>
         </>
       )}

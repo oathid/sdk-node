@@ -16,6 +16,16 @@ import { TenantNewPage } from './pages/TenantNewPage';
 import { TenantPage } from './pages/TenantPage';
 import { TenantsPage } from './pages/TenantsPage';
 import { navigate, parseHash, replaceUrl, routeHref, useHash, type Route } from './router';
+// The configuration resources (oathid/sdk-node#14, part A).
+import { FlowDefinitionPage } from './pages/FlowDefinitionPage';
+import { FlowDefinitionsPage } from './pages/FlowDefinitionsPage';
+import { RiskPolicyPage } from './pages/RiskPolicyPage';
+import { ThemeNewPage } from './pages/ThemeNewPage';
+import { ThemePage } from './pages/ThemePage';
+import { ThemesPage } from './pages/ThemesPage';
+import { WebhookNewPage } from './pages/WebhookNewPage';
+import { WebhookPage } from './pages/WebhookPage';
+import { WebhooksPage } from './pages/WebhooksPage';
 
 
 function Page({ route }: { route: Route }) {
@@ -40,6 +50,25 @@ function Page({ route }: { route: Route }) {
       return <IdentityPage tenantId={route.tenantId} identityId={route.identityId} />;
     case 'audit-events':
       return <AuditEventsPage tenantId={route.tenantId} />;
+    // The configuration resources (oathid/sdk-node#14, part A).
+    case 'themes':
+      return <ThemesPage tenantId={route.tenantId} />;
+    case 'theme-new':
+      return <ThemeNewPage tenantId={route.tenantId} />;
+    case 'theme':
+      return <ThemePage tenantId={route.tenantId} themeId={route.themeId} />;
+    case 'risk-policy':
+      return <RiskPolicyPage tenantId={route.tenantId} />;
+    case 'flow-definitions':
+      return <FlowDefinitionsPage tenantId={route.tenantId} />;
+    case 'flow-definition':
+      return <FlowDefinitionPage tenantId={route.tenantId} flowType={route.flowType} />;
+    case 'webhooks':
+      return <WebhooksPage tenantId={route.tenantId} />;
+    case 'webhook-new':
+      return <WebhookNewPage tenantId={route.tenantId} />;
+    case 'webhook':
+      return <WebhookPage tenantId={route.tenantId} webhookId={route.webhookId} />;
     default:
       return <NotFoundPage />;
   }
