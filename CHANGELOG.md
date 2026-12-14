@@ -10,6 +10,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Added
 
 - `@oathid/flow` follows the Flow API contract of Preview 2 (oathid/oathid
@@ -72,7 +74,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/oathid/sdk-node/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/oathid/sdk-node/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/oathid/sdk-node/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/oathid/sdk-node/compare/v0.1.0...v0.2.0
