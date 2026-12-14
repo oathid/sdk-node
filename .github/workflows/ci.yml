@@ -408,5 +408,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # Only the job "npm" of release.yml uses it, for npm trusted publishing.
+      # A called workflow cannot get more permissions than this job.
+      id-token: write
     uses: ./.github/workflows/release.yml
     secrets: inherit

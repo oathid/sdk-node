@@ -163,12 +163,17 @@ together. Then the workflow does these steps:
 4. It makes the GitHub release with the section of the version, the package files and
    `checksums.txt`. A signed release also has `checksums.txt.sig` and `cosign.pub`.
 5. It publishes the packages to GitHub Packages.
+6. It publishes the packages to npmjs.com with npm trusted publishing, if the repository
+   variable `NPM_PUBLISH` is `true`.
+7. It copies the images to `docker.io/oathid` and signs them, if the secrets
+   `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` exist in the environment `release`.
 
 If `deploy/cosign.pub` exists, the workflow must sign each release with its key. Without
 the two secrets, or with a different key, the release stops before the tag.
 
-A 0.x release is a prerelease. The publish to npmjs.com is off until the maintainers turn
-it on. Do not commit version changes yourself: the tag is the version.
+A 0.x release is a prerelease on GitHub. On npmjs.com and on GitHub Packages, a
+release gets the tag `latest` (a version with a hyphen gets `next`). Do not commit version changes yourself: the tag is the
+version.
 
 ## Documentation and prose
 
