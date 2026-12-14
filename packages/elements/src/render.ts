@@ -284,6 +284,9 @@ function renderImage(node: ImageNode, ctx: RenderContext): TemplateResult {
  * Render a redirect node: a link to an upstream provider, with the name of the provider.
  * A link is a normal tab stop, and the Enter key opens it. If the URL is not safe, the
  * renderer shows nothing.
+ *
+ * The node type is not in the Flow API of Preview 2. The server sends it from Preview 3.
+ * The type `RedirectNode` is hand-written until the contract of Preview 3 (issue #38).
  */
 function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult | typeof nothing {
   const url = safeLinkUrl(node.url);
