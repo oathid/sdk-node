@@ -9,6 +9,8 @@ import type {
   Message,
   Problem,
   Session,
+  SessionItem,
+  SessionPage,
   StartFlowRequest,
   Step,
   SubmitValues,
@@ -39,6 +41,9 @@ export const fromServer = {
   result: (v: FlowApi.Result): FlowResult => v,
   problem: (v: FlowApi.Problem): Problem => v,
   session: (v: FlowApi.Session): Session => v,
+  sessionItem: (v: FlowApi.SessionSummary): SessionItem => v,
+  sessionPage: (v: FlowApi.SessionList): SessionPage => v,
+  sessionCsrf: (v: FlowApi.Session): string | undefined => v.csrf_token,
   theme: (v: FlowApi.ThemeDocument): Theme => v,
 };
 
@@ -58,10 +63,19 @@ export const preview2 = {
 
 describe('contract with flow.yaml', () => {
   it('has the checks for the type checker', () => {
-    expect(Object.keys(fromServer)).toHaveLength(8);
+    expect(Object.keys(fromServer)).toHaveLength(11);
     expect(toServer.submit('identifier', { identifier: 'ada@example.com' })).toEqual({
       step: 'identifier',
       values: { identifier: 'ada@example.com' },
     });
+  });
+});
+
+describe('result types', () => {
+  it('accept the signed_out result, and keep the union narrowable', () => {
+    const signedOut: FlowResult = { type: 'signed_out', redirect_to: null };
+    const code = { type: 'authorization_code', code: 'c1' } as FlowResult;
+    const value: string | undefined = code.type === 'authorization_code' ? code.code : undefined;
+    expect([signedOut.type, value]).toEqual(['signed_out', 'c1']);
   });
 });

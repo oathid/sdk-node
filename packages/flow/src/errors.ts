@@ -44,6 +44,28 @@ export class StepMismatchError extends ProblemError {
   }
 }
 
+/** `403 csrf_invalid`: the `X-OathID-CSRF` header of a session request is missing or not correct. */
+export class CsrfInvalidError extends ProblemError {
+  constructor(problem: Problem, status: number) {
+    super(problem, status);
+    this.name = 'CsrfInvalidError';
+  }
+}
+
+/**
+ * `403 reauthentication_required`: the request needs a recent sign-in. Start a `step_up`
+ * flow. `maxAge` is the `max_age` member of the problem, if the server sent it.
+ */
+export class ReauthenticationRequiredError extends ProblemError {
+  readonly maxAge: number | undefined;
+
+  constructor(problem: Problem, status: number) {
+    super(problem, status);
+    this.name = 'ReauthenticationRequiredError';
+    this.maxAge = typeof problem.max_age === 'number' ? problem.max_age : undefined;
+  }
+}
+
 /** `410 flow_expired`: the flow expired. Start a new flow. */
 export class FlowExpiredError extends ProblemError {
   constructor(problem: Problem, status: number) {
@@ -137,6 +159,12 @@ export function problemToError(problem: Problem, status: number, headers?: Heade
   const code = problem.code;
   if (code === 'step_mismatch') {
     return new StepMismatchError(problem, status);
+  }
+  if (code === 'csrf_invalid') {
+    return new CsrfInvalidError(problem, status);
+  }
+  if (code === 'reauthentication_required') {
+    return new ReauthenticationRequiredError(problem, status);
   }
   if (code === 'flow_expired' || (code === undefined && status === 410)) {
     return new FlowExpiredError(problem, status);

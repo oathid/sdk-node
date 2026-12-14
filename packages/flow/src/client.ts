@@ -1,7 +1,7 @@
-import { NetworkError, OathIDError, errorFromResponse } from './errors';
+import { CsrfInvalidError, NetworkError, OathIDError, errorFromResponse } from './errors';
 import { createPkcePair, type PkcePair } from './pkce';
 import { newTraceId, traceparent } from './trace';
-import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, StartFlowRequest, SubmitValues, Theme } from './types';
+import type { Flow, FlowMode, FlowType, FlowNode, Message, Session, SessionPage, StartFlowRequest, SubmitValues, Theme } from './types';
 
 export const CSRF_HEADER = 'X-OathID-CSRF';
 export const FLOW_TOKEN_HEADER = 'X-OathID-Flow-Token';
@@ -34,6 +34,21 @@ export interface NativeStartRequest {
   [extra: string]: unknown;
 }
 
+/** The options of `listSessions`. */
+export interface ListSessionsOptions {
+  /** The `next_cursor` of the page before. */
+  cursor?: string;
+  /** The maximum number of items on the page: 1 to 200. The server default is 50. */
+  limit?: number;
+}
+
+/** The result of `exportData`: the file and its name. */
+export interface DataExport {
+  data: Blob;
+  /** The file name from `Content-Disposition`, else `oathid-export.json`. */
+  filename: string;
+}
+
 /** The result of `startNative`: the flow and the PKCE pair. Keep the verifier for the token request. */
 export interface NativeStart {
   flow: Flow;
@@ -59,6 +74,7 @@ export class FlowClient {
   private readonly traceIds = new Map<string, string>();
   private readonly csrfTokens = new Map<string, string>();
   private readonly flowTokens = new Map<string, string>();
+  private sessionCsrfToken: string | undefined;
 
   constructor(options: FlowClientOptions = {}) {
     this.mode = options.mode ?? 'browser';
@@ -146,21 +162,119 @@ export class FlowClient {
     this.flowTokens.delete(flowId);
   }
 
-  /** Read the current session. Returns `null` if no session exists. */
+  /**
+   * Read the current session. Returns `null` if no session exists.
+   * In browser mode, the SDK keeps the `csrf_token` of the response for `signOut` and `revokeSession`.
+   */
   async session(): Promise<Session | null> {
     try {
-      return await this.request<Session>('GET', '/v1/session', {});
+      const session = await this.request<Session>('GET', '/v1/session', {});
+      this.sessionCsrfToken = typeof session?.csrf_token === 'string' && session.csrf_token ? session.csrf_token : undefined;
+      return session;
     } catch (error) {
       if (error instanceof OathIDError && 'status' in error && (error.status === 401 || error.status === 404)) {
+        this.sessionCsrfToken = undefined;
         return null;
       }
       throw error;
     }
   }
 
-  /** Sign out from the current session. */
+  /*
+   * Browser mode: the CSRF token of the session (record 0024). If the SDK does not have it,
+   * it reads `GET /v1/session` first. Native mode sends no header.
+   */
+  private async sessionCsrf(): Promise<string | undefined> {
+    if (this.mode !== 'browser') {
+      return undefined;
+    }
+    if (!this.sessionCsrfToken) {
+      /* If the read fails, send the request without the header. The server then decides. */
+      await this.session().catch(() => undefined);
+    }
+    return this.sessionCsrfToken;
+  }
+
+  /**
+   * Sign out from the current session. In browser mode, the SDK sends the `csrf_token` of
+   * `GET /v1/session` in the `X-OathID-CSRF` header. It reads the session first if necessary.
+   */
   async signOut(): Promise<void> {
-    await this.request<void>('DELETE', '/v1/session', {});
+    await this.sessionDelete('/v1/session');
+    this.sessionCsrfToken = undefined;
+  }
+
+  /**
+   * Read a page of the sessions of the signed-in person (`GET /v1/sessions`).
+   * Without a session, the server returns 401: the SDK throws a `ProblemError`.
+   */
+  async listSessions(options: ListSessionsOptions = {}): Promise<SessionPage> {
+    const query = new URLSearchParams();
+    if (options.cursor) {
+      query.set('cursor', options.cursor);
+    }
+    if (options.limit !== undefined) {
+      query.set('limit', String(options.limit));
+    }
+    const search = query.toString();
+    const suffix = search ? `?${search}` : '';
+    const page = await this.request<SessionPage>('GET', `/v1/sessions${suffix}`, {});
+    return {
+      ...page,
+      data: Array.isArray(page?.data) ? page.data : [],
+      next_cursor: typeof page?.next_cursor === 'string' && page.next_cursor ? page.next_cursor : null,
+    };
+  }
+
+  /**
+   * End a session of the signed-in person (`DELETE /v1/sessions/{session_id}`).
+   * A session of a different person gives a `ProblemError` with the status 404.
+   * As `signOut`, this request sends the cookie and the CSRF token of the session.
+   */
+  async revokeSession(sessionId: string): Promise<void> {
+    await this.sessionDelete(`/v1/sessions/${encodeURIComponent(sessionId)}`);
+  }
+
+  /**
+   * Download the data of the signed-in person (`GET /v1/session/export`, record 0023).
+   * Without a recent sign-in, the server returns 403: the SDK throws a
+   * `ReauthenticationRequiredError`. Start a `step_up` flow, then call this function again.
+   */
+  async exportData(): Promise<DataExport> {
+    const headers: Record<string, string> = { Accept: 'application/json', ...this.extraHeaders };
+    const traceId = this.tracing ? newTraceId() : undefined;
+    if (traceId) {
+      headers[TRACEPARENT_HEADER] = traceparent(traceId);
+    }
+    let response: Response;
+    try {
+      response = await this.fetchFn(`${this.baseUrl}/v1/session/export`, {
+        method: 'GET',
+        headers,
+        credentials: this.mode === 'browser' ? 'include' : 'omit',
+      });
+    } catch (error) {
+      throw new NetworkError(error);
+    }
+    if (!response.ok) {
+      throw await errorFromResponse(response, traceId);
+    }
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    return { data: await response.blob(), filename: match?.[1] ?? 'oathid-export.json' };
+  }
+
+  /* A DELETE of a session with the CSRF token. After `403 csrf_invalid`, read the token again and try one more time. */
+  private async sessionDelete(path: string): Promise<void> {
+    try {
+      await this.request<void>('DELETE', path, { csrfToken: await this.sessionCsrf() });
+    } catch (error) {
+      if (this.mode !== 'browser' || !(error instanceof CsrfInvalidError)) {
+        throw error;
+      }
+      this.sessionCsrfToken = undefined;
+      await this.request<void>('DELETE', path, { csrfToken: await this.sessionCsrf() });
+    }
   }
 
   /** Read the theme of a client. */
@@ -194,7 +308,14 @@ export class FlowClient {
   private async request<T>(
     method: string,
     path: string,
-    opts: { body?: unknown; flowId?: string; flowOn400?: boolean; csrf?: boolean; traceId?: string },
+    opts: {
+      body?: unknown;
+      flowId?: string;
+      flowOn400?: boolean;
+      csrf?: boolean;
+      csrfToken?: string | undefined;
+      traceId?: string;
+    },
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json', ...this.extraHeaders };
     let traceId = opts.traceId;
@@ -214,6 +335,9 @@ export class FlowClient {
       if (csrf) {
         headers[CSRF_HEADER] = csrf;
       }
+    }
+    if (this.mode === 'browser' && opts.csrfToken) {
+      headers[CSRF_HEADER] = opts.csrfToken;
     }
     if (this.mode === 'native' && opts.flowId) {
       const token = this.flowTokens.get(opts.flowId);

@@ -142,13 +142,62 @@ describe('<oathid-logout>', () => {
   it('shows "You are signed out." and goes nowhere without redirect_to or with a URL that is not safe', async () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, href: 'http://localhost/logout?flow=flw_out', assign });
+    vi.stubGlobal('history', { length: 3, back: vi.fn() });
     for (const redirectTo of [null, 'javascript:alert(1)']) {
       const el = await mount(fakeClient(async () => completed({ type: 'signed_out', redirect_to: redirectTo })), { flow: 'flw_out' });
       expect(text(el.querySelector('[role="status"]'))).toBe('You are signed out.');
       expect(el.querySelector('a[href]')).toBeNull();
+      /* The next action is "Back" to the app. The signed-out state offers no account page. */
+      expect(el.querySelector('button[data-action="back"]')).not.toBeNull();
       el.remove();
     }
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('after the sign-out in a tab without history, the start page is the next action', async () => {
+    vi.stubGlobal('history', { length: 1, back: vi.fn() });
+    const el = await mount(fakeClient(async () => completed({ type: 'signed_out', redirect_to: null }, { client_id: 'cli_acme' })), {
+      flow: 'flw_out',
+      'account-href': '/account',
+    });
+    expect(accountLink(el)).toBeNull();
+    const home = el.querySelector<HTMLAnchorElement>('a[data-action="home"]');
+    expect(home?.classList.contains('oathid-button-primary')).toBe(true);
+    const url = new URL(home!.href);
+    expect(url.pathname).toBe('/');
+    expect(url.searchParams.get('client_id')).toBe('cli_acme');
+  });
+
+  it('after Cancel in a tab without history and without a client, the start page is the next action', async () => {
+    vi.stubGlobal('history', { length: 1, back: vi.fn() });
+    const el = await mount(fakeClient(async () => completed({ type: 'redirect', redirect_to: null })), {
+      flow: 'flw_out',
+      'account-href': '/account',
+      'home-href': '/start',
+    });
+    expect(text(el.querySelector('[role="status"]'))).toBe('You are still signed in.');
+    expect(accountLink(el)).toBeNull();
+    expect(new URL(el.querySelector<HTMLAnchorElement>('a[data-action="home"]')!.href).pathname).toBe('/start');
+  });
+
+  it('each state without a redirect has at least one next action, with and without history, client and account page', async () => {
+    const states: Array<() => Promise<Flow>> = [
+      async () => completed({ type: 'redirect', redirect_to: null }),
+      async () => completed({ type: 'signed_out', redirect_to: null }),
+      async () => flow({ state: 'expired', step: null }),
+      () => Promise.reject(new ProblemError({ type: 'x', title: 't', status: 404, code: 'flow_not_found' } as never, 404)),
+    ];
+    for (const get of states) {
+      for (const length of [1, 3]) {
+        const variants: Array<Record<string, string>> = [{}, { 'client-id': 'cli_acme' }, { 'client-id': 'cli_acme', 'account-href': '/account' }];
+        for (const attrs of variants) {
+          vi.stubGlobal('history', { length, back: vi.fn() });
+          const el = await mount(fakeClient(get), { flow: 'flw_out', ...attrs });
+          expect(el.querySelectorAll('.oathid-actions button, .oathid-actions a[href]').length).toBeGreaterThan(0);
+          el.remove();
+        }
+      }
+    }
   });
 
   it('shows "You are still signed in." after Cancel, with Back and the account page as next actions', async () => {

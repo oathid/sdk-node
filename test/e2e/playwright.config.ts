@@ -10,7 +10,7 @@ const channel = process.env.OATHID_BROWSER_CHANNEL || undefined;
 const chromium = { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) };
 
 // The gates that use the browser engine also run in Firefox and WebKit
-// (record 0023): the quickstart, a11y, trace and consent. Their projects have the
+// (record 0023): the quickstart, a11y, trace, consent, account and logout. Their projects have the
 // engine at the end of the name, for example "quickstart-firefox". The other
 // gates do not depend on the engine, thus they run in Chromium only:
 // - images sends HTTP requests from Node.js, and opens no page.
@@ -19,6 +19,9 @@ const chromium = { ...devices['Desktop Chrome'], ...(channel ? { channel } : {})
 //   library and the attacks run in Node.js.
 // - recovery is a passkey gate: the person adds a passkey after the recovery
 //   and signs in with it.
+// - mfa is a passkey gate too: the step-up uses a passkey. Its TOTP and
+//   recovery-code tests share one test person in one stack, thus they run in
+//   one engine only.
 // - The load test (load/run.ts) uses no browser.
 // The passkey tests run in Chromium only, because only Chromium has a virtual
 // WebAuthn authenticator (support/webauthn.ts).
@@ -45,6 +48,7 @@ const engineGates = [
   { gate: 'a11y', testMatch: /a11y\.spec\.ts/ },
   { gate: 'trace', testMatch: /trace\.spec\.ts/ },
   { gate: 'consent', testMatch: /consent\.spec\.ts/ },
+  { gate: 'account', testMatch: /account\.spec\.ts/ },
   { gate: 'logout', testMatch: /logout\.spec\.ts/ },
 ];
 
@@ -93,6 +97,8 @@ export default defineConfig({
           { name: 'trace', testMatch: /trace\.spec\.ts/, use: chromium },
           { name: 'consent', testMatch: /consent\.spec\.ts/, use: chromium },
           { name: 'recovery', testMatch: /recovery\.spec\.ts/, use: chromium },
+          { name: 'mfa', testMatch: /mfa\.spec\.ts/, use: chromium },
+          { name: 'account', testMatch: /account\.spec\.ts/, use: chromium },
           { name: 'logout', testMatch: /logout\.spec\.ts/, use: chromium },
         ]
       : []),

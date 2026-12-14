@@ -1,7 +1,8 @@
 # @oathid/elements
 
 Lit web components for the OathID screens: sign-in, registration, verification,
-account recovery, logout confirmation and errors. The components use only the Flow API, through `@oathid/flow`.
+account recovery, step-up, the account page, logout confirmation and errors. The components
+use only the Flow API, through `@oathid/flow`.
 
 ## Example
 
@@ -14,24 +15,45 @@ account recovery, logout confirmation and errors. The components use only the Fl
 
 - One generic renderer shows the nodes `input`, `button`, `passkey`, `text`, `image` and `redirect` of each
   step. Thus new code is not necessary for a new flow.
+- If the nodes of a step have a `group`, the renderer shows one form for each group. A
+  submit sends only the inputs of its group and the selected button.
+- `<oathid-account>` is the account page. It uses the `settings` flow, `GET /v1/sessions`
+  and `GET /v1/session/export`. Each group of the `settings` step is a section with a
+  heading. Without a session, the component goes to the sign-in page (attribute
+  `sign-in-url`). Cancel the `oathid-sign-in-required` event to stop that redirect.
 - The `image` node shows the image with the text alternative of its label. If the node
   has a `value`, for example the secret of a TOTP key, the renderer also shows it as text
   with a copy button. The image source must be a base64 `data:` URL of an image or an
   `https` URL. For development, an `http` URL is permitted only on `localhost` and
   `127.0.0.1`.
+- A `text` node with `values` (for example the recovery codes) shows the text, then the
+  values as a list in a monospace font with `translate="no"`, and one copy button. The
+  button copies all values, one value on each line. The component keeps the values
+  nowhere: when the step changes, they go away.
+- In a step with a code field (for example the second factor), the submit of the code is
+  the primary action and the first submit button. Thus Enter in the code field sends the
+  code. A passkey button is then a secondary action. In such a step, the button `method`
+  = `recovery_code` is also a secondary action: it sends only its value.
+- `<oathid-step-up>` shows the `step_up` flow. A person with a session confirms that it
+  is them with a second factor.
 - The `redirect` node shows a link to an upstream provider, with the name of the
   provider. The URL must be an `https` URL, or an `http` URL on `localhost` or
   `127.0.0.1`. The renderer does not show a node with a different URL.
 - The components are `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,
-  `<oathid-verification>`, `<oathid-recovery>`, `<oathid-logout>` and `<oathid-error-screen>`.
+  `<oathid-verification>`, `<oathid-recovery>`, `<oathid-step-up>`, `<oathid-account>`,
+  `<oathid-logout>` and `<oathid-error-screen>`.
 - `<oathid-recovery>` shows the steps of the `recovery` flow. Without a flow ID and with
   `auto-start`, it starts a `recovery` flow with `client-id` and `return-to`.
 - `<oathid-logout>` (`OathIDLogoutElement`) shows the step `logout` of the `logout` flow.
   "Sign out" sends `action` = `logout` and ends the session. "Cancel" sends only
   `action` = `cancel` and keeps the session. Only the end session endpoint starts a
   `logout` flow. Thus the component starts no flow, also with `auto-start`, and its end
-  states do not offer "Start again". The attribute `account-href` sets the link to the
-  account page. The link shows after "Cancel" and in the end states, if a client is known.
+  states do not offer "Start again". Each state without a redirect gives at least one
+  of these next actions:
+  - "Back", if the tab has a history.
+  - The link to the account page (`account-href`), if a client is known. The signed-out
+    state does not show this link.
+  - Else the link to the start page (`home-href`, default `/`).
 - The attribute `recovery-href` of `<oathid-sign-in>` and `<oathid-error-screen>` sets the
   link to the account recovery. The sign-in screen adds the client, the return URL and the
   locale of its flow to the link. Without the attribute, the screens show no link to the

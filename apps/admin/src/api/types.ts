@@ -59,7 +59,7 @@ export interface ClientFields {
   scopes?: string[];
   token_endpoint_auth_method?: TokenEndpointAuthMethod;
   jwks?: ApiObject | null;
-  id_token_signed_response_alg?: 'RS256';
+  id_token_signed_response_alg?: 'RS256' | 'ES256';
   theme_id?: string | null;
 }
 

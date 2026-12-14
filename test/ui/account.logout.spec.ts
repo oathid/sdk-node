@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { resolveRoute } from '../../apps/account/src/routes';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { expectKeyboardFocusVisible } from './axe';
 import { pressTab } from './browsers';
 import { LOGOUT_CSRF, logout, logoutCompleted } from './flow-fixtures';
@@ -15,16 +14,9 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 const CALLBACK = 'http://localhost:4173/signed-out';
 
-/* The logout screen links to the account page only if the account app has its route (/account). */
-const hasAccountPage = resolveRoute('/account').kind === 'flow';
-
-/** Find the link to the account page of the client. Without an account page in the app, the screen has no link. */
+/** Find the link to the account page of the client. */
 async function expectAccountLink(page: Page): Promise<void> {
   const account = page.locator('a[data-action="account"]');
-  if (!hasAccountPage) {
-    await expect(account).toHaveCount(0);
-    return;
-  }
   await expect(account).toHaveText('Go to your account');
   const href = new URL((await account.getAttribute('href')) ?? '', page.url());
   expect(href.pathname).toBe('/account');
@@ -42,8 +34,9 @@ interface LogoutMocks {
   starts?: string[];
 }
 
+/* The mocks go on the page, or on the context for a page that window.open() opens. */
 function mockLogout(mocks: LogoutMocks = {}) {
-  return async (page: Page) => {
+  return async (page: Page | BrowserContext) => {
     await page.route('**/v1/theme**', (route) => route.fulfill(json({ id: 'default', tokens: {} })));
     await page.route('**/v1/flows', (route) => {
       mocks.starts?.push(route.request().method());
@@ -200,8 +193,9 @@ test.describe('logout screen', () => {
     expect(csrf).toEqual([LOGOUT_CSRF]);
     await expect(page.getByRole('heading', { level: 1, name: 'Sign out' })).toBeFocused();
     await expect(page).toHaveURL(/\/logout\?flow=flw_logout/);
-    /* The next actions: "Back" to the app (in a tab with history), and the account page of the client. */
-    await expect(page.locator('button[data-action="back"]')).toBeVisible();
+    /* The next actions: "Back" to the app (only in a tab with history), and the account page of the client. */
+    const withHistory = await page.evaluate(() => history.length > 1);
+    await expect(page.locator('button[data-action="back"]')).toHaveCount(withHistory ? 1 : 0);
     await expectAccountLink(page);
     await pressTab(page);
     await expect(page.locator('.oathid-actions').locator('button, a[href]').first()).toBeFocused();
@@ -228,6 +222,71 @@ test.describe('logout screen', () => {
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.locator('a[data-action="account"]')).toHaveCount(0);
     await expect(page.locator('.oathid-actions').locator('button[data-action="back"], button[data-action="try_again"]').first()).toBeVisible();
+    expect(starts).toEqual([]);
+  });
+});
+
+/*
+ * A tab without history: window.open() opens the screen in a new tab (history.length = 1).
+ * In Firefox, a new page of the test also has no history. "Back" is then not possible, and
+ * each state must give a different next action.
+ */
+async function openWithoutHistory(page: Page, path: string, mocks: LogoutMocks): Promise<Page> {
+  await mockLogout(mocks)(page.context());
+  await page.goto('/favicon.svg');
+  const [tab] = await Promise.all([page.waitForEvent('popup'), page.evaluate((url) => void window.open(url), path)]);
+  await expect(tab.locator('h1')).toBeVisible();
+  await expect(tab.locator('[role="status"]:has-text("loads")')).toHaveCount(0);
+  expect(await tab.evaluate(() => history.length)).toBe(1);
+  return tab;
+}
+
+async function expectFirstActionFocusable(tab: Page): Promise<void> {
+  const first = tab.locator('.oathid-actions').locator('button, a[href]').first();
+  await expect(first).toBeVisible();
+  await expect(tab.locator('button[data-action="back"]')).toHaveCount(0);
+  await tab.locator('h1').focus();
+  await pressTab(tab);
+  await expect(first).toBeFocused();
+}
+
+test.describe('logout screen in a tab without history', () => {
+  test('after "Cancel", the account page of the client is the next action', async ({ page }) => {
+    const tab = await openWithoutHistory(page, '/logout?flow=flw_logout', { flow: logoutCompleted({ type: 'redirect', redirect_to: null }) });
+    await expect(tab.getByRole('status').filter({ hasText: 'You are still signed in.' })).toBeVisible();
+    await expectAccountLink(tab);
+    await expect(tab.locator('a[data-action="account"]')).toHaveClass(/oathid-button-primary/);
+    await expectFirstActionFocusable(tab);
+  });
+
+  test('after "Cancel" without a client, the start page is the next action', async ({ page }) => {
+    const tab = await openWithoutHistory(page, '/logout?flow=flw_logout', {
+      flow: logoutCompleted({ type: 'redirect', redirect_to: null }, false),
+    });
+    await expect(tab.locator('a[data-action="account"]')).toHaveCount(0);
+    await expect(tab.getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', /\/(\?|$)/);
+    await expectFirstActionFocusable(tab);
+  });
+
+  test('after the sign-out without a redirect URI, the start page is the next action', async ({ page }) => {
+    const tab = await openWithoutHistory(page, '/logout?flow=flw_logout', {
+      flow: logoutCompleted({ type: 'signed_out', redirect_to: null }),
+    });
+    await expect(tab.getByRole('status').filter({ hasText: 'You are signed out.' })).toBeVisible();
+    await expect(tab.locator('a[data-action="account"]')).toHaveCount(0);
+    const home = new URL((await tab.getByRole('link', { name: 'Go to the start page' }).getAttribute('href')) ?? '', tab.url());
+    expect(home.pathname).toBe('/');
+    expect(home.searchParams.get('client_id')).toBe('cli_acme');
+    await expectFirstActionFocusable(tab);
+  });
+
+  test('without a flow ID and without a client, the screen gives "Try again" and the start page', async ({ page }) => {
+    const starts: string[] = [];
+    const tab = await openWithoutHistory(page, '/logout', { starts });
+    await expect(tab.getByRole('alert')).toBeVisible();
+    await expect(tab.locator('button[data-action="try_again"]')).toBeVisible();
+    await expect(tab.getByRole('link', { name: 'Go to the start page' })).toBeVisible();
+    await expectFirstActionFocusable(tab);
     expect(starts).toEqual([]);
   });
 });

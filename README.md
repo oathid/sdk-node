@@ -15,7 +15,7 @@ OathID release 1.
 | Folder | Package | Contents |
 |---|---|---|
 | `packages/flow` | `@oathid/flow` | The TypeScript flow SDK. It starts, reads, submits and cancels flows. It does the passkey ceremonies and PKCE. It contains no UI. |
-| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery, logout and error screens. |
+| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery, step-up, logout and error screens. |
 | `packages/theme` | `@oathid/theme` | The design tokens for light and dark modes, the base CSS, the theme document type and its JSON Schema, and `applyTheme()` (record 0019). |
 | `apps/account` | `@oathid/account-app` | The standalone account app. It is static files around the web components. |
 | `apps/admin` | `@oathid/admin-app` | The admin app. It is a static React app on the Admin API. |
@@ -296,6 +296,8 @@ The Flow API sends the browser to these routes:
 | `/registration?flow={flow_id}` | Registration |
 | `/verification?flow={flow_id}` | Verification of an email address or a phone number |
 | `/recovery?flow={flow_id}` | Account recovery: an email code or a recovery code, then a new passkey |
+| `/step-up?flow={flow_id}` | Step-up: a person with a session confirms that it is them with a second factor |
+| `/account?client_id={client_id}` | The account page: profile, email address, passkeys, second factors, consents, sessions, data export and account deletion (`<oathid-account>`, the `settings` flow) |
 | `/logout?flow={flow_id}` | The confirmation of a sign-out. The end session endpoint sends the browser to it if the request has no `id_token_hint`. |
 | `/error?code={code}&trace_id={trace_id}` | The error screen, with a next action |
 
@@ -308,11 +310,16 @@ The Flow API sends the browser to these routes:
 - Each error state gives a next action: try again, start again, go back, or start the
   recovery. The sign-in screen and the error screen link to `/recovery` with the
   `client_id` and the `return_to` of the flow.
+- Each flow path accepts each flow type. The heading and the page title follow the type
+  of the flow. For example, a `step_up` flow on `/sign-in` has the title "Confirm that it is you".
 - Only the end session endpoint starts a `logout` flow. Without a flow ID, the logout
   screen starts no flow. It shows a message with a next action. After "Cancel", the
-  screen shows "You are still signed in." with "Back" (if the tab has a history). It
-  also shows a link to `/account` with the client of the flow, if the app has the route
-  `/account` and the flow has a client.
+  screen shows "You are still signed in." Each state of the logout screen without a
+  redirect gives at least one next action:
+  - "Back", if the tab has a history.
+  - A link to `/account` with the client of the flow, if the flow has a client (not after
+    the sign-out).
+  - Else a link to the start page `/`.
 - The build writes `index.html` also into each route folder. Thus a static server
   without a fallback to `index.html` also serves each route.
 - The app must be on the same origin as the Flow API. The image `account-ui` sends the API
@@ -342,6 +349,10 @@ if (hasErrors(flow)) {
 - Browser mode sends the flow cookie and the `X-OathID-CSRF` header.
 - Native mode sends the `X-OathID-Flow-Token` header. Use `startNative()`: it makes the
   PKCE pair, and it returns the verifier for the token request.
+- `listSessions()` reads the sessions of the signed-in person (`GET /v1/sessions`), and
+  `revokeSession(id)` ends one session. `signOut()` and `revokeSession()` send the
+  `csrf_token` of `GET /v1/session` in the `X-OathID-CSRF` header. A custom UI must also
+  send this header. `exportData()` downloads the data of the person.
 - `runPasskeyNode()`, `createPasskey()` and `getPasskey()` use the JSON forms of
   WebAuthn Level 3. If the browser does not have them, the SDK converts the values.
   `getPasskey(options, { mediation: 'conditional' })` shows passkeys in the autofill.
@@ -360,6 +371,13 @@ if (hasErrors(flow)) {
 - One generic renderer shows the nodes `input`, `button`, `passkey`, `text`, `image` and `redirect` of each
   step. New code is not necessary for a new flow. The renderer ignores node types that it does not
   know.
+- If the nodes of a step have a `group`, the renderer shows one form for each group. The
+  sequence of the groups is the sequence of their first nodes. A submit sends only the inputs of its group and
+  the selected button.
+- `<oathid-account>` is the account page. It puts each group of the `settings` step into a
+  section with a heading. It adds the sessions (`GET /v1/sessions`) with a "Revoke" button
+  for each other session, and a download of the data. Without a session, it goes to the
+  sign-in page with the URL of the account page in `return_to`.
 - The `image` node shows the image with the text alternative of its label. If the node
   has a `value`, for example the secret of a TOTP key, the renderer also shows it as text
   with a copy button. The image source must be a base64 `data:` URL of an image or an
@@ -370,7 +388,8 @@ if (hasErrors(flow)) {
   `127.0.0.1`. The renderer does not show a node with a different URL.
 - `<oathid-logout>` shows the step `logout` of the `logout` flow: "Sign out" ends the
   session, and "Cancel" keeps it. The component does not start a `logout` flow. The
-  attribute `account-href` sets the link to the account page.
+  attributes `account-href` and `home-href` set the links to the account page and to the
+  start page.
 - The text of a result comes from the first key that exists of
   `status.complete.<flow type>.<result type>`, `status.complete.<result type>` and
   `status.complete.default`.
