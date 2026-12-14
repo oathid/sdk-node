@@ -38,7 +38,7 @@ describeScreenGates('image and redirect nodes', [imageScreen, redirectScreen]);
 test.describe('image node', () => {
   test('the image has the text alternative of its label, and the secret shows as text', async ({ page }) => {
     await openScreen(page, imageScreen);
-    await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'QR code with the key for the authenticator app' })).toBeVisible();
     await expect(page.locator('.oathid-image-value')).toContainText('Setup key');
     await expect(page.locator('.oathid-image-value code')).toHaveText('JBSWY3DPEHPK3PXP');
     await expect(page.locator('code')).toHaveAttribute('translate', 'no');
@@ -62,11 +62,11 @@ test.describe('image node', () => {
     await expect(page.getByRole('status').filter({ hasText: 'The text is copied.' })).toBeAttached();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('JBSWY3DPEHPK3PXP');
     await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Code from the app')).toBeFocused();
+    await expect(page.getByLabel('Code from the authenticator app')).toBeFocused();
     await page.keyboard.type('123456');
     await page.keyboard.press('Enter');
     await expect(page.getByText('You are signed in.')).toBeVisible();
-    expect(body).toEqual({ step: 'totp_enroll', values: { code: '123456', action: 'submit' } });
+    expect(body).toEqual({ step: 'totp_enroll', values: { totp_code: '123456', action: 'submit' } });
   });
 });
 

@@ -1,5 +1,12 @@
 import '@oathid/elements';
-import { createTranslator, isTestLocale, localeDirection, registerTestLocales, type FlowChangeDetail } from '@oathid/elements';
+import {
+  DEFAULT_TEXTS,
+  createTranslator,
+  isTestLocale,
+  localeDirection,
+  registerTestLocales,
+  type FlowChangeDetail,
+} from '@oathid/elements';
 import { resolveRoute } from './routes';
 import '@oathid/theme/base.css';
 import './app.css';
@@ -34,10 +41,20 @@ function setLocale(locale: string): void {
 }
 setLocale(localeParam ?? (navigator.language || 'en'));
 
-const t = createTranslator({ lang: document.documentElement.lang });
-
 function setTitle(key: string): void {
-  document.title = t(key);
+  document.title = createTranslator({ lang: document.documentElement.lang })(key);
+}
+
+/*
+ * The title of the page follows the type of the flow, as the heading of the component does.
+ * For example, the authorize endpoint can send a `step_up` flow to `/sign-in?flow=`.
+ */
+function followFlowTitle(event: Event): void {
+  const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
+  const key = `title.${flow.type}`;
+  if (key in DEFAULT_TEXTS) {
+    setTitle(key);
+  }
 }
 
 /*
@@ -105,6 +122,9 @@ if (route.kind === 'redirect') {
   element.addEventListener('oathid-flow-start', keepFlowInUrl);
   element.addEventListener('oathid-flow-change', keepFlowInUrl);
   element.addEventListener('oathid-step', keepFlowInUrl);
+  for (const type of ['oathid-flow-start', 'oathid-flow-change', 'oathid-step']) {
+    element.addEventListener(type, followFlowTitle);
+  }
   main.replaceChildren(element);
   setTitle(route.titleKey);
 }

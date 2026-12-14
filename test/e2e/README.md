@@ -10,10 +10,11 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | A standard OIDC client library (openid-client) signs in | `yarn workspace @oathid/e2e e2e:oidc` | `specs/oidc-client.spec.ts` |
 | axe-core finds no WCAG 2.2 AA violation on each screen of the account app | `yarn workspace @oathid/e2e e2e:a11y` | `specs/a11y.spec.ts` |
 | The traceparent of the account app gets to the server log, and the log has no email address | `yarn workspace @oathid/e2e e2e:trace` | `specs/trace.spec.ts` |
+| Second factors: TOTP with a software generator, a recovery code, and a step-up from `urn:oathid:aal1` to `urn:oathid:aal2`. The Preview 2 server is necessary for the flow tests of this gate. Set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:mfa` | `specs/mfa.spec.ts` |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` |
 
-`yarn workspace @oathid/e2e e2e` runs the six Playwright gates in this sequence. The
+`yarn workspace @oathid/e2e e2e` runs the seven Playwright gates in this sequence. The
 attack simulator runs last, because its last attack blocks the IP address of the test
 computer for some minutes.
 
@@ -111,6 +112,7 @@ The default values agree with the two stacks.
 | `OATHID_CLIENT_ID` | `cli_sample` |
 | `OATHID_REDIRECT_URI` | `http://localhost:3001/callback` |
 | `OATHID_COMPOSE_FILE` | `deploy/compose.yaml` of this repository. The trace gate reads the server log through it. |
+| `OATHID_E2E_PREVIEW2` | Not set: the flow tests of `specs/mfa.spec.ts` do not run. `1`: they run. Set it for a server with the features of Preview 2. |
 | `OATHID_BROWSER_CHANNEL` | Not set: the Chromium of Playwright. `chrome`: Google Chrome. |
 
 ## Change the tests after a UI change

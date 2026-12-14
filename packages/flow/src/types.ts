@@ -90,6 +90,11 @@ export interface PasskeyNode extends NodeBase {
 export interface TextNode extends NodeBase {
   type: 'text';
   text?: Message;
+  /**
+   * Values that the person must keep, for example the recovery codes. A UI shows them
+   * as a list that is not translated, with one copy button. A UI keeps them nowhere.
+   */
+  values?: string[];
 }
 
 /**

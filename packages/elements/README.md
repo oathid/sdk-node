@@ -1,7 +1,7 @@
 # @oathid/elements
 
-Lit web components for the OathID screens: sign-in, registration, verification and
-errors. The components use only the Flow API, through `@oathid/flow`.
+Lit web components for the OathID screens: sign-in, registration, verification,
+step-up and errors. The components use only the Flow API, through `@oathid/flow`.
 
 ## Example
 
@@ -19,6 +19,16 @@ errors. The components use only the Flow API, through `@oathid/flow`.
   with a copy button. The image source must be a base64 `data:` URL of an image or an
   `https` URL. For development, an `http` URL is permitted only on `localhost` and
   `127.0.0.1`.
+- A `text` node with `values` (for example the recovery codes) shows the text, then the
+  values as a list in a monospace font with `translate="no"`, and one copy button. The
+  button copies all values, one value on each line. The component keeps the values
+  nowhere: when the step changes, they go away.
+- In a step with a code field (for example the second factor), the submit of the code is
+  the primary action and the first submit button. Thus Enter in the code field sends the
+  code. A passkey button is then a secondary action. The button value `recovery_code`
+  is a secondary action: it sends only its value.
+- `<oathid-step-up>` shows the `step_up` flow. A person with a session confirms that it
+  is them with a second factor.
 - The `redirect` node shows a link to an upstream provider, with the name of the
   provider. The URL must be an `https` URL, or an `http` URL on `localhost` or
   `127.0.0.1`. The renderer does not show a node with a different URL.

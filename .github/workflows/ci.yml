@@ -152,6 +152,9 @@ jobs:
       - name: "Gate: the traceparent of the UI gets to the server log"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:trace
+      - name: "Gate: second factors, recovery codes and step-up (skipped without OATHID_E2E_PREVIEW2)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:mfa
       - name: "Gate: attack simulator"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:attacks

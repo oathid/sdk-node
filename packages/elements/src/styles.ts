@@ -104,6 +104,13 @@ export const STYLES = `
   display: block; padding-block: 0.5rem; padding-inline: 0.75rem; letter-spacing: 0.08em;
   background: ${v('color-background')}; border: 1px solid ${v('color-border')}; border-radius: ${v('radius')};
 }
+.oathid-root .oathid-text-values { display: flex; flex-direction: column; gap: 0.5rem; }
+.oathid-root .oathid-values {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.25rem 1rem;
+  margin: 0; padding-block: 0.5rem; padding-inline: 0.75rem; list-style: none; letter-spacing: 0.04em;
+  background: ${v('color-background')}; border: 1px solid ${v('color-border')}; border-radius: ${v('radius')};
+}
+.oathid-root .oathid-values li { unicode-bidi: isolate; }
 .oathid-root .oathid-legal { margin-block: 1.5rem 0; margin-inline: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.875rem; }
 .oathid-root .oathid-legal a { display: inline-block; min-block-size: 1.5rem; padding-block: 0.125rem; padding-inline: 0; color: ${v('color-muted')}; }
 .oathid-root .oathid-visually-hidden {
@@ -111,7 +118,7 @@ export const STYLES = `
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 @media (forced-colors: active) {
-  .oathid-root .oathid-card, .oathid-root .oathid-message, .oathid-root .oathid-image-value code { border: 1px solid CanvasText; }
+  .oathid-root .oathid-card, .oathid-root .oathid-message, .oathid-root .oathid-image-value code, .oathid-root .oathid-values { border: 1px solid CanvasText; }
   .oathid-root .oathid-button { border: 2px solid ButtonText; forced-color-adjust: auto; }
   .oathid-root input[aria-invalid="true"] { border: 2px solid Mark; }
   .oathid-root input:focus-visible, .oathid-root button:focus-visible, .oathid-root a:focus-visible,

@@ -25,13 +25,15 @@ export interface AuthorizationResult {
 /**
  * Sends the page to the authorize endpoint, lets `signIn` complete the
  * sign-in screens, catches the redirect to the redirect URI, and exchanges
- * the code for tokens.
+ * the code for tokens. `params` adds parameters to the authorization request,
+ * for example `acr_values`.
  */
 export async function authorize(
   page: Page,
   config: client.Configuration,
   signIn: (page: Page) => Promise<void>,
   scope = 'openid profile email offline_access',
+  params: Record<string, string> = {},
 ): Promise<AuthorizationResult> {
   const verifier = client.randomPKCECodeVerifier();
   const challenge = await client.calculatePKCECodeChallenge(verifier);
@@ -44,6 +46,7 @@ export async function authorize(
     code_challenge_method: 'S256',
     state,
     nonce,
+    ...params,
   });
 
   // The redirect to the redirect URI ends the sign-in. The test reads the

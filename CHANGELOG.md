@@ -10,6 +10,15 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- New screens for the TOTP enrollment, the second factors, step-up and the recovery
+  codes. The `text` node has `values`: the UI shows them as a list that is not
+  translated, with one copy button, and keeps them nowhere. In a step with a code
+  field, the code submit is the primary action, and Enter sends the code. The component
+  `<oathid-step-up>` and the route `/step-up` show the `step_up` flow. The title of each
+  flow path follows the type of the flow.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

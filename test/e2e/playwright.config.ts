@@ -40,6 +40,7 @@ export default defineConfig({
     { name: 'oidc-client', testMatch: /oidc-client\.spec\.ts/ },
     { name: 'a11y', testMatch: /a11y\.spec\.ts/ },
     { name: 'trace', testMatch: /trace\.spec\.ts/ },
+    { name: 'mfa', testMatch: /mfa\.spec\.ts/ },
     { name: 'attacks', testMatch: /attacks\.spec\.ts/ },
   ],
 });
