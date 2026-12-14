@@ -160,14 +160,14 @@ function renderInput(node: InputNode, ctx: RenderContext): TemplateResult {
   </div>`;
 }
 
-function renderButton(node: ButtonNode, ctx: RenderContext, primary: boolean): TemplateResult {
+function renderButton(node: ButtonNode, ctx: RenderContext, primary: boolean, secondary: boolean): TemplateResult {
   const label = ctx.t(node.label ?? { key: `button.${node.value}`, text: node.value });
   return html`<button
     type="submit"
     class=${primary ? 'oathid-button oathid-button-primary' : 'oathid-button oathid-button-secondary'}
     name=${node.name}
     value=${node.value}
-    data-secondary=${isSecondaryButton(node) ? 'true' : 'false'}
+    data-secondary=${secondary ? 'true' : 'false'}
     aria-disabled=${ctx.busy ? 'true' : 'false'}
   >
     ${label}
@@ -193,9 +193,44 @@ function renderPasskey(node: PasskeyNode, ctx: RenderContext, primary: boolean):
     ${node.messages?.length ? renderFieldMessages(fieldId(ctx.idPrefix, node.name) + '-messages', node.messages, ctx.t) : nothing}`;
 }
 
-function renderText(node: TextNode, ctx: RenderContext): TemplateResult {
+/** Return the values of a text node that are not empty strings. */
+export function textValues(node: TextNode): string[] {
+  return Array.isArray(node.values) ? node.values.filter((v): v is string => typeof v === 'string' && v !== '') : [];
+}
+
+/**
+ * Render a text node. If the node has `values` (for example the recovery codes), the
+ * renderer shows them as a list that is not translated, in a monospace font, with one
+ * copy button. The button copies all values, one value on each line. The renderer keeps
+ * the values only in the page: when the step changes, they go away.
+ */
+function renderText(node: TextNode, ctx: RenderContext, index: number): TemplateResult {
   const label = node.text ?? node.label;
-  return html`<p class="oathid-text">${label ? ctx.t(label) : ''}</p>`;
+  const text = label ? ctx.t(label) : '';
+  const values = textValues(node);
+  if (!values.length) {
+    /* A text of the type error, for example "no method can give the level", is an alert. */
+    return node.text?.type === 'error'
+      ? html`<p class=${messageClass(node.text)} role="alert">${text}</p>`
+      : html`<p class="oathid-text">${text}</p>`;
+  }
+  const id = fieldId(ctx.idPrefix, node.name ?? `values-${index}`);
+  return html`<div class="oathid-text-values" data-node=${ifDefined(node.name)}>
+    <p class="oathid-text" id=${`${id}-text`}>${text}</p>
+    <ul class="oathid-values" translate="no" aria-labelledby=${`${id}-text`}>
+      ${values.map((v) => html`<li>${v}</li>`)}
+    </ul>
+    ${ctx.onCopy
+      ? html`<button
+          type="button"
+          class="oathid-button oathid-button-secondary oathid-copy"
+          aria-describedby=${`${id}-text`}
+          @click=${() => ctx.onCopy?.(values.join('\n'))}
+        >
+          ${ctx.t('button.copy_all')}
+        </button>`
+      : nothing}
+  </div>`;
 }
 
 /**
@@ -343,17 +378,33 @@ export function isSecondaryButton(node: ButtonNode): boolean {
 }
 
 /**
+ * Return true if a button is a secondary action in its step. In a step with a code field
+ * (for example the second factor), the button `method` = `recovery_code` is also secondary:
+ * it changes the method to a recovery code, and does not send the code field. In a step
+ * without a code field (for example the identifier step of the recovery), it sends the fields.
+ */
+export function isSecondaryInStep(node: ButtonNode, hasCodeField: boolean): boolean {
+  return isSecondaryButton(node) || (hasCodeField && node.name === 'method' && node.value === 'recovery_code');
+}
+
+/**
  * Render the nodes of a step. Unknown node types show nothing.
  * The first action that is not secondary (a button or a passkey button) is the primary action.
  * If the step has fields but only secondary buttons or no button, the renderer adds a
- * "Continue" submit button before the other buttons. The Enter key in a field uses the
+ * "Continue" submit button after the last field, before the next button or secondary
+ * passkey button. The Enter key in a field uses the
  * first submit button, thus Enter sends the fields and not, for example, "resend".
+ * A passkey button is a secondary action if the step has a code field (for example the
+ * second factor: a TOTP code or a passkey), or if it has conditional mediation and a field.
+ * Thus the submit of the code stays the primary action.
  * A sequence of scope texts (see `isScopeText`) shows as one list.
  */
 export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const nodes = step.nodes.filter(isKnownNode);
   const hasField = nodes.some((n) => n.type === 'input' && n.input_type !== 'hidden');
-  const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryButton(n as ButtonNode));
+  const hasCodeField = nodes.some((n) => n.type === 'input' && n.input_type === 'code');
+  const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryInStep(n as ButtonNode, hasCodeField));
+  const lastField = nodes.findLastIndex((n) => n.type === 'input' && n.input_type !== 'hidden');
   let needsContinue = hasField && !hasPrimaryButton;
   let primaryUsed = false;
   const takePrimary = () => {
@@ -369,7 +420,7 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   };
   const parts: unknown[] = [];
   let scopes: TextNode[] = [];
-  for (const node of nodes) {
+  for (const [index, node] of nodes.entries()) {
     if (isScopeText(node)) {
       scopes.push(node);
       continue;
@@ -378,33 +429,36 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
       parts.push(renderScopes(scopes, ctx));
       scopes = [];
     }
-    parts.push(renderNode(node));
+    parts.push(renderNode(node, index));
   }
   if (scopes.length) {
     parts.push(renderScopes(scopes, ctx));
   }
   return html`${parts}${needsContinue ? continueButton() : nothing}`;
 
-  function renderNode(node: FlowNode): TemplateResult | typeof nothing {
+  function renderNode(node: FlowNode, index: number): TemplateResult | typeof nothing {
+    const afterFields = index > lastField;
     switch (node.type) {
       case 'input':
         return renderInput(node as InputNode, ctx);
       case 'button': {
         const button = node as ButtonNode;
-        const before = needsContinue ? continueButton() : nothing;
-        const primary = isSecondaryButton(button) ? false : takePrimary();
-        return html`${before}${renderButton(button, ctx, primary)}`;
+        const before = needsContinue && afterFields ? continueButton() : nothing;
+        const secondary = isSecondaryInStep(button, hasCodeField);
+        return html`${before}${renderButton(button, ctx, secondary ? false : takePrimary(), secondary)}`;
       }
       case 'passkey': {
         const passkey = node as PasskeyNode;
-        if (passkey.mediation === 'conditional' && hasField) {
-          /* The autofill of the field shows the passkeys. The modal button is a second action. */
-          return renderPasskey(passkey, ctx, false);
+        if (!ctx.passkeySupported) {
+          return nothing;
         }
-        return renderPasskey(passkey, ctx, ctx.passkeySupported ? takePrimary() : false);
+        /* The autofill of the field shows the passkeys, or the code is the main action. The modal button is a second action. */
+        const secondary = hasCodeField || (passkey.mediation === 'conditional' && hasField);
+        const before = needsContinue && afterFields && secondary ? continueButton() : nothing;
+        return html`${before}${renderPasskey(passkey, ctx, secondary ? false : takePrimary())}`;
       }
       case 'text':
-        return renderText(node as TextNode, ctx);
+        return renderText(node as TextNode, ctx, index);
       case 'image':
         return renderImage(node as ImageNode, ctx);
       case 'redirect':

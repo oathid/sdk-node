@@ -19,6 +19,9 @@ const chromium = { ...devices['Desktop Chrome'], ...(channel ? { channel } : {})
 //   library and the attacks run in Node.js.
 // - recovery is a passkey gate: the person adds a passkey after the recovery
 //   and signs in with it.
+// - mfa is a passkey gate too: the step-up uses a passkey. Its TOTP and
+//   recovery-code tests share one test person in one stack, thus they run in
+//   one engine only.
 // - The load test (load/run.ts) uses no browser.
 // The passkey tests run in Chromium only, because only Chromium has a virtual
 // WebAuthn authenticator (support/webauthn.ts).
@@ -92,6 +95,7 @@ export default defineConfig({
           { name: 'trace', testMatch: /trace\.spec\.ts/, use: chromium },
           { name: 'consent', testMatch: /consent\.spec\.ts/, use: chromium },
           { name: 'recovery', testMatch: /recovery\.spec\.ts/, use: chromium },
+          { name: 'mfa', testMatch: /mfa\.spec\.ts/, use: chromium },
         ]
       : []),
     ...otherEngines.flatMap(({ engine, device }) =>

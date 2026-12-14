@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 /* The paths that the Flow API sends the browser to. */
-const ROUTES = ['sign-in', 'registration', 'verification', 'recovery', 'error'];
+const ROUTES = ['sign-in', 'registration', 'verification', 'recovery', 'step-up', 'error'];
 
 /*
  * Copy index.html to each route folder. Thus a static file server without a

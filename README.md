@@ -15,7 +15,7 @@ OathID release 1.
 | Folder | Package | Contents |
 |---|---|---|
 | `packages/flow` | `@oathid/flow` | The TypeScript flow SDK. It starts, reads, submits and cancels flows. It does the passkey ceremonies and PKCE. It contains no UI. |
-| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery and error screens. |
+| `packages/elements` | `@oathid/elements` | Lit web components for the sign-in, registration, verification, recovery, step-up and error screens. |
 | `packages/theme` | `@oathid/theme` | The design tokens for light and dark modes, the base CSS, the theme document type and its JSON Schema, and `applyTheme()` (record 0019). |
 | `apps/account` | `@oathid/account-app` | The standalone account app. It is static files around the web components. |
 | `apps/admin` | `@oathid/admin-app` | The admin app. It is a static React app on the Admin API. |
@@ -296,6 +296,7 @@ The Flow API sends the browser to these routes:
 | `/registration?flow={flow_id}` | Registration |
 | `/verification?flow={flow_id}` | Verification of an email address or a phone number |
 | `/recovery?flow={flow_id}` | Account recovery: an email code or a recovery code, then a new passkey |
+| `/step-up?flow={flow_id}` | Step-up: a person with a session confirms that it is them with a second factor |
 | `/error?code={code}&trace_id={trace_id}` | The error screen, with a next action |
 
 - If the URL has no flow ID, the app starts a browser flow with the `client_id` and the
@@ -307,6 +308,8 @@ The Flow API sends the browser to these routes:
 - Each error state gives a next action: try again, start again, go back, or start the
   recovery. The sign-in screen and the error screen link to `/recovery` with the
   `client_id` and the `return_to` of the flow.
+- Each flow path accepts each flow type. The heading and the page title follow the type
+  of the flow. For example, a `step_up` flow on `/sign-in` has the title "Confirm that it is you".
 - The build writes `index.html` also into each route folder. Thus a static server
   without a fallback to `index.html` also serves each route.
 - The app must be on the same origin as the Flow API. The image `account-ui` sends the API

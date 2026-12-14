@@ -2,7 +2,7 @@
 export type Route =
   | {
       kind: 'flow';
-      tag: 'oathid-sign-in' | 'oathid-registration' | 'oathid-verification' | 'oathid-recovery';
+      tag: 'oathid-sign-in' | 'oathid-registration' | 'oathid-verification' | 'oathid-recovery' | 'oathid-step-up';
       titleKey: string;
     }
   | { kind: 'error' }
@@ -13,6 +13,7 @@ const FLOW_ROUTES: Record<string, Route> = {
   '/registration': { kind: 'flow', tag: 'oathid-registration', titleKey: 'title.registration' },
   '/verification': { kind: 'flow', tag: 'oathid-verification', titleKey: 'title.verification' },
   '/recovery': { kind: 'flow', tag: 'oathid-recovery', titleKey: 'title.recovery' },
+  '/step-up': { kind: 'flow', tag: 'oathid-step-up', titleKey: 'title.step_up' },
   '/error': { kind: 'error' },
 };
 

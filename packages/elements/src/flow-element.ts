@@ -867,3 +867,14 @@ export class OathIDRecoveryElement extends OathIDFlowElement {
     this.flowType = 'recovery';
   }
 }
+
+/**
+ * `<oathid-step-up>`: the step-up screen. A person with a session confirms that it is
+ * them again with a second factor, for example before a sensitive action.
+ */
+export class OathIDStepUpElement extends OathIDFlowElement {
+  constructor() {
+    super();
+    this.flowType = 'step_up';
+  }
+}
