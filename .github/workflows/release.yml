@@ -366,13 +366,21 @@ jobs:
           # tag sha256-<digest>.sig of the same image repository.
           # The two images are signed at the same time. The step fails if
           # one signature fails.
-          pids=""
+          # First examine the two digests, thus no signature starts before an
+          # error.
+          refs=""
           for image in account-ui admin-ui; do
             digest=$(jq -r '."containerimage.digest" // empty' "$RUNNER_TEMP/$image.metadata.json")
             if ! printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
               echo "::error::The metadata of $image has no image digest."
               exit 1
             fi
+            refs="$refs $image@$digest"
+          done
+          pids=""
+          for ref in $refs; do
+            image=${ref%%@*}
+            digest=${ref#*@}
             cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
               "ghcr.io/oathid/$image@$digest" > "$RUNNER_TEMP/sign-$image.log" 2>&1 &
             pids="$pids $!:$image@$digest"
