@@ -307,9 +307,15 @@ if (hasErrors(flow)) {
 <oathid-sign-in flow="flw_01JF6R"></oathid-sign-in>
 ```
 
-- One generic renderer shows the nodes `input`, `button`, `passkey` and `text` of each
+- One generic renderer shows the nodes `input`, `button`, `passkey`, `text`, `image` and `redirect` of each
   step. New code is not necessary for a new flow. The renderer ignores node types that it does not
   know.
+- The `image` node shows the image with the text alternative of its label. If the node
+  has a `value`, for example the secret of a TOTP key, the renderer also shows it as text
+  with a copy button. The image source must be a base64 `data:` URL of an image or an
+  `https` URL.
+- The `redirect` node shows a link to an upstream provider, with the name of the
+  provider. The URL must be an `https` URL.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client (`GET /v1/theme`) sets CSS custom properties with the prefix

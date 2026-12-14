@@ -94,6 +94,7 @@ export class OathIDFlowElement extends LitElement {
     status: { state: true },
     busy: { state: true },
     banner: { state: true },
+    notice: { state: true },
   };
 
   flowId = '';
@@ -122,6 +123,8 @@ export class OathIDFlowElement extends LitElement {
   protected status: Status = 'loading';
   protected busy = false;
   protected banner: Banner | null = null;
+  /** A status text for the live region, for example "The text is copied." */
+  protected notice = '';
 
   private clientInstance: FlowClient | undefined;
   private readonly idPrefix = `oathid-${++nextId}`;
@@ -451,6 +454,7 @@ export class OathIDFlowElement extends LitElement {
     }
     this.busy = true;
     this.banner = null;
+    this.notice = '';
     this.abortConditional();
     try {
       const next = await this.client.submit(flow, values);
@@ -488,6 +492,17 @@ export class OathIDFlowElement extends LitElement {
     } finally {
       this.passkeyBusy = false;
       this.requestUpdate();
+    }
+  }
+
+  /** Copy a text to the clipboard, and announce the result in the live region. */
+  protected async copyText(text: string): Promise<void> {
+    this.notice = '';
+    try {
+      await globalThis.navigator.clipboard.writeText(text);
+      this.notice = this.t('status.copied');
+    } catch {
+      this.banner = { text: this.t('error.copy_failed') };
     }
   }
 
@@ -684,9 +699,10 @@ export class OathIDFlowElement extends LitElement {
               busy: this.busy,
               passkeySupported: this.passkeySupported,
               onPasskey: (node) => void this.onPasskey(node),
+              onCopy: (text) => void this.copyText(text),
             })}
           </form>
-          <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : ''}</p>
+          <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : this.notice}</p>
         `;
       }
     }

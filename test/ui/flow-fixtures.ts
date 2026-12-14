@@ -200,3 +200,75 @@ export function passkeyEnroll() {
     result: null,
   };
 }
+
+/* A QR-code-like SVG image as a base64 data URL, for the tests of the image node. */
+function qrImage(): string {
+  const cells: string[] = [];
+  for (let y = 0; y < 21; y++) {
+    for (let x = 0; x < 21; x++) {
+      if ((x * 7 + y * 13 + x * y) % 3 === 0) {
+        cells.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+      }
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><g fill="#000">${cells.join('')}</g></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+}
+
+/* A TOTP enrollment step (Flow API 1.0): the image node with the QR code and the secret, the code field and a submit button. */
+export function totpEnroll() {
+  return {
+    id: 'flw_totp',
+    type: 'sign_in',
+    mode: 'browser',
+    state: 'active',
+    csrf_token: 'Y3NyZi10b3Rw',
+    client_id: 'cli_sample',
+    step: {
+      name: 'totp_enroll',
+      nodes: [
+        { type: 'text', name: 'totp_intro', text: { key: 'text.totp_intro', text: 'Scan the QR code with your authenticator app.', type: 'info' } },
+        {
+          type: 'image',
+          name: 'totp_qr',
+          src: qrImage(),
+          width: 200,
+          height: 200,
+          label: { key: 'image.totp_qr', text: 'QR code for your authenticator app' },
+          value: 'JBSWY3DPEHPK3PXP',
+          value_label: { key: 'label.totp_secret', text: 'Setup key' },
+          messages: [],
+        },
+        {
+          type: 'input',
+          name: 'code',
+          input_type: 'code',
+          required: true,
+          label: { key: 'field.totp_code', text: 'Code from the app' },
+          attributes: { maxlength: '6' },
+          messages: [],
+        },
+        { type: 'button', name: 'action', value: 'submit', label: { key: 'button.totp_confirm', text: 'Confirm' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
+  };
+}
+
+/* The identifier step with two upstream providers (Flow API 1.0: the redirect node). */
+export function signInWithProviders(base = 'http://localhost:4173') {
+  const identifier = signInIdentifier();
+  const redirect = (id: string, name: string) => ({
+    type: 'redirect',
+    name: `upstream_${id}`,
+    url: `${base}/upstream/${id}?flow=flw_signin`,
+    provider: { id, name },
+    label: { key: 'button.redirect', text: `Continue with ${name}`, context: { provider: name } },
+    messages: [],
+  });
+  return {
+    ...identifier,
+    step: { ...identifier.step, nodes: [...identifier.step.nodes, redirect('google', 'Google'), redirect('github', 'GitHub')] },
+  };
+}

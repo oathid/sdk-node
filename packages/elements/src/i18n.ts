@@ -25,6 +25,10 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.passkey_invalid': 'The passkey is not valid. Try again.',
   'error.registration_failed': 'The registration failed. Try again later.',
   'error.registration_denied': 'The registration is not permitted.',
+  /* The label keys of the image and redirect nodes (Flow API 1.0). */
+  'image.totp_qr': 'QR code for your authenticator app',
+  'label.totp_secret': 'Setup key',
+  'button.redirect': 'Continue with {provider}',
   /* The texts that the UI shows itself. */
   'title.sign_in': 'Sign in',
   'title.registration': 'Register',
@@ -38,6 +42,10 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'button.start_again': 'Start again',
   'button.try_again': 'Try again',
   'button.back': 'Back',
+  'button.copy': 'Copy',
+  'label.image_value': 'If you cannot scan the image, type this key',
+  'status.copied': 'The text is copied.',
+  'error.copy_failed': 'The browser did not copy the text. Select the text, then copy it.',
   'status.loading': 'The page loads.',
   'status.busy': 'Wait.',
   'status.complete.session': 'You are signed in.',

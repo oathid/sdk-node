@@ -41,6 +41,11 @@ interface NodeBase {
   label?: Label;
   attributes?: Record<string, string>;
   messages?: Message[];
+  /**
+   * The group of the node, for example `profile` or `passkey` in a `settings` flow.
+   * A UI can show one section for each group.
+   */
+  group?: string;
   [extra: string]: unknown;
 }
 
@@ -87,12 +92,49 @@ export interface TextNode extends NodeBase {
   text?: Message;
 }
 
+/**
+ * An image, for example the QR code of a TOTP secret.
+ * `label` is the text alternative. `value` is the content of the image as text, for a
+ * person who cannot scan the image, for example the TOTP secret.
+ */
+export interface ImageNode extends NodeBase {
+  type: 'image';
+  name: string;
+  /** A `data:image/...` URL or an `https` URL. */
+  src: string;
+  /** The width in CSS pixels. */
+  width?: number;
+  /** The height in CSS pixels. */
+  height?: number;
+  /** The content of the image as text, for example the TOTP secret. */
+  value?: string;
+  /** The label of `value`. */
+  value_label?: Label;
+}
+
+/** The upstream provider of a `redirect` node. */
+export interface RedirectProvider {
+  /** The ID of the provider, for example `google`. */
+  id: string;
+  /** The name of the provider for the person, for example `Google`. */
+  name: string;
+  [extra: string]: unknown;
+}
+
+/** A link to an upstream provider, for social sign-in. A GET of `url` starts the sign-in at the provider. */
+export interface RedirectNode extends NodeBase {
+  type: 'redirect';
+  name: string;
+  url: string;
+  provider: RedirectProvider;
+}
+
 /** A node type that this SDK does not know. A UI must ignore it. */
 export interface UnknownNode extends NodeBase {
   type: string;
 }
 
-export type FlowNode = InputNode | ButtonNode | PasskeyNode | TextNode;
+export type FlowNode = InputNode | ButtonNode | PasskeyNode | TextNode | ImageNode | RedirectNode;
 
 export interface Step {
   name: string;
