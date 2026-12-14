@@ -5,6 +5,7 @@ import { FlowClient, type ApiResponse, type Flow, type Problem } from '../suppor
 import { Inbox } from '../support/mailpit';
 import { authorize, client, discover } from '../support/oidc';
 import { expectRiskEvent, expected, riskEventIds } from '../support/risk';
+import { withRiskPolicy } from '../support/admin-api';
 
 // Gate: the attack simulator (a gate of release 1). Each attack must cause
 // the expected action of the risk engine, with cause codes. The API response
@@ -28,50 +29,99 @@ function wrongCode(correct: string, n: number): string {
 
 /**
  * Makes sure that a response is a block of the risk engine: 429 with
- * Retry-After. The problem code is `email_code_locked` for the lock after
- * code guesses, and `rate_limited` for the velocity rules (server contract,
- * server commit 6c7985e).
+ * Retry-After and one of the expected problem codes.
  */
-function expectBlock(res: ApiResponse<unknown>, code: 'email_code_locked' | 'rate_limited'): void {
+function expectBlock(res: ApiResponse<unknown>, codes: Array<'email_code_locked' | 'rate_limited'>): void {
   expect(res.status, JSON.stringify(res.body)).toBe(429);
-  expect((res.body as Problem).code).toBe(code);
+  expect(codes).toContain((res.body as Problem).code);
   expect(res.headers.get('retry-after'), 'Retry-After header').toBeTruthy();
 }
 
-test('guesses of an email code: the engine locks the identity', async () => {
-  const before = await riskEventIds();
-  const email = uniqueEmail('atk-code');
-  const inbox = await Inbox.open(email);
-  const api = new FlowClient();
+/*
+ * Code guessing. The gate accepts two behaviours of the server:
+ * - Up to server release 0.2: after max_failures incorrect codes, the engine locks the
+ *   identifier: 429 `email_code_locked`.
+ * - From oathid/oathid issue #14: a flow fails after 5 incorrect codes, each code
+ *   submit for the identifier gets a growing delay, and after max_failures incorrect
+ *   codes from one IP address, the engine blocks that address: 429 `rate_limited`.
+ * In the two cases, the audit event has the action `block` and the cause code
+ * `code_guessing`. The test sets a short lock time and a short delay, and waits until
+ * the block ends. Thus the next tests can use the IP address of the runner.
+ */
+const LOCK_SECONDS = 15;
 
-  const started = await api.start('sign_in');
-  expect(started.status, JSON.stringify(started.body)).toBe(201);
-  const sent = await api.submit(started.body, { identifier: email, method: 'email_code' });
-  expect(sent.status, JSON.stringify(sent.body)).toBe(200);
-  let flow: Flow = sent.body;
-  expect(flow.step?.name).toBe('code');
-  const correct = await inbox.nextCode();
+test('guesses of an email code: the engine stops the guesses', async () => {
+  test.setTimeout(180_000);
+  const { policy, restore } = await withRiskPolicy((p) => ({
+    ...p,
+    code_guessing: { ...p.code_guessing, lock_seconds: LOCK_SECONDS },
+    delay_ms: 10,
+  }));
+  try {
+    const before = await riskEventIds();
+    const email = uniqueEmail('atk-code');
+    const inbox = await Inbox.open(email);
+    const maxFailures = policy.code_guessing?.max_failures ?? 10;
+    const limit = Math.max(MAX_CODE_GUESSES, maxFailures * 2 + 5);
 
-  let blocked: ApiResponse<Flow & Problem> | undefined;
-  let guesses = 0;
-  for (let n = 0; n < MAX_CODE_GUESSES && !blocked; n++) {
-    guesses++;
-    const res = await api.submit(flow, { code: wrongCode(correct, n) });
-    if (res.status === 429) blocked = res;
-    else {
-      expect(res.status, `guess ${n + 1}: ${JSON.stringify(res.body)}`).toBe(400);
-      flow = res.body;
+    let api = new FlowClient();
+    let flow: Flow | undefined;
+    let correct = '';
+    let blocked: ApiResponse<Flow & Problem> | undefined;
+    let guesses = 0;
+    while (guesses < limit && !blocked) {
+      if (!flow || flow.state === 'failed') {
+        // A new flow for the same identifier, also after a failed flow.
+        api = new FlowClient();
+        const started = await api.start('sign_in');
+        if (started.status === 429) {
+          blocked = started as ApiResponse<Flow & Problem>;
+          break;
+        }
+        expect(started.status, JSON.stringify(started.body)).toBe(201);
+        const sent = await api.submit(started.body, { identifier: email, method: 'email_code' });
+        if (sent.status === 429) {
+          blocked = sent;
+          break;
+        }
+        expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+        flow = sent.body;
+        expect(flow.step?.name).toBe('code');
+        correct = await inbox.nextCode();
+      }
+      guesses++;
+      const res = await api.submit(flow, { code: wrongCode(correct, guesses) });
+      if (res.status === 429) blocked = res;
+      else {
+        expect(res.status, `guess ${guesses}: ${JSON.stringify(res.body)}`).toBe(400);
+        flow = res.body;
+      }
     }
+    expect(blocked, `the engine did not stop ${limit} guesses`).toBeDefined();
+    expectBlock(blocked!, ['email_code_locked', 'rate_limited']);
+    test.info().annotations.push({
+      type: 'guesses before the block',
+      description: `${guesses} (${(blocked!.body as Problem).code})`,
+    });
+
+    // The identifier is locked, or the source is blocked: the correct code does not sign in.
+    if (flow && flow.state !== 'failed') {
+      const late = await api.submit(flow, { code: correct });
+      expect(late.status, JSON.stringify(late.body)).not.toBe(200);
+    }
+
+    await expectRiskEvent(expected.codeGuessing, before);
+
+    // Wait until the block ends, thus the next tests can use this IP address. The block
+    // lasts code_guessing.lock_seconds, and Retry-After gives the time left. A wait loop
+    // with POST /v1/flows does not show the end: the source block applies only to the
+    // flow submits.
+    const retryAfter = Number(blocked!.headers.get('retry-after'));
+    expect(retryAfter, 'the block lasts the lock time of the test policy').toBeLessThanOrEqual(LOCK_SECONDS + 5);
+    await new Promise((resolve) => setTimeout(resolve, (retryAfter + 2) * 1000));
+  } finally {
+    await restore();
   }
-  expect(blocked, `the engine did not stop ${MAX_CODE_GUESSES} guesses`).toBeDefined();
-  expectBlock(blocked!, 'email_code_locked');
-  test.info().annotations.push({ type: 'guesses before the block', description: String(guesses) });
-
-  // The identity is locked. The correct code also does not sign in.
-  const late = await api.submit(flow, { code: correct });
-  expect(late.status, JSON.stringify(late.body)).not.toBe(200);
-
-  await expectRiskEvent(expected.codeGuessing, before);
 });
 
 test('reuse of a refresh token: the engine revokes the session', async ({ page }) => {
@@ -124,7 +174,7 @@ test('many identifiers from one IP address: the engine blocks the source', async
   }
 
   expect(blocked, `the engine did not stop ${MAX_IDENTIFIERS} identifiers from one IP address`).toBeDefined();
-  expectBlock(blocked!, 'rate_limited');
+  expectBlock(blocked!, ['rate_limited']);
   test.info().annotations.push({ type: 'identifiers before the block', description: String(attempts) });
 
   await expectRiskEvent(expected.identifiersFromOneIp, before);

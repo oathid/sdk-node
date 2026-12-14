@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, type Page } from '@playwright/test';
+import { pressTab } from './browsers';
 
 const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
@@ -80,7 +81,7 @@ export async function expectKeyboardFocusVisible(page: Page, maxTabs = 60): Prom
   });
   const seen = new Set<string>();
   for (let i = 0; i < maxTabs; i++) {
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     const info = await page.evaluate(() => {
       let el: Element | null = document.activeElement;
       while (el?.shadowRoot?.activeElement) {

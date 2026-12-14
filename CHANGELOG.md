@@ -5,10 +5,12 @@ This file gives all notable changes of the OathID SDK for Node.js: the packages
 
 The format obeys [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). The
 versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Each
-`feat`, `fix` or `perf` commit, and each breaking change, adds an entry in the section
-"Unreleased". The release workflow moves these entries to the new version.
+`feat`, `fix` or `perf` commit, and each breaking change, adds a fragment in
+`changelog.d/`. The release workflow moves the fragments to the new version.
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-14
 
 ### Added
 
@@ -95,7 +97,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/oathid/sdk-node/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/oathid/sdk-node/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/oathid/sdk-node/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/oathid/sdk-node/compare/v0.2.0...v0.3.0

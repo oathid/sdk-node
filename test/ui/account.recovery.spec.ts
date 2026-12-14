@@ -11,6 +11,9 @@ import {
   signInIdentifier,
 } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
+import { pressTab } from './browsers';
+import { ACCOUNT_URL } from './servers';
+import { addVirtualAuthenticator, hasWebAuthnApi } from './webauthn';
 
 /*
  * The recovery screens (oathid/sdk-node#6): the route /recovery, the link from the sign-in
@@ -97,7 +100,12 @@ const recoveryPasskeyScreen: GateScreen = {
   path: '/recovery?flow=flw_rec',
   mock: (page) => mockApi(page, { get: fixed(recoveryPasskey()) }),
   ready: async (page) => {
-    await expect(page.locator('button[data-passkey="passkey"]')).toBeVisible();
+    /* A browser without the WebAuthn API shows no passkey button. The skip button stays. */
+    if (await hasWebAuthnApi(page)) {
+      await expect(page.locator('button[data-passkey="passkey"]')).toBeVisible();
+    } else {
+      await expect(page.locator('button[value="skip"]')).toBeVisible();
+    }
   },
 };
 
@@ -191,13 +199,13 @@ test.describe('the recovery route', () => {
         return route.fulfill(json(recoveryIdentifier(), 201));
       },
     });
-    await page.goto('/recovery?client_id=cli_sample&return_to=http%3A%2F%2Flocalhost%3A4173%2Frecovered');
+    await page.goto(`/recovery?client_id=cli_sample&return_to=${encodeURIComponent(`${ACCOUNT_URL}/recovered`)}`);
     await expect(page.getByLabel('Email address')).toBeVisible();
     expect(startBody).toEqual({
       type: 'recovery',
       mode: 'browser',
       client_id: 'cli_sample',
-      return_to: 'http://localhost:4173/recovered',
+      return_to: `${ACCOUNT_URL}/recovered`,
     });
     await expect(page).toHaveURL(/flow=flw_rec/);
     await expect(page).toHaveTitle('Account recovery');
@@ -261,7 +269,7 @@ test.describe('the recovery route', () => {
     });
     await page.goto('/recovery?flow=flw_rec');
     await page.getByRole('button', { name: 'Not now' }).click();
-    await page.waitForURL('http://localhost:4173/recovered');
+    await page.waitForURL(`${ACCOUNT_URL}/recovered`);
     await expect(page.getByRole('heading', { name: 'The app' })).toBeVisible();
     expect(bodies).toEqual([{ step: 'passkey_enroll', values: { action: 'skip' } }]);
   });
@@ -315,8 +323,8 @@ interface ErrorState {
   mocks?: Mocks;
   /** Do the steps that cause the error, after the page loads. */
   act?: (page: Page) => Promise<void>;
-  /** The accessible names of the actions that the state must show. */
-  actions: Array<{ role: 'button' | 'link'; name: string | RegExp }>;
+  /** The accessible names of the actions that the state must show. A passkey action needs the WebAuthn API. */
+  actions: Array<{ role: 'button' | 'link'; name: string | RegExp; passkey?: true }>;
 }
 
 const ERROR_STATES: ErrorState[] = [
@@ -385,7 +393,7 @@ const ERROR_STATES: ErrorState[] = [
     mocks: { get: fixed(signInCode()), submit: fixed(locked(), 429) },
     act: submitCode,
     actions: [
-      { role: 'button', name: 'Sign in with a passkey' },
+      { role: 'button', name: 'Sign in with a passkey', passkey: true },
       { role: 'link', name: 'Cannot sign in? Recover your account' },
     ],
   },
@@ -465,8 +473,11 @@ test.describe('each error state of the sign-in flow gives a next action', () => 
       const card = page.locator('.oathid-card');
       const controls = card.locator('button:visible, a[href]:visible');
       expect(await controls.count(), 'the state shows at least one action control').toBeGreaterThan(0);
+      const webAuthn = await hasWebAuthnApi(page);
       for (const action of state.actions) {
-        await expect(card.getByRole(action.role, { name: action.name })).toBeVisible();
+        const control = card.getByRole(action.role, { name: action.name });
+        /* A browser without the WebAuthn API shows no passkey button. */
+        await (action.passkey && !webAuthn ? expect(control).toHaveCount(0) : expect(control).toBeVisible());
       }
     });
   }
@@ -506,25 +517,14 @@ async function tabUntilFocused(page: Page, target: ReturnType<Page['locator']>, 
     if (await target.evaluate((el) => el === document.activeElement)) {
       return;
     }
-    await page.keyboard.press('Tab');
+    await pressTab(page);
   }
   await expect(target).toBeFocused();
 }
 
 /* The whole recovery flow with the keyboard only: Tab, typing and Enter. No click(). */
 test('keyboard only: a person recovers the account with an email code and adds a passkey', async ({ page }) => {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
+  const authenticator = await addVirtualAuthenticator(page);
 
   const bodies: Array<{ step: string; values: Record<string, any> }> = [];
   const responses = [recoveryCode(), recoveryPasskey(), recoveryCompleted()];
@@ -540,7 +540,7 @@ test('keyboard only: a person recovers the account with an email code and adds a
     },
   });
 
-  await page.goto('/recovery?client_id=cli_sample&return_to=http%3A%2F%2Flocalhost%3A4173%2Frecovered');
+  await page.goto(`/recovery?client_id=cli_sample&return_to=${encodeURIComponent(`${ACCOUNT_URL}/recovered`)}`);
   const heading = page.getByRole('heading', { level: 1, name: 'Account recovery' });
   await expect(heading).toBeFocused();
 
@@ -560,16 +560,15 @@ test('keyboard only: a person recovers the account with an email code and adds a
   await tabUntilFocused(page, addPasskey);
   await page.keyboard.press('Enter');
 
-  await page.waitForURL('http://localhost:4173/recovered');
+  await page.waitForURL(`${ACCOUNT_URL}/recovered`);
   await expect(page.getByRole('heading', { name: 'The app' })).toBeVisible();
 
-  expect(startBody).toEqual({ type: 'recovery', mode: 'browser', client_id: 'cli_sample', return_to: 'http://localhost:4173/recovered' });
+  expect(startBody).toEqual({ type: 'recovery', mode: 'browser', client_id: 'cli_sample', return_to: `${ACCOUNT_URL}/recovered` });
   expect(bodies.map((b) => b.step)).toEqual(['identifier', 'code', 'passkey_enroll']);
   expect(bodies[0]!.values).toEqual({ identifier: 'ada@example.com', method: 'email_code' });
   expect(bodies[1]!.values).toEqual({ code: '123456' });
   const credential = bodies[2]!.values.passkey;
   expect(credential.type).toBe('public-key');
   expect(credential.response.attestationObject).toMatch(/^[A-Za-z0-9_-]+$/);
-  const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
-  expect(credentials).toHaveLength(1);
+  expect(await authenticator.credentialCount()).toBe(1);
 });

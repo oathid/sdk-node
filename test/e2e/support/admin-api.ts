@@ -81,3 +81,33 @@ export async function createClient(options: { name: string; redirectUri: string;
 }
 
 export { admin };
+
+export type RiskPolicy = Record<string, unknown> & {
+  code_guessing?: { max_failures?: number; lock_seconds?: number };
+  delay_ms?: number;
+};
+
+/**
+ * Changes the risk policy of the dev tenant for one test, and gives a function that
+ * restores the original policy. `change` gets a copy of the policy and returns the new
+ * policy. The read-only member `updated_at` is not sent back.
+ */
+export async function withRiskPolicy(change: (policy: RiskPolicy) => RiskPolicy): Promise<{ policy: RiskPolicy; restore: () => Promise<void> }> {
+  const path = `/tenants/${await devTenantId()}/risk-policy`;
+  const current = await admin<RiskPolicy>(path);
+  if (current.status !== 200) throw new Error(`GET ${path}: HTTP ${current.status}`);
+  const { updated_at: _readOnly, ...original } = current.body;
+  const policy = change(structuredClone(original) as RiskPolicy);
+  const etag = current.headers.get('etag');
+  const put = await admin<unknown>(path, { method: 'PUT', body: JSON.stringify(policy), headers: etag ? { 'If-Match': etag } : {} });
+  if (put.status !== 200) throw new Error(`PUT ${path}: HTTP ${put.status} ${JSON.stringify(put.body)}`);
+  return {
+    policy,
+    restore: async () => {
+      const now = await admin<unknown>(path);
+      const tag = now.headers.get('etag');
+      const res = await admin<unknown>(path, { method: 'PUT', body: JSON.stringify(original), headers: tag ? { 'If-Match': tag } : {} });
+      if (res.status !== 200) throw new Error(`PUT ${path} (restore): HTTP ${res.status}`);
+    },
+  };
+}
