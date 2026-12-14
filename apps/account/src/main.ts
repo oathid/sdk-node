@@ -98,6 +98,13 @@ function recoveryHrefFromQuery(): string | undefined {
   return search ? `${RECOVERY_PATH}?${search}` : RECOVERY_PATH;
 }
 
+/*
+ * The account page. The logout screen links to it after "Cancel" and in its end states,
+ * but only if this app has the route of the account page.
+ */
+const ACCOUNT_PATH = '/account';
+const hasAccountPage = resolveRoute(ACCOUNT_PATH).kind === 'flow';
+
 const route = resolveRoute(location.pathname);
 
 if (route.kind === 'redirect') {
@@ -137,9 +144,13 @@ if (route.kind === 'redirect') {
   if (returnTo) {
     element.setAttribute('return-to', returnTo);
   }
+  /* The logout screen ignores auto-start: only the end session endpoint starts a logout flow. */
   element.setAttribute('auto-start', '');
   if (route.tag === 'oathid-sign-in') {
     element.setAttribute('recovery-href', RECOVERY_PATH);
+  }
+  if (route.tag === 'oathid-logout' && hasAccountPage) {
+    element.setAttribute('account-href', ACCOUNT_PATH);
   }
   /* The OathID lockup. The logo of the theme of the tenant replaces it. */
   element.setAttribute('logo', '/oathid-lockup.svg');

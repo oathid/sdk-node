@@ -100,7 +100,8 @@ describe('groups of a step', () => {
 describe('result texts', () => {
   it('uses the first key of the chain that exists', () => {
     expect(resultTextKey('settings', { type: 'signed_out', redirect_to: null })).toBe('status.complete.settings.signed_out');
-    expect(resultTextKey('logout', { type: 'signed_out', redirect_to: null })).toBe('status.complete.signed_out');
+    expect(resultTextKey('logout', { type: 'signed_out', redirect_to: null })).toBe('status.complete.logout.signed_out');
+    expect(resultTextKey('recovery', { type: 'signed_out', redirect_to: null })).toBe('status.complete.signed_out');
     expect(resultTextKey('sign_in', { type: 'session' })).toBe('status.complete.session');
     expect(resultTextKey('sign_in', { type: 'future' })).toBe('status.complete.default');
     expect(resultTextKey('sign_in', null)).toBe('status.complete.default');

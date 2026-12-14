@@ -1,8 +1,8 @@
 # @oathid/elements
 
 Lit web components for the OathID screens: sign-in, registration, verification,
-account recovery, step-up, the account page and errors. The components use only the Flow
-API, through `@oathid/flow`.
+account recovery, step-up, the account page, logout confirmation and errors. The components
+use only the Flow API, through `@oathid/flow`.
 
 ## Example
 
@@ -40,9 +40,20 @@ API, through `@oathid/flow`.
   provider. The URL must be an `https` URL, or an `http` URL on `localhost` or
   `127.0.0.1`. The renderer does not show a node with a different URL.
 - The components are `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,
-  `<oathid-verification>`, `<oathid-recovery>` and `<oathid-error-screen>`.
+  `<oathid-verification>`, `<oathid-recovery>`, `<oathid-step-up>`, `<oathid-account>`,
+  `<oathid-logout>` and `<oathid-error-screen>`.
 - `<oathid-recovery>` shows the steps of the `recovery` flow. Without a flow ID and with
   `auto-start`, it starts a `recovery` flow with `client-id` and `return-to`.
+- `<oathid-logout>` (`OathIDLogoutElement`) shows the step `logout` of the `logout` flow.
+  "Sign out" sends `action` = `logout` and ends the session. "Cancel" sends only
+  `action` = `cancel` and keeps the session. Only the end session endpoint starts a
+  `logout` flow. Thus the component starts no flow, also with `auto-start`, and its end
+  states do not offer "Start again". Each state without a redirect gives at least one
+  of these next actions:
+  - "Back", if the tab has a history.
+  - The link to the account page (`account-href`), if a client is known. The signed-out
+    state does not show this link.
+  - Else the link to the start page (`home-href`, default `/`).
 - The attribute `recovery-href` of `<oathid-sign-in>` and `<oathid-error-screen>` sets the
   link to the account recovery. The sign-in screen adds the client, the return URL and the
   locale of its flow to the link. Without the attribute, the screens show no link to the
@@ -55,6 +66,10 @@ API, through `@oathid/flow`.
 - The attributes `logo`, `logo-dark` and `logo-alt` give a default logo. The logo of the
   theme of the tenant replaces it.
 - Each text comes from a label key, with the English default text.
+- The text of a result comes from the first key that exists of
+  `status.complete.<flow type>.<result type>`, `status.complete.<result type>` and
+  `status.complete.default`. For example, `status.complete.logout.signed_out` gives
+  "You are signed out."
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to
   stop the redirect.
 

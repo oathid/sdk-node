@@ -88,6 +88,9 @@ const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 /* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
 const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
 
+/* The flow types that only the server starts. The end session endpoint starts a `logout` flow. */
+const SERVER_STARTED_FLOWS = new Set(['logout']);
+
 /**
  * Make the link to the account recovery. The link keeps the client, the return URL and the
  * locale of the current flow, thus the recovery flow starts for the same app. A parameter
@@ -243,16 +246,31 @@ export class OathIDFlowElement extends LitElement {
     this.classList.add('oathid-root');
     this.darkQuery = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
     this.darkQuery?.addEventListener('change', this.onSchemeChange);
+    if (typeof MutationObserver === 'function') {
+      this.modeObserver = new MutationObserver(this.onSchemeChange);
+      this.modeObserver.observe(this.ownerDocument.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-oathid-theme'],
+        subtree: true,
+      });
+    }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.abortConditional();
     this.darkQuery?.removeEventListener('change', this.onSchemeChange);
+    this.modeObserver?.disconnect();
+    this.modeObserver = undefined;
   }
 
-  /* The color tokens of a theme apply only in the light mode. Apply them again when the mode changes. */
+  /*
+   * The light colors of a theme apply in the light mode, and its dark colors (tokens_dark) in
+   * the dark mode. Apply the theme again when the mode of the system changes, or when the
+   * page changes the attribute data-oathid-theme.
+   */
   private darkQuery: MediaQueryList | undefined;
+  private modeObserver: MutationObserver | undefined;
   private readonly onSchemeChange = (): void => {
     if (this.theme) {
       applyTheme(this.theme, this, { mode: colorMode(this) });
@@ -326,6 +344,9 @@ export class OathIDFlowElement extends LitElement {
   }
 
   private async startFlow(): Promise<Flow> {
+    if (!this.canStartFlow()) {
+      throw new OathIDError('flow_start_refused', 'Only the server starts a flow of this type.');
+    }
     const clientId = this.knownClientId();
     if (!clientId) {
       throw new OathIDError('client_id_required', 'A new flow needs a client ID.');
@@ -353,8 +374,21 @@ export class OathIDFlowElement extends LitElement {
     return this.flow?.client_id || this.clientId || '';
   }
 
+  /**
+   * Return true if the component can start a flow of its type. Only the server starts a
+   * `logout` flow. For such a type, the component starts no flow, also with `auto-start`,
+   * and its end states do not offer "Start again".
+   */
+  protected canStartFlow(): boolean {
+    return !SERVER_STARTED_FLOWS.has(this.flow?.type ?? this.flowType);
+  }
+
   /** Start a new flow of the same type, for example after the flow expired. */
   async startAgain(options: { banner?: Banner } = {}): Promise<void> {
+    /* Only the server starts a flow of this type. The current state stays. */
+    if (!this.canStartFlow()) {
+      return;
+    }
     this.abortConditional();
     this.status = 'loading';
     this.banner = null;
@@ -471,7 +505,7 @@ export class OathIDFlowElement extends LitElement {
   }
 
   protected handleError(error: unknown, duringLoad = false): void {
-    if (error instanceof OathIDError && error.code === 'client_id_required') {
+    if (error instanceof OathIDError && (error.code === 'client_id_required' || error.code === 'flow_start_refused')) {
       this.end('error.flow_missing');
       return;
     }
@@ -822,9 +856,10 @@ export class OathIDFlowElement extends LitElement {
    * gives "Try again": it reads the same flow again, or it starts a new flow again if the
    * start did not complete. If a client is known, "Start again" starts a new flow. Else
    * "Back" goes back to the app. If no other action is possible, "Try again" loads the page
-   * again. A failed `sign_in` flow also offers the recovery.
+   * again. A failed `sign_in` flow also offers the recovery. A flow type that only the
+   * server starts (`logout`) does not offer "Start again".
    */
-  private renderEndActions(): TemplateResult[] {
+  protected renderEndActions(): TemplateResult[] {
     const actions: TemplateResult[] = [];
     const variant = () => (actions.length ? 'oathid-button oathid-button-secondary' : 'oathid-button oathid-button-primary');
     const tryAgain = (action: () => void) =>
@@ -834,7 +869,7 @@ export class OathIDFlowElement extends LitElement {
     if (this.flowId && RETRYABLE_END_TEXTS.has(this.endedText)) {
       actions.push(tryAgain(() => void (this.startFailed ? this.startAgain() : this.load())));
     }
-    if (this.knownClientId()) {
+    if (this.knownClientId() && this.canStartFlow()) {
       actions.push(
         html`<button type="button" class=${variant()} data-action="start_again" @click=${() => void this.startAgain()}>
           ${this.t('button.start_again')}
@@ -859,6 +894,15 @@ export class OathIDFlowElement extends LitElement {
     return actions;
   }
 
+  /**
+   * The label key of the text of an end state. A flow type can have its own text, for
+   * example `error.logout.flow_expired` in place of `error.flow_expired`.
+   */
+  protected endTextKey(key: string): string {
+    const own = key.replace(/^error\./, `error.${this.flow?.type ?? this.flowType}.`);
+    return own !== key && this.hasText(own) ? own : key;
+  }
+
   protected renderBody(): TemplateResult {
     const t = this.t;
     switch (this.status) {
@@ -866,7 +910,9 @@ export class OathIDFlowElement extends LitElement {
         return html`<p class="oathid-text" role="status">${t('status.loading')}</p>`;
       case 'ended':
         return html`
-          ${this.endedText ? html`<p class="oathid-message oathid-message-error" role="alert">${t(this.endedText)}</p>` : nothing}
+          ${this.endedText
+            ? html`<p class="oathid-message oathid-message-error" role="alert">${t(this.endTextKey(this.endedText))}</p>`
+            : nothing}
           ${this.renderBanner()} ${this.renderTrace()}
           <div class="oathid-actions">${this.renderEndActions()}</div>
         `;
