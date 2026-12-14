@@ -32,10 +32,13 @@ export class FlowClient {
   private cookies = new Map<string, string>();
   private readonly base: string;
   private readonly origin: string;
+  private readonly headers: Record<string, string>;
 
-  constructor(base = env.issuer, origin = env.issuer) {
+  /** `headers` go with each request, for example X-Forwarded-For. */
+  constructor(base = env.issuer, origin = env.issuer, headers: Record<string, string> = {}) {
     this.base = base;
     this.origin = origin;
+    this.headers = headers;
   }
 
   private keepCookies(res: Response): void {
@@ -51,7 +54,7 @@ export class FlowClient {
   }
 
   async request<T = unknown>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<ApiResponse<T>> {
-    const h: Record<string, string> = { Accept: 'application/json', Origin: this.origin, ...headers };
+    const h: Record<string, string> = { Accept: 'application/json', Origin: this.origin, ...this.headers, ...headers };
     if (body !== undefined) h['Content-Type'] = 'application/json';
     if (this.cookies.size > 0) {
       h.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
