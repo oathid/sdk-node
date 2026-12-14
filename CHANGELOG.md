@@ -10,6 +10,20 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-14
+
+### Added
+
+- `@oathid/flow` has the type `IdentityExport`: the JSON document of
+  `GET /v1/session/export`, also with the known devices. The type `Problem` has the member `max_age` of the problem
+  `reauthentication_required`. The contract copy is from oathid/oathid `3bb3894`. It adds
+  the `recovery` flow, the data export, the known devices and the `RateLimit` headers.
+- `@oathid/elements` has the English default texts of three more message keys of the
+  server: `error.code_wait` (with the value `{minutes}`), `error.token_denied` and
+  `info.recovery_codes_shown`. The default text of `image.totp_qr` is the text of the
+  server. A unit test makes sure that each key of the flow contract has a default text
+  with the placeholders of the server text.
+
 ## [0.11.1] - 2026-12-14
 
 ### Fixed
@@ -169,7 +183,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/oathid/sdk-node/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/oathid/sdk-node/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/oathid/sdk-node/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/oathid/sdk-node/compare/v0.9.0...v0.10.0
