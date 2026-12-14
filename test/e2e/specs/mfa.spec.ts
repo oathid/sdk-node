@@ -147,13 +147,17 @@ test.describe('step-up', () => {
     });
     expect(await authenticator.credentialCount()).toBe(1);
 
-    // 2. A new session with the email code only: urn:oathid:aal1.
+    // 2. A new session with the email code only: urn:oathid:aal1. In Chrome, the
+    // virtual authenticator answers the autofill request of the identifier step
+    // immediately, and signs in with the passkey. Thus it does not answer in this step.
     await context.clearCookies();
+    await authenticator.setUserPresence(false);
     const first = await authorize(page, config, async (p) => {
       await emailCodeFirst(p, inbox);
       await ui.answerPasskeyOffer(p, false);
     });
     expect(claims(first).acr).toBe(AAL1);
+    await authenticator.setUserPresence(true);
 
     // 3. The app asks for urn:oathid:aal2. The session exists, thus OathID starts a step_up flow.
     const second = await authorize(

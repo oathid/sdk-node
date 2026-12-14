@@ -15,6 +15,13 @@ export const CHROMIUM_ONLY = 'Only Chromium has a virtual WebAuthn authenticator
 
 export interface VirtualAuthenticator {
   credentialCount(): Promise<number>;
+  /**
+   * Turns the automatic user presence on (the default) or off. Off: the authenticator
+   * does not answer a request, as a device without a person. Thus the autofill request
+   * of the identifier step does not sign in with the passkey, and the test can use the
+   * email code.
+   */
+  setUserPresence(present: boolean): Promise<void>;
   remove(): Promise<void>;
 }
 
@@ -36,6 +43,9 @@ export async function addVirtualAuthenticator(page: Page): Promise<VirtualAuthen
     async credentialCount() {
       const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
       return credentials.length;
+    },
+    async setUserPresence(present: boolean) {
+      await cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: present });
     },
     async remove() {
       await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });

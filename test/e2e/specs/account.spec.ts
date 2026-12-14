@@ -25,7 +25,9 @@ const ACCOUNT = `${env.issuer}/account?client_id=${encodeURIComponent(env.client
 async function openAccount(page: Page, email: string, inbox: Inbox): Promise<void> {
   await page.goto(ACCOUNT);
   const heading = page.getByRole('heading', { level: 1, name: 'Your account' });
-  const signIn = page.getByLabel(ui.labels.identifier);
+  // The account page also has the section "Email address" and the field "New email
+  // address". Thus find the field of the sign-in by its exact name.
+  const signIn = page.getByRole('textbox', { name: ui.labels.identifier, exact: true });
   await expect(heading.or(signIn)).toBeVisible();
   if (await signIn.isVisible()) {
     await ui.signInWithEmailCode(page, email, inbox);
@@ -95,10 +97,11 @@ test('consents: a person revokes the consent of a third-party app', async ({ pag
     code_challenge_method: 'S256',
     state: 'consent-test',
   }).toString();
-  const callback = page.waitForRequest((req) => req.url().startsWith(env.redirectUri));
   await page.goto(url.href);
   await page.getByRole('button', { name: 'Allow' }).click();
-  await callback;
+  // Wait for the end of the navigation to the redirect URI. A new navigation before it
+  // interrupts it.
+  await page.waitForURL((u) => u.href.startsWith(env.redirectUri));
 
   await openAccount(page, email, inbox);
   const consents = section(page, 'group:consent');
