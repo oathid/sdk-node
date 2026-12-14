@@ -1,0 +1,45 @@
+# Dependabot opens pull requests for new versions of the dependencies of the
+# Yarn workspace, the images and the actions. Each pull request runs the full CI
+# workflow, also the license check. Commit messages obey Conventional Commits:
+# "build(deps): ..." for packages and images, "ci(deps): ..." for the actions.
+# A build or ci commit makes no release (record 0018) and needs no changelog
+# entry (record 0022).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      # Vite 8 needs lightningcss (MPL-2.0), which has no CNCF exception.
+      # Examine Vite 8 again before 1.0 (roadmap).
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
+    groups:
+      lit:
+        patterns: ["lit", "@lit/*"]
+      playwright:
+        patterns: ["@playwright/*", "playwright", "playwright-core"]
+      development:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope

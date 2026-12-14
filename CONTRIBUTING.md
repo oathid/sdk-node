@@ -70,6 +70,10 @@ right to submit the change with the license of the project. The full text is at
 [developercertificate.org](https://developercertificate.org/). The project does not use
 a contributor license agreement (CLA).
 
+Dependabot signs off its commits as `dependabot[bot] <support@github.com>`, but its
+commits have a different author address. The CI check accepts this one pair of
+addresses, and only for commits that Dependabot is the author of.
+
 ```bash
 git commit -s -m "feat(flow): add the verification flow"
 ```
