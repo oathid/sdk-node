@@ -226,6 +226,28 @@ describe('<oathid-account> after the review', () => {
 });
 
 describe('<oathid-flow> with groups', () => {
+  it('keeps the rules of the full step in each group form: a code field makes the recovery code button secondary', async () => {
+    const step: Step = {
+      name: 'second_factor',
+      nodes: [
+        { type: 'input', name: 'totp_code', input_type: 'code', group: 'totp', label: { key: 'field.totp_code', text: 'Code' } },
+        { type: 'button', name: 'method', value: 'totp', group: 'totp', label: { key: 'button.continue', text: 'Continue' } },
+        { type: 'button', name: 'method', value: 'recovery_code', group: 'recovery_code', label: { key: 'button.use_recovery_code', text: 'Use a recovery code' } },
+      ],
+      messages: [],
+    };
+    const client = fakeClient({ get: async () => ({ ...settingsFlow(), type: 'sign_in', step }) });
+    const el = document.createElement('oathid-sign-in') as OathIDFlowElement;
+    el.client = client;
+    el.setAttribute('flow', 'flw_set');
+    document.body.append(el);
+    await vi.waitFor(() => expect(el.querySelectorAll('form').length).toBe(2));
+    const recovery = el.querySelector<HTMLButtonElement>('form[data-group="recovery_code"] button')!;
+    expect(recovery.dataset.secondary).toBe('true');
+    expect(recovery.className).toContain('oathid-button-secondary');
+    expect(el.querySelector('form[data-group="totp"] button')?.className).toContain('oathid-button-primary');
+  });
+
   it('gives each group its own form, without headings', async () => {
     const client = fakeClient({
       get: async () => ({ ...settingsFlow(), type: 'sign_in', step: { ...settingsStep(), name: 'second_factor' } }),

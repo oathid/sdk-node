@@ -3,7 +3,7 @@
  *
  * Import this module to register the components:
  * `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,
- * `<oathid-verification>`, `<oathid-recovery>`, `<oathid-account>` and
+ * `<oathid-verification>`, `<oathid-recovery>`, `<oathid-step-up>`, `<oathid-account>` and
  * `<oathid-error-screen>`.
  */
 export * from './define';

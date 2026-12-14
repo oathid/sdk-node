@@ -68,7 +68,7 @@ describe('the JSON Schema of the theme document', () => {
   it('is a JSON Schema 2020-12 document with the members of flow.yaml', () => {
     expect(schema.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
     expect(schema.required).toEqual(['id', 'tokens']);
-    expect(Object.keys(schema.properties)).toEqual(['id', 'name', 'tokens', 'logo_url', 'legal_links', 'languages', 'texts']);
+    expect(Object.keys(schema.properties)).toEqual(['id', 'name', 'tokens', 'tokens_dark', 'logo_url', 'legal_links', 'languages', 'texts']);
     expect(schema.properties.tokens?.additionalProperties).toEqual({ type: 'string' });
   });
 

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { env } from './env';
 import type { Inbox } from './mailpit';
 
@@ -37,9 +37,56 @@ export const labels = {
   recoveryLink: /recover your account/i,
   /** The h1 of the recovery screen. Default text: "Account recovery". */
   recoveryTitle: 'Account recovery',
-  /** The button of the identifier step of the recovery for a recovery code. */
+  /** The button for a recovery code: the identifier step of the recovery, and the step second_factor. */
   useRecoveryCode: 'Use a recovery code',
+  /** The TOTP field of the steps second_factor, step_up and totp_enroll. */
+  totpCode: /code from the authenticator app/i,
+  /** The passkey button of the steps second_factor and step_up. */
+  secondFactorPasskey: /passkey or a security key/i,
+  recoveryCode: /^recovery code$/i,
+  /** The buttons of the settings flow. */
+  addTotp: /^add an authenticator app$/i,
+  newRecoveryCodes: /^make new recovery codes$/i,
+  recoveryCodesSaved: /^i saved the codes$/i,
+  stepUpTitle: 'Confirm that it is you',
 };
+
+// The steps of the second factors (Flow API, Preview 2):
+//   second_factor   values totp_code and method (totp), or passkey, or method (recovery_code)
+//   recovery_code   values recovery_code and action (submit), or action (back)
+//   step_up         the values of second_factor, or action (cancel)
+//   totp_enroll     values totp_code and action (submit), or action (cancel)
+//   recovery_codes  values action (done)
+
+/** Presses Tab until the locator has the focus. The tests of the new flows use the keyboard only. */
+export async function tabTo(page: Page, target: Locator, maxTabs = 25): Promise<void> {
+  for (let i = 0; i < maxTabs; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
+/** Gives the TOTP secret of the image node of the totp_enroll step: the text of its code element. */
+export async function readTotpSecret(page: Page): Promise<string> {
+  const code = page.locator('.oathid-image code');
+  await expect(code).toBeVisible();
+  return ((await code.textContent()) ?? '').trim();
+}
+
+/** Gives the recovery codes of the recovery_codes step: the values of the text node. */
+export async function readRecoveryCodes(page: Page): Promise<string[]> {
+  const items = page.locator('ul.oathid-values li');
+  await expect(items.first()).toBeVisible();
+  return (await items.allTextContents()).map((c) => c.trim());
+}
+
+/** Moves the focus to the TOTP field with the Tab key, types the code and presses Enter. */
+export async function enterTotpCode(page: Page, code: string): Promise<void> {
+  await tabTo(page, page.getByLabel(labels.totpCode));
+  await page.keyboard.type(code);
+  await page.keyboard.press('Enter');
+}
 
 /**
  * Waits for the consent step of a third-party client, and accepts or denies it. If the

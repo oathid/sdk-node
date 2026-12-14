@@ -5,6 +5,7 @@ import {
   OathIDRecoveryElement,
   OathIDRegistrationElement,
   OathIDSignInElement,
+  OathIDStepUpElement,
   OathIDVerificationElement,
 } from './flow-element';
 
@@ -15,6 +16,7 @@ export const ELEMENTS = {
   'oathid-registration': OathIDRegistrationElement,
   'oathid-verification': OathIDVerificationElement,
   'oathid-recovery': OathIDRecoveryElement,
+  'oathid-step-up': OathIDStepUpElement,
   'oathid-account': OathIDAccountElement,
   'oathid-error-screen': OathIDErrorElement,
 } as const;

@@ -1,5 +1,5 @@
 /*
- * Generated from the schema ThemeDocument of openapi/flow.yaml (server commit 3ccce9b0be247aaab7bc3e54f38c689f3c00e51f)
+ * Generated from the schema ThemeDocument of openapi/flow.yaml (server commit 9b6687f05f474e35ce3a306937f9fb69021e4a2c)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 /** The theme document of a client or a tenant. */
@@ -9,6 +9,12 @@ export type ThemeDocument = {
   name?: string;
   /** Design tokens. The UI applies each token as the CSS custom property `--oathid-{name}`. */
   tokens: Record<string, string>;
+  /**
+   * The tokens for the dark color scheme, with the same names as `tokens`. The
+   * member is absent if the theme has no dark set. In the dark scheme, a
+   * token that is not in this set has the built-in dark value of the UI.
+   */
+  tokens_dark?: Record<string, string>;
   logo_url?: string | null;
   legal_links?: Array<{
     key: string;

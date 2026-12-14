@@ -1,3 +1,4 @@
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { test, type CDPSession, type Page } from '@playwright/test';
 import { browserEngine } from './browsers';
 
@@ -66,4 +67,37 @@ export async function addVirtualAuthenticator(page: Page): Promise<VirtualAuthen
       return credentials.length;
     },
   };
+}
+
+/**
+ * Add a virtual authenticator with one discoverable credential (a passkey) for an RP ID.
+ * The test then does a WebAuthn get ceremony without a create ceremony first. Return the
+ * credential ID in base64url.
+ */
+export async function addPasskeyCredential(page: Page, rpId = 'localhost'): Promise<string> {
+  const cdp = await enableVirtualWebAuthn(page);
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  const credentialId = randomBytes(16);
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  await cdp.send('WebAuthn.addCredential', {
+    authenticatorId,
+    credential: {
+      credentialId: credentialId.toString('base64'),
+      isResidentCredential: true,
+      rpId,
+      privateKey: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
+      userHandle: Buffer.from('user-ada').toString('base64'),
+      signCount: 0,
+    },
+  });
+  return credentialId.toString('base64url');
 }

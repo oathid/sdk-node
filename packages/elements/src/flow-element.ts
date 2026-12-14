@@ -955,7 +955,7 @@ export class OathIDFlowElement extends LitElement {
       aria-busy=${this.busy && this.messageGroup === block.group ? 'true' : 'false'}
       @submit=${(e: SubmitEvent) => this.onGroupSubmit(e, block.group)}
     >
-      ${renderNodes({ ...step, nodes: block.nodes }, this.renderContext())}
+      ${renderNodes({ ...step, nodes: block.nodes }, { ...this.renderContext(), stepNodes: step.nodes })}
     </form>`;
   }
 
@@ -1038,5 +1038,16 @@ export class OathIDRecoveryElement extends OathIDFlowElement {
   constructor() {
     super();
     this.flowType = 'recovery';
+  }
+}
+
+/**
+ * `<oathid-step-up>`: the step-up screen. A person with a session confirms that it is
+ * them again with a second factor, for example before a sensitive action.
+ */
+export class OathIDStepUpElement extends OathIDFlowElement {
+  constructor() {
+    super();
+    this.flowType = 'step_up';
   }
 }

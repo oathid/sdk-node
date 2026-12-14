@@ -120,7 +120,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
   /** The path of the sign-in page. */
   signInUrl = '/sign-in';
   /** The path of the screen of a `step_up` flow. The page adds `?flow={id}`. */
-  stepUpUrl = '/sign-in';
+  stepUpUrl = '/step-up';
   protected exportMessage: SectionMessage | null = null;
   protected exportBusy = false;
   private exportChecked = false;
@@ -302,7 +302,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
         ...(maxAge !== undefined ? { max_age: maxAge } : {}),
         ...(this.locale ? { locale: this.locale } : {}),
       });
-      const target = new URL(this.stepUpUrl || '/sign-in', back);
+      const target = new URL(this.stepUpUrl || '/step-up', back);
       target.searchParams.set('flow', flow.id);
       target.searchParams.set('client_id', clientId);
       if (this.locale) {

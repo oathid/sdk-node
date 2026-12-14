@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { totpEnroll } from './flow-fixtures';
+import { settingsTotpEnroll as baseSettingsTotpEnroll } from './flow-fixtures';
 
 /*
  * Mocks of the settings flow and the session endpoints for the tests of the account page.
@@ -183,33 +183,9 @@ export function settingsFlow(state: AccountState = defaultState(), messages: unk
   };
 }
 
-/** The TOTP enrollment step of the settings flow. */
+/** The TOTP enrollment step of the settings flow, in the flow of these mocks. */
 export function settingsTotpEnroll() {
-  const base = totpEnroll();
-  return {
-    ...base,
-    id: 'flw_set',
-    type: 'settings',
-    csrf_token: 'Y3NyZi1zZXQ',
-    step: {
-      name: 'totp_enroll',
-      nodes: [
-        base.step.nodes[1],
-        {
-          type: 'input',
-          name: 'totp_code',
-          input_type: 'code',
-          required: true,
-          label: { key: 'field.totp_code', text: 'Code from the authenticator app' },
-          attributes: { maxlength: '6' },
-          messages: [],
-        },
-        { type: 'button', name: 'action', value: 'submit', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
-        { type: 'button', name: 'action', value: 'cancel', label: { key: 'button.cancel', text: 'Cancel' }, messages: [] },
-      ],
-      messages: [],
-    },
-  };
+  return { ...baseSettingsTotpEnroll(), id: 'flw_set', csrf_token: 'Y3NyZi1zZXQ', client_id: 'cli_sample' };
 }
 
 /** The deletion confirmation step of the settings flow. */

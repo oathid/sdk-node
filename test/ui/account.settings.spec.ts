@@ -169,7 +169,7 @@ test.describe('account page', () => {
     const recorded = await openOverview(page);
     await tabTo(page, page.getByRole('button', { name: 'Add an authenticator app' }));
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'QR code with the key for the authenticator app' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
     await tabTo(page, page.getByLabel('Code from the authenticator app'));
@@ -261,7 +261,7 @@ test.describe('account page', () => {
     const recorded = await openOverview(page, { exportNeedsStepUp: true });
     await tabTo(page, page.getByRole('button', { name: 'Download your data' }));
     await page.keyboard.press('Enter');
-    await page.waitForURL(/\/sign-in\?flow=flw_up/);
+    await page.waitForURL(/\/step-up\?flow=flw_up/);
     expect(recorded.starts.at(-1)).toEqual({
       type: 'step_up',
       mode: 'browser',
