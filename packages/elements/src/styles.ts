@@ -116,12 +116,31 @@ export const STYLES = `
 .oathid-root .oathid-values li { unicode-bidi: isolate; }
 .oathid-root .oathid-legal { margin-block: 1.5rem 0; margin-inline: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.875rem; }
 .oathid-root .oathid-legal a { display: inline-block; min-block-size: 1.5rem; padding-block: 0.125rem; padding-inline: 0; color: ${v('color-muted')}; }
+.oathid-root.oathid-account .oathid-card { max-inline-size: 36rem; }
+.oathid-root .oathid-section { display: flex; flex-direction: column; gap: 1rem; padding-block: 1.5rem 0; margin-block: 1.5rem 0; border-block-start: 1px solid ${v('color-border-subtle')}; }
+.oathid-root .oathid-section-title { margin: 0; font-size: 1.125rem; line-height: 1.3; font-weight: 650; }
+.oathid-root .oathid-section-title:focus { outline: none; }
+.oathid-root .oathid-section-title:focus-visible { outline: 3px solid ${v('color-focus')}; outline-offset: 2px; }
+.oathid-root .oathid-section .oathid-messages { margin: 0; }
+.oathid-root .oathid-sessions { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.oathid-root .oathid-session {
+  display: flex; flex-direction: column; gap: 0.25rem; padding-block: 0.75rem; padding-inline: 1rem;
+  border: 1px solid ${v('color-border-subtle')}; border-radius: ${v('radius')}; overflow-wrap: anywhere;
+}
+.oathid-root .oathid-session .oathid-button { margin-block-start: 0.5rem; }
+.oathid-root .oathid-session-device { margin: 0; font-weight: 600; }
+.oathid-root .oathid-badge {
+  align-self: flex-start; margin: 0; padding-block: 0.125rem; padding-inline: 0.5rem; font-size: 0.875rem; font-weight: 600;
+  color: ${v('color-success')}; background: ${v('color-success-surface')}; border: 1px solid ${v('color-success')}; border-radius: ${v('radius')};
+}
 .oathid-root .oathid-visually-hidden {
   position: absolute !important; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 @media (forced-colors: active) {
-  .oathid-root .oathid-card, .oathid-root .oathid-message, .oathid-root .oathid-image-value code, .oathid-root .oathid-values { border: 1px solid CanvasText; }
+  .oathid-root .oathid-card, .oathid-root .oathid-message, .oathid-root .oathid-image-value code, .oathid-root .oathid-values,
+  .oathid-root .oathid-session, .oathid-root .oathid-badge { border: 1px solid CanvasText; }
+  .oathid-root .oathid-section-title:focus-visible { outline: 3px solid Highlight; }
   .oathid-root .oathid-button { border: 2px solid ButtonText; forced-color-adjust: auto; }
   .oathid-root input[aria-invalid="true"] { border: 2px solid Mark; }
   .oathid-root input:focus-visible, .oathid-root button:focus-visible, .oathid-root a:focus-visible,

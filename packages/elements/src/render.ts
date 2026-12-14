@@ -28,6 +28,12 @@ export interface RenderContext {
   onPasskey: (node: PasskeyNode) => void;
   /** Copy a text to the clipboard, for example the TOTP secret of an image node. */
   onCopy?: (text: string) => void;
+  /**
+   * The nodes of the full step, when the renderer gets the nodes of one group only. The
+   * rules for the full step (a code field makes the passkey button and the recovery code
+   * button secondary) then use these nodes.
+   */
+  stepNodes?: Array<FlowNode | UnknownNode>;
 }
 
 /* Attributes from the server that the renderer copies to an input. Other attributes are ignored. */
@@ -402,7 +408,10 @@ export function isSecondaryInStep(node: ButtonNode, hasCodeField: boolean): bool
 export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const nodes = step.nodes.filter(isKnownNode);
   const hasField = nodes.some((n) => n.type === 'input' && n.input_type !== 'hidden');
-  const hasCodeField = nodes.some((n) => n.type === 'input' && n.input_type === 'code');
+  /* A form of one group obeys the rules of the full step. */
+  const stepNodes = (ctx.stepNodes ?? step.nodes).filter(isKnownNode);
+  const stepHasField = stepNodes.some((n) => n.type === 'input' && n.input_type !== 'hidden');
+  const hasCodeField = stepNodes.some((n) => n.type === 'input' && n.input_type === 'code');
   const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryInStep(n as ButtonNode, hasCodeField));
   const lastField = nodes.findLastIndex((n) => n.type === 'input' && n.input_type !== 'hidden');
   let needsContinue = hasField && !hasPrimaryButton;
@@ -453,7 +462,7 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
           return nothing;
         }
         /* The autofill of the field shows the passkeys, or the code is the main action. The modal button is a second action. */
-        const secondary = hasCodeField || (passkey.mediation === 'conditional' && hasField);
+        const secondary = hasCodeField || (passkey.mediation === 'conditional' && stepHasField);
         const before = needsContinue && afterFields && secondary ? continueButton() : nothing;
         return html`${before}${renderPasskey(passkey, ctx, secondary ? false : takePrimary())}`;
       }
@@ -470,17 +479,87 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
 }
 
 /**
+ * Return the groups of a step (the `group` member of the nodes), in the order of the
+ * first node of each group. A step without groups gives an empty list.
+ */
+export function stepGroups(step: Step): string[] {
+  const groups: string[] = [];
+  for (const node of step.nodes) {
+    const group = nodeGroup(node);
+    if (isKnownNode(node) && group && !groups.includes(group)) {
+      groups.push(group);
+    }
+  }
+  return groups;
+}
+
+/** Return the group of a node, or an empty string for a node without a group. */
+export function nodeGroup(node: FlowNode | UnknownNode): string {
+  return typeof node.group === 'string' ? node.group : '';
+}
+
+/** A block of a step with groups: the nodes of one group, or a run of nodes without a group. */
+export interface StepBlock {
+  /** The group, or an empty string for nodes without a group. */
+  group: string;
+  nodes: Array<FlowNode | UnknownNode>;
+}
+
+/**
+ * Divide the nodes of a step into blocks. Each group is one block, at the position of the
+ * first node of the group. Each run of nodes without a group is one block at its position.
+ */
+export function stepBlocks(step: Step): StepBlock[] {
+  const blocks: StepBlock[] = [];
+  for (const node of step.nodes) {
+    const group = nodeGroup(node);
+    const last = blocks[blocks.length - 1];
+    const existing = group ? blocks.find((b) => b.group === group) : last && !last.group ? last : undefined;
+    if (existing) {
+      existing.nodes.push(node);
+    } else {
+      blocks.push({ group, nodes: [node] });
+    }
+  }
+  return blocks;
+}
+
+/* A hidden input without a group applies to the full step. Thus each group sends it. */
+function inGroup(node: FlowNode | UnknownNode, group: string | undefined): boolean {
+  if (group === undefined) {
+    return true;
+  }
+  if (node.type === 'input' && (node as InputNode).input_type === 'hidden' && !nodeGroup(node)) {
+    return true;
+  }
+  return nodeGroup(node) === group;
+}
+
+/**
  * Collect the values of a form for a submit.
  * A checkbox gives a boolean. The button that submitted the form gives its name and value.
  * A secondary button (for example "resend" or "skip") sends only its value and the hidden inputs.
+ * With `group`, the function sends only the inputs of that group (an empty string for the
+ * nodes without a group), and the hidden inputs without a group. Each form of a step with
+ * groups uses this filter.
  */
-export function collectValues(step: Step, form: HTMLFormElement, submitter?: HTMLElement | null): Record<string, unknown> {
+export function collectValues(
+  step: Step,
+  form: HTMLFormElement,
+  submitter?: HTMLElement | null,
+  group?: string,
+): Record<string, unknown> {
   if (submitter instanceof HTMLButtonElement && submitter.name && submitter.dataset.secondary === 'true') {
-    return { ...hiddenValues(step), [submitter.name]: submitter.value };
+    return { ...hiddenValues(step, group), [submitter.name]: submitter.value };
   }
   const values: Record<string, unknown> = {};
   for (const node of step.nodes) {
-    if (node.type !== 'input' || !node.name) {
+    if (node.type !== 'input' || !node.name || !inGroup(node, group)) {
+      continue;
+    }
+    if ((node as InputNode).input_type === 'hidden') {
+      /* The form of a different section can have the hidden input. Thus use the value of the node. */
+      values[node.name] = (node as InputNode).value ?? '';
       continue;
     }
     const input = form.elements.namedItem(node.name);
@@ -495,11 +574,15 @@ export function collectValues(step: Step, form: HTMLFormElement, submitter?: HTM
   return values;
 }
 
-/** Return the hidden input values of a step. A passkey submit sends them with the credential. */
-export function hiddenValues(step: Step): Record<string, unknown> {
+/**
+ * Return the hidden input values of a step. A passkey submit sends them with the credential.
+ * With `group`, the function gives only the hidden inputs of that group and the hidden
+ * inputs without a group.
+ */
+export function hiddenValues(step: Step, group?: string): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (const node of step.nodes) {
-    if (node.type === 'input' && (node as InputNode).input_type === 'hidden' && node.name) {
+    if (node.type === 'input' && (node as InputNode).input_type === 'hidden' && node.name && inGroup(node, group)) {
       values[node.name] = (node as InputNode).value ?? '';
     }
   }

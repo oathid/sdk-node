@@ -297,6 +297,7 @@ The Flow API sends the browser to these routes:
 | `/verification?flow={flow_id}` | Verification of an email address or a phone number |
 | `/recovery?flow={flow_id}` | Account recovery: an email code or a recovery code, then a new passkey |
 | `/step-up?flow={flow_id}` | Step-up: a person with a session confirms that it is them with a second factor |
+| `/account?client_id={client_id}` | The account page: profile, email address, passkeys, second factors, consents, sessions, data export and account deletion (`<oathid-account>`, the `settings` flow) |
 | `/error?code={code}&trace_id={trace_id}` | The error screen, with a next action |
 
 - If the URL has no flow ID, the app starts a browser flow with the `client_id` and the
@@ -339,6 +340,10 @@ if (hasErrors(flow)) {
 - Browser mode sends the flow cookie and the `X-OathID-CSRF` header.
 - Native mode sends the `X-OathID-Flow-Token` header. Use `startNative()`: it makes the
   PKCE pair, and it returns the verifier for the token request.
+- `listSessions()` reads the sessions of the signed-in person (`GET /v1/sessions`), and
+  `revokeSession(id)` ends one session. `signOut()` and `revokeSession()` send the
+  `csrf_token` of `GET /v1/session` in the `X-OathID-CSRF` header. A custom UI must also
+  send this header. `exportData()` downloads the data of the person.
 - `runPasskeyNode()`, `createPasskey()` and `getPasskey()` use the JSON forms of
   WebAuthn Level 3. If the browser does not have them, the SDK converts the values.
   `getPasskey(options, { mediation: 'conditional' })` shows passkeys in the autofill.
@@ -357,6 +362,13 @@ if (hasErrors(flow)) {
 - One generic renderer shows the nodes `input`, `button`, `passkey`, `text`, `image` and `redirect` of each
   step. New code is not necessary for a new flow. The renderer ignores node types that it does not
   know.
+- If the nodes of a step have a `group`, the renderer shows one form for each group. The
+  sequence of the groups is the sequence of their first nodes. A submit sends only the inputs of its group and
+  the selected button.
+- `<oathid-account>` is the account page. It puts each group of the `settings` step into a
+  section with a heading. It adds the sessions (`GET /v1/sessions`) with a "Revoke" button
+  for each other session, and a download of the data. Without a session, it goes to the
+  sign-in page with the URL of the account page in `return_to`.
 - The `image` node shows the image with the text alternative of its label. If the node
   has a `value`, for example the secret of a TOTP key, the renderer also shows it as text
   with a copy button. The image source must be a base64 `data:` URL of an image or an

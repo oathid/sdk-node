@@ -13,10 +13,11 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | A third-party client gets a code after the consent, and `access_denied` after a denied consent. It runs only with `OATHID_E2E_PREVIEW2` | `yarn workspace @oathid/e2e e2e:consent` | `specs/consent.spec.ts` | Chromium, Firefox and WebKit |
 | A person recovers the account with an email code, adds a passkey and signs in with it. The test runs only on the Preview 2 server: set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:recovery` | `specs/recovery.spec.ts` | Chromium only. The test adds a passkey after the recovery and signs in with it. |
 | Second factors: TOTP with a software generator, a recovery code, and a step-up from `urn:oathid:aal1` to `urn:oathid:aal2`. The Preview 2 server is necessary for the flow tests of this gate. Set `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:mfa` | `specs/mfa.spec.ts` | Chromium only. The step-up uses a passkey. The TOTP and recovery-code tests use one test person in one stack. |
+| The account page: profile, passkeys, consents, sessions and the deletion of the account. A revoke ends the session, and the deletion removes the identity. It runs only with `OATHID_E2E_PREVIEW2=1`. | `yarn workspace @oathid/e2e e2e:account` | `specs/account.spec.ts` | Chromium, Firefox and WebKit. The passkey test runs in Chromium only. |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
 
-`yarn workspace @oathid/e2e e2e` runs the nine Playwright gates in Chromium, in this
+`yarn workspace @oathid/e2e e2e` runs the ten Playwright gates in Chromium, in this
 sequence. The attack simulator runs last, because its last attack blocks the IP address
 of the test computer for some minutes.
 
@@ -28,9 +29,9 @@ project:
 
 | Browser | Projects | Command |
 |---|---|---|
-| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `attacks` | `yarn workspace @oathid/e2e e2e` |
-| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
-| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
+| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `account`, `attacks` | `yarn workspace @oathid/e2e e2e` |
+| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox`, `account-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
+| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit`, `account-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
 
 To run one gate in one browser, give its project:
 

@@ -1,3 +1,4 @@
+import { OathIDAccountElement } from './account-element';
 import { OathIDErrorElement } from './error-element';
 import {
   OathIDFlowElement,
@@ -16,6 +17,7 @@ export const ELEMENTS = {
   'oathid-verification': OathIDVerificationElement,
   'oathid-recovery': OathIDRecoveryElement,
   'oathid-step-up': OathIDStepUpElement,
+  'oathid-account': OathIDAccountElement,
   'oathid-error-screen': OathIDErrorElement,
 } as const;
 

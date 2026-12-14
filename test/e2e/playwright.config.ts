@@ -10,7 +10,7 @@ const channel = process.env.OATHID_BROWSER_CHANNEL || undefined;
 const chromium = { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) };
 
 // The gates that use the browser engine also run in Firefox and WebKit
-// (record 0023): the quickstart, a11y, trace and consent. Their projects have the
+// (record 0023): the quickstart, a11y, trace, consent and account. Their projects have the
 // engine at the end of the name, for example "quickstart-firefox". The other
 // gates do not depend on the engine, thus they run in Chromium only:
 // - images sends HTTP requests from Node.js, and opens no page.
@@ -48,6 +48,7 @@ const engineGates = [
   { gate: 'a11y', testMatch: /a11y\.spec\.ts/ },
   { gate: 'trace', testMatch: /trace\.spec\.ts/ },
   { gate: 'consent', testMatch: /consent\.spec\.ts/ },
+  { gate: 'account', testMatch: /account\.spec\.ts/ },
 ];
 
 // The release gates. Each project is one gate in one browser. The projects run
@@ -96,6 +97,7 @@ export default defineConfig({
           { name: 'consent', testMatch: /consent\.spec\.ts/, use: chromium },
           { name: 'recovery', testMatch: /recovery\.spec\.ts/, use: chromium },
           { name: 'mfa', testMatch: /mfa\.spec\.ts/, use: chromium },
+          { name: 'account', testMatch: /account\.spec\.ts/, use: chromium },
         ]
       : []),
     ...otherEngines.flatMap(({ engine, device }) =>
