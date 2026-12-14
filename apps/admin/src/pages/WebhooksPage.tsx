@@ -2,10 +2,10 @@ import { api, PAGE_SIZE } from '../api/client';
 import { usePagedList } from '../api/hooks';
 import type { Webhook } from '../api/types';
 import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
+import { RouteLink } from '../components/Permitted';
 import { PagedTable, type Column } from '../components/DataTable';
 import { formatBoolean, formatNumber } from '../format';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 export function WebhooksPage({ tenantId }: { tenantId: string }) {
   usePageTitle(t('webhooks.title'));
@@ -17,9 +17,14 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
     {
       header: t('col.url'),
       cell: (hook) => (
-        <a href={routeHref({ name: 'webhook', tenantId, webhookId: hook.id })} translate="no" className="break">
+        <RouteLink
+          to={{ name: 'webhook', tenantId, webhookId: hook.id }}
+          translate="no"
+          className="break"
+          fallback={<Data className="break">{hook.url || hook.id}</Data>}
+        >
           {hook.url || hook.id}
-        </a>
+        </RouteLink>
       ),
     },
     { header: t('col.description'), cell: (hook) => <Data>{hook.description || '—'}</Data> },

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, type Route } from '@playwright/test';
 import { parse } from 'yaml';
+import { flowDefinitionFixtures, riskPolicyFixture, themeFixtures, webhookFixtures } from './admin-config-fixtures';
 import type { GateScreen } from './screen-gates';
 
 // The fixtures and the mocked Admin API of the tests of the roles (admin.roles.spec.ts,
@@ -152,6 +153,10 @@ const signingKeys = [
   { kid: 'kid_rs_current', alg: 'RS256', state: 'current', created_at: now, activated_at: now, public_jwk: { kty: 'RSA', kid: 'kid_rs_current' } },
 ];
 
+const themes = themeFixtures().slice(0, 1);
+const webhooks = webhookFixtures().slice(0, 1);
+const flowDefinitions = flowDefinitionFixtures();
+
 const apiKeys = [
   { id: 'key_01JOWNER', name: 'Bootstrap owner', role: 'owner', tenant_ids: [], created_at: now, last_used_at: now, revoked_at: null },
 ];
@@ -232,6 +237,11 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
     if (collection === 'audit-events') return fulfill(route, 200, list(auditEvents));
     if (collection === 'schemas') return fulfill(route, 200, itemId ? schemas[0] : list(schemas));
     if (collection === 'keys') return fulfill(route, 200, list(signingKeys));
+    // The configuration resources of the tenant (oathid/sdk-node#14, part A).
+    if (collection === 'themes') return fulfill(route, 200, itemId ? themes[0] : list(themes));
+    if (collection === 'webhooks') return fulfill(route, 200, itemId ? webhooks[0] : list(webhooks));
+    if (collection === 'risk-policy') return fulfill(route, 200, riskPolicyFixture());
+    if (collection === 'flow-definitions' && itemId) return fulfill(route, 200, flowDefinitions[itemId] ?? flowDefinitions.sign_in);
     if (collection === 'identities' && !itemId) return fulfill(route, 200, list(identities));
     if (collection === 'identities' && sub === 'credentials') return fulfill(route, 200, list(credentials));
     if (collection === 'identities' && sub === 'sessions') return fulfill(route, 200, list(sessions));

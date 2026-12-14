@@ -25,12 +25,14 @@ interface PermittedProps {
   operation: OperationId;
   /** The tenant of the action, if the operation has a tenant. */
   tenantId?: string | null;
+  /** The content if the role cannot use the operation, for example a read-only view. The default shows nothing. */
+  fallback?: ReactNode;
   children: ReactNode;
 }
 
 /** Show the children only if the role can use the operation. Put each button or form of an action in it. */
-export function Permitted({ operation, tenantId, children }: PermittedProps) {
-  return usePermissions().can(operation, tenantId) ? <>{children}</> : null;
+export function Permitted({ operation, tenantId, fallback = null, children }: PermittedProps) {
+  return <>{usePermissions().can(operation, tenantId) ? children : fallback}</>;
 }
 
 interface RouteLinkProps {

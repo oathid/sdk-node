@@ -31,6 +31,15 @@ const ROUTES: Route[] = [
   { name: 'signing-keys', tenantId: TENANT },
   { name: 'api-keys' },
   { name: 'api-key-new' },
+  { name: 'themes', tenantId: TENANT },
+  { name: 'theme-new', tenantId: TENANT },
+  { name: 'theme', tenantId: TENANT, themeId: 'thm_1' },
+  { name: 'risk-policy', tenantId: TENANT },
+  { name: 'flow-definitions', tenantId: TENANT },
+  { name: 'flow-definition', tenantId: TENANT, flowType: 'sign_in' },
+  { name: 'webhooks', tenantId: TENANT },
+  { name: 'webhook-new', tenantId: TENANT },
+  { name: 'webhook', tenantId: TENANT, webhookId: 'whk_1' },
   { name: 'not-found' },
 ];
 
@@ -39,10 +48,14 @@ const OPEN: Record<string, Route['name'][]> = {
   owner: ROUTES.map((route) => route.name),
   tenant_admin: [
     'sign-in', 'tenants', 'tenant', 'clients', 'client-new', 'client', 'identities', 'identity-new', 'identity', 'audit-events',
-    'schemas', 'schema-new', 'schema', 'signing-keys', 'not-found',
+    'schemas', 'schema-new', 'schema', 'signing-keys',
+    'themes', 'theme-new', 'theme', 'risk-policy', 'flow-definitions', 'flow-definition', 'webhooks', 'webhook-new', 'webhook', 'not-found',
   ],
   support_agent: ['sign-in', 'tenants', 'identities', 'identity', 'audit-events', 'not-found'],
-  auditor: ['sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'schemas', 'schema', 'signing-keys', 'not-found'],
+  auditor: [
+    'sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'schemas', 'schema', 'signing-keys',
+    'themes', 'theme', 'risk-policy', 'flow-definitions', 'flow-definition', 'webhooks', 'webhook', 'not-found',
+  ],
 };
 
 describe('the generated roles table', () => {

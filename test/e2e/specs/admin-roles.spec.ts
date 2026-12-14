@@ -37,6 +37,8 @@ interface Expected {
   keys: { createSchema: boolean; rotateKeys: boolean } | null;
   /** The list of the API keys: the owner only. */
   apiKeys: boolean;
+  /** Themes, risk policy, flow definitions and webhooks: null if the role cannot open them, else if it can change them. */
+  config: { change: boolean } | null;
   /** The links of the navigation on a page of the tenant. */
   navShown: string[];
   navHidden: string[];
@@ -44,7 +46,8 @@ interface Expected {
   noAccess: string[];
 }
 
-const TENANT_NAV = ['Tenants', 'Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys'];
+const CONFIG_NAV = ['Themes', 'Risk policy', 'Flow definitions', 'Webhooks'];
+const TENANT_NAV = ['Tenants', 'Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG_NAV];
 
 const EXPECTED: Record<Role, Expected> = {
   owner: {
@@ -54,6 +57,7 @@ const EXPECTED: Record<Role, Expected> = {
     createClient: true,
     keys: { createSchema: true, rotateKeys: true },
     apiKeys: true,
+    config: { change: true },
     navShown: [...TENANT_NAV, 'API keys'],
     navHidden: [],
     noAccess: [],
@@ -65,6 +69,7 @@ const EXPECTED: Record<Role, Expected> = {
     createClient: true,
     keys: { createSchema: true, rotateKeys: true },
     apiKeys: false,
+    config: { change: true },
     navShown: TENANT_NAV,
     navHidden: ['API keys'],
     noAccess: [],
@@ -76,9 +81,10 @@ const EXPECTED: Record<Role, Expected> = {
     createClient: null,
     keys: null,
     apiKeys: false,
+    config: null,
     navShown: ['Tenants', 'Identities', 'Audit events'],
-    navHidden: ['Overview', 'Clients', 'Schemas', 'Signing keys', 'API keys'],
-    noAccess: ['', '/clients', '/identities/new', '/schemas', '/keys'],
+    navHidden: ['Overview', 'Clients', 'Schemas', 'Signing keys', 'API keys', ...CONFIG_NAV],
+    noAccess: ['', '/clients', '/identities/new', '/schemas', '/keys', '/themes', '/risk-policy', '/flow-definitions', '/webhooks'],
   },
   auditor: {
     listTenants: true,
@@ -87,9 +93,10 @@ const EXPECTED: Record<Role, Expected> = {
     createClient: false,
     keys: { createSchema: false, rotateKeys: false },
     apiKeys: false,
+    config: { change: false },
     navShown: TENANT_NAV,
     navHidden: ['API keys'],
-    noAccess: ['/clients/new', '/identities/new', '/schemas/new'],
+    noAccess: ['/clients/new', '/identities/new', '/schemas/new', '/themes/new', '/webhooks/new'],
   },
 };
 
@@ -217,6 +224,18 @@ for (const role of ROLES) {
       await open(page, `${tenant}/keys`);
       await expect(h1(page, 'Signing keys')).toBeVisible();
       await expect(main.getByRole('button', { name: 'Rotate keys' })).toHaveCount(expected.keys.rotateKeys ? 1 : 0);
+    }
+    if (expected.config) {
+      const change = expected.config.change;
+      await open(page, `${tenant}/themes`);
+      await expect(main.getByRole('link', { name: 'Create theme' })).toHaveCount(change ? 1 : 0);
+      await open(page, `${tenant}/webhooks`);
+      await expect(main.getByRole('link', { name: 'Create webhook' })).toHaveCount(change ? 1 : 0);
+      // The risk policy: the edit form for a role that can change it, else the values without a form.
+      await open(page, `${tenant}/risk-policy`);
+      await expect(h1(page, 'Risk policy')).toBeVisible();
+      await expect(main.getByRole('button', { name: 'Save changes' })).toHaveCount(change ? 1 : 0);
+      await expect(main.getByRole('heading', { name: 'Current values' })).toHaveCount(change ? 0 : 1);
     }
     if (expected.apiKeys) {
       await open(page, '#/api-keys');

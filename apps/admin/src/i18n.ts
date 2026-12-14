@@ -35,6 +35,8 @@ const en: Record<string, string> = {
   'tenantPicker.idMissing': 'Type a tenant ID.',
   'tenantPicker.noPage': 'The role of the API key does not give access to a page of this tenant.',
   'tenantPicker.submit': 'Open tenant',
+  'readOnly.heading': 'Current values',
+  'readOnly.text': 'The role of the API key can read these values, but cannot change them.',
 
   // Main navigation
   'nav.label': 'Main',

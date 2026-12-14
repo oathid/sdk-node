@@ -52,12 +52,15 @@ interface Expected {
   keys: { createSchema: boolean; rotateKeys: boolean } | null;
   /** The list of the API keys: the owner only. */
   apiKeys: boolean;
+  /** Themes, risk policy, flow definitions and webhooks: null if the role cannot open them, else if it can change them. */
+  config: { change: boolean } | null;
   /** The pages that the role cannot open. */
   noAccess: string[];
 }
 
-const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys'];
-const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys'];
+const CONFIG = ['Themes', 'Risk policy', 'Flow definitions', 'Webhooks'];
+const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG];
+const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG];
 const NO_API_KEYS = ['#/api-keys', '#/api-keys/new'];
 
 const EXPECTED: Record<Role, Expected> = {
@@ -71,6 +74,7 @@ const EXPECTED: Record<Role, Expected> = {
     createIdentity: true,
     keys: { createSchema: true, rotateKeys: true },
     apiKeys: true,
+    config: { change: true },
     noAccess: [],
   },
   tenant_admin: {
@@ -83,6 +87,7 @@ const EXPECTED: Record<Role, Expected> = {
     createIdentity: true,
     keys: { createSchema: true, rotateKeys: true },
     apiKeys: false,
+    config: { change: true },
     noAccess: ['#/tenants/new', ...NO_API_KEYS],
   },
   support_agent: {
@@ -95,6 +100,7 @@ const EXPECTED: Record<Role, Expected> = {
     createIdentity: false,
     keys: null,
     apiKeys: false,
+    config: null,
     noAccess: [
       '#/tenants/new',
       T,
@@ -106,6 +112,15 @@ const EXPECTED: Record<Role, Expected> = {
       `${T}/schemas/new`,
       `${T}/schemas/sch_default`,
       `${T}/keys`,
+      `${T}/themes`,
+      `${T}/themes/new`,
+      `${T}/themes/thm_01JDEFAULT`,
+      `${T}/risk-policy`,
+      `${T}/flow-definitions`,
+      `${T}/flow-definitions/sign_in`,
+      `${T}/webhooks`,
+      `${T}/webhooks/new`,
+      `${T}/webhooks/whk_01JCRM`,
       ...NO_API_KEYS,
     ],
   },
@@ -119,7 +134,16 @@ const EXPECTED: Record<Role, Expected> = {
     createIdentity: false,
     keys: { createSchema: false, rotateKeys: false },
     apiKeys: false,
-    noAccess: ['#/tenants/new', `${T}/clients/new`, `${T}/identities/new`, `${T}/schemas/new`, ...NO_API_KEYS],
+    config: { change: false },
+    noAccess: [
+      '#/tenants/new',
+      `${T}/clients/new`,
+      `${T}/identities/new`,
+      `${T}/schemas/new`,
+      `${T}/themes/new`,
+      `${T}/webhooks/new`,
+      ...NO_API_KEYS,
+    ],
   },
 };
 
@@ -134,6 +158,14 @@ async function expectHeader(page: Page, name: string, role: string): Promise<voi
   const header = page.getByRole('banner');
   await expect(header.locator('.principal dt')).toHaveText(['API key', 'Role']);
   await expect(header.locator('.principal dd')).toHaveText([name, role]);
+}
+
+/** An item page shows its edit form if the role can change the item, else its values without a form. */
+async function expectEditable(page: Page, heading: string, change: boolean): Promise<void> {
+  const main = page.locator('main');
+  await expect(main.getByRole('heading', { name: heading })).toHaveCount(change ? 1 : 0);
+  await expect(main.getByRole('button', { name: 'Save changes' })).toHaveCount(change ? 1 : 0);
+  await expect(main.getByRole('heading', { name: 'Current values' })).toHaveCount(change ? 0 : 1);
 }
 
 /** Push the Tab key until the element has the focus. */
@@ -207,6 +239,30 @@ test.describe('the actions of each role', () => {
         await expect(page.getByRole('table', { name: 'Signing keys' })).toBeVisible();
         await expect(main.getByRole('button', { name: 'Rotate keys' })).toHaveCount(expected.keys.rotateKeys ? 1 : 0);
         await expect(main.getByRole('heading', { name: 'Key rotation' })).toHaveCount(expected.keys.rotateKeys ? 1 : 0);
+      }
+
+      // Themes, risk policy, flow definitions and webhooks, if the role can open them.
+      if (expected.config) {
+        const change = expected.config.change;
+        await go(page, `${T}/themes`);
+        await expect(main.getByRole('link', { name: 'Acme default' })).toBeVisible();
+        await expect(main.getByRole('link', { name: 'Create theme' })).toHaveCount(change ? 1 : 0);
+        await go(page, `${T}/themes/thm_01JDEFAULT`);
+        await expectEditable(page, 'Edit the theme', change);
+        await expect(main.getByRole('button', { name: 'Delete theme' })).toHaveCount(change ? 1 : 0);
+        await go(page, `${T}/risk-policy`);
+        await expectEditable(page, 'Edit the risk policy', change);
+        await go(page, `${T}/flow-definitions`);
+        await expect(main.getByRole('link', { name: 'Sign-in' })).toBeVisible();
+        await go(page, `${T}/flow-definitions/sign_in`);
+        await expectEditable(page, 'Edit the flow definition', change);
+        await go(page, `${T}/webhooks`);
+        await expect(main.getByRole('link', { name: 'https://crm.example.com/hooks/oathid' })).toBeVisible();
+        await expect(main.getByRole('link', { name: 'Create webhook' })).toHaveCount(change ? 1 : 0);
+        await go(page, `${T}/webhooks/whk_01JCRM`);
+        await expectEditable(page, 'Edit the webhook', change);
+        await expect(main.getByRole('button', { name: 'Send a test event' })).toHaveCount(change ? 1 : 0);
+        await expect(main.getByRole('button', { name: 'Delete webhook' })).toHaveCount(change ? 1 : 0);
       }
 
       // The API keys: the owner only.
@@ -447,6 +503,10 @@ describeScreenGates('admin roles', [
     await expect(page.locator('nav a')).toHaveCount(3);
   }),
   // The problem has no title: the server text is not a text of the app, thus en-XA cannot transform it.
+  // The values of an item without the edit form, for a role that cannot change the item.
+  roleScreen('read-only values of an auditor', `${T}/risk-policy`, principal('auditor'), async (page) => {
+    await expect(page.locator('main pre.json')).toBeVisible();
+  }),
   roleScreen('error of the role check', '#/tenants', { status: 503, body: { status: 503, code: 'unavailable' } }, async (page) => {
     await expect(page.locator('main [role="alert"]')).toBeVisible();
   }),

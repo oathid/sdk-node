@@ -5,8 +5,8 @@ import { ErrorAlert, Loading, PageHeading, Time, usePageTitle } from '../compone
 import { DataTable, type Column } from '../components/DataTable';
 import { flowTypeLabel, methodLabel } from '../flow-definitions';
 import { formatBoolean } from '../format';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 interface Row {
   type: FlowType;
@@ -31,7 +31,11 @@ export function FlowDefinitionsPage({ tenantId }: { tenantId: string }) {
   const columns: Column<Row>[] = [
     {
       header: t('col.flowType'),
-      cell: (row) => <a href={routeHref({ name: 'flow-definition', tenantId, flowType: row.type })}>{flowTypeLabel(row.type)}</a>,
+      cell: (row) => (
+        <RouteLink to={{ name: 'flow-definition', tenantId, flowType: row.type }} fallback={flowTypeLabel(row.type)}>
+          {flowTypeLabel(row.type)}
+        </RouteLink>
+      ),
     },
     { header: t('col.enabled'), cell: (row) => (row.definition ? formatBoolean(row.definition.enabled) : t('flowDefinitions.notLoaded')) },
     {
