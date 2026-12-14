@@ -10,6 +10,11 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- Each release publishes `@oathid/flow`, `@oathid/elements` and `@oathid/theme` to
+  GitHub Packages (`https://npm.pkg.github.com`). Each package has its own package page.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

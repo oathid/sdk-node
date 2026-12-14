@@ -120,9 +120,11 @@ when none exists. The postinstall script of the lefthook package is disabled. Se
 
 ## Packages for npm
 
-`@oathid/theme`, `@oathid/flow` and `@oathid/elements` have the configuration for a
-publish to the npm organization `oathid`, but the project does not publish them at this
-time. Each package ships only `dist/`, `README.md` and `LICENSE`. The apps and the
+Each release publishes `@oathid/theme`, `@oathid/flow` and `@oathid/elements` to GitHub
+Packages, at `https://npm.pkg.github.com`. Each package has its own package page in the
+organization `oathid`, and the page links to this repository. The packages have the
+visibility of this repository. The three packages have the version of the release (record
+0018). Each package ships only `dist/`, `README.md` and `LICENSE`. The apps and the
 workspace root are private.
 
 - **Bundled output (record 0021).** Vite in library mode makes one ES module for each
@@ -136,6 +138,28 @@ workspace root are private.
   consumer project, imports each package with `node`, and type-checks a consumer with
   `tsc` (`nodenext` and `bundler`). First it makes sure that the checks find a package
   with an extensionless relative import. `yarn test` also runs it.
+
+### Install from GitHub Packages
+
+The package manager must have the registry of the scope `@oathid` and a token with the
+scope `read:packages`. For npm, add these lines to `.npmrc`:
+
+```ini
+@oathid:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+```
+
+For Yarn 4, add these lines to `.yarnrc.yml`:
+
+```yaml
+npmScopes:
+  oathid:
+    npmRegistryServer: "https://npm.pkg.github.com"
+    npmAuthToken: "${GITHUB_TOKEN}"
+```
+
+The packages also have the configuration for a publish to the npm organization `oathid`
+on npmjs.com. That publish is off until the maintainers turn it on.
 
 ## Versions
 

@@ -111,10 +111,15 @@ Write the entries for the people who use OathID, not as a copy of the commit mes
 
 The release workflow moves the unreleased entries to the new version, commits
 `docs(changelog): release x.y.z`, and tags that commit. It pushes the commit and the tag
-together. It packs the npm packages, pushes the image `ghcr.io/oathid/ui`, and makes the
-GitHub release with the section of the version and the package files. A 0.x release is
-a prerelease. The npm publish is off until the maintainers turn it on. Do not commit
-version changes yourself: the tag is the version.
+together. Then the workflow does these steps:
+
+1. It packs the npm packages.
+2. It pushes the image `ghcr.io/oathid/ui`.
+3. It makes the GitHub release with the section of the version and the package files.
+4. It publishes the packages to GitHub Packages.
+
+A 0.x release is a prerelease. The publish to npmjs.com is off until the maintainers turn
+it on. Do not commit version changes yourself: the tag is the version.
 
 ## Documentation and prose
 

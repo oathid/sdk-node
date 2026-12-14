@@ -12,7 +12,12 @@
 #   4. Builds and pushes the multi-arch UI image ghcr.io/oathid/ui:<version>.
 #   5. Makes the GitHub release with the notes and the .tgz files. A 0.x
 #      release is a prerelease.
-#   6. Publishes the three packages to npm only if the repository variable
+#   6. Publishes the three .tgz files to GitHub Packages
+#      (https://npm.pkg.github.com). Each package has its own package page. The
+#      field "repository" of each package links the page to oathid/sdk-node.
+#      The packages have the visibility of the repository. If this step fails,
+#      the GitHub release has the .tgz files: publish them with npm publish.
+#   7. Publishes the three packages to npm only if the repository variable
 #      NPM_PUBLISH is "true" and the secret NPM_TOKEN exists.
 # Nothing is committed to main: the tag is the version.
 
@@ -119,6 +124,28 @@ jobs:
             --title "OathID SDK for Node.js $VERSION" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             "$RUNNER_TEMP"/packages/*.tgz
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.version.outputs.version != ''
+        with:
+          node-version-file: .nvmrc
+          # Writes an .npmrc for the scope @oathid that reads NODE_AUTH_TOKEN.
+          registry-url: https://npm.pkg.github.com
+          scope: "@oathid"
+      - name: Publish to GitHub Packages
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=latest
+          case "$VERSION" in *-*) tag=next ;; esac
+          # The packed files have the workspace:* references resolved. npm runs
+          # no scripts for a .tgz file. "--access restricted" overrides the
+          # publishConfig of the packages, which is for npmjs.com.
+          for file in "$RUNNER_TEMP"/packages/*.tgz; do
+            npm publish "$file" --registry https://npm.pkg.github.com \
+              --access restricted --tag "$tag"
+          done
       - name: Publish to npm (off by default)
         if: steps.version.outputs.version != ''
         env:
