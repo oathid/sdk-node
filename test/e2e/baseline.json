@@ -2,7 +2,7 @@
   "description": "p95 latency of each flow step of the Flow API, measured with vegeta against the Compose stack. test/e2e/load/run.ts writes this file. Compare results only in the same environment.",
   "environments": {
     "local-darwin-arm64": {
-      "recorded_at": "2026-12-13T21:48:29.060Z",
+      "recorded_at": "2026-12-14T06:28:19.167Z",
       "tool": "github.com/tsenart/vegeta/v12@v12.13.0",
       "rate_per_second": 20,
       "duration_seconds": 15,
@@ -13,10 +13,10 @@
           "status_codes": {
             "201": 300
           },
-          "p50_ms": 3.91,
-          "p95_ms": 6.48,
-          "p99_ms": 8.54,
-          "max_ms": 17.56
+          "p50_ms": 5.1,
+          "p95_ms": 7.11,
+          "p99_ms": 9.41,
+          "max_ms": 15.47
         },
         "read_flow": {
           "requests": 300,
@@ -24,10 +24,10 @@
           "status_codes": {
             "200": 300
           },
-          "p50_ms": 2.89,
-          "p95_ms": 5.24,
-          "p99_ms": 10.68,
-          "max_ms": 11.78
+          "p50_ms": 3.55,
+          "p95_ms": 4.96,
+          "p99_ms": 6.34,
+          "max_ms": 12.06
         },
         "submit_identifier": {
           "requests": 300,
@@ -35,10 +35,65 @@
           "status_codes": {
             "200": 300
           },
-          "p50_ms": 9.13,
-          "p95_ms": 19.14,
-          "p99_ms": 31.71,
-          "max_ms": 42.04
+          "p50_ms": 7.61,
+          "p95_ms": 11.66,
+          "p99_ms": 13.07,
+          "max_ms": 21.01
+        },
+        "recovery_identifier": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "200": 300
+          },
+          "p50_ms": 6.9,
+          "p95_ms": 12.01,
+          "p99_ms": 13.99,
+          "max_ms": 22.08
+        },
+        "recovery_code": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "200": 300
+          },
+          "p50_ms": 9.53,
+          "p95_ms": 14.38,
+          "p99_ms": 18.2,
+          "max_ms": 28.74
+        },
+        "settings_start": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "201": 300
+          },
+          "p50_ms": 7.29,
+          "p95_ms": 9.88,
+          "p99_ms": 11.16,
+          "max_ms": 13.32
+        },
+        "settings_save_profile": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "200": 300
+          },
+          "p50_ms": 10.51,
+          "p95_ms": 13.9,
+          "p99_ms": 15.86,
+          "max_ms": 22.63
+        },
+        "settings_done": {
+          "requests": 300,
+          "success_ratio": 1,
+          "status_codes": {
+            "200": 300
+          },
+          "p50_ms": 9.52,
+          "p95_ms": 12.63,
+          "p99_ms": 14.54,
+          "max_ms": 16.33
         }
       }
     }
