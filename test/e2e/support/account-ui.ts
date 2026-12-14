@@ -165,6 +165,18 @@ export async function signInWithEmailCode(page: Page, email: string, inbox: Inbo
 }
 
 /**
+ * A form of the steps settings and overview (SETTINGS_STEPS of the account element). It
+ * is visible only after a sign-in to the account page. A form with only hidden inputs has
+ * no size. Thus find a form that a person can see.
+ */
+function accountScreen(page: Page): Locator {
+  return page
+    .locator('oathid-account form[data-step="settings"], oathid-account form[data-step="overview"]')
+    .filter({ visible: true })
+    .first();
+}
+
+/**
  * After a sign-in with an email code, the account app offers to add a
  * passkey. With `create` true, the test adds the passkey. The virtual
  * authenticator answers the WebAuthn request.
@@ -174,8 +186,9 @@ export async function signInWithEmailCode(page: Page, email: string, inbox: Inbo
  * (see passkeySkipButton).
  */
 export async function answerPasskeyOffer(page: Page, create: boolean): Promise<boolean> {
-  // After the code step, the page shows the offer, or it leaves the account
-  // app for the redirect URI. Wait for the first of the two.
+  // After the code step, the page shows the offer, it shows the account page
+  // (a sign-in on the account page gives no offer), or it leaves the account
+  // app for the redirect URI. Wait for the first of the three.
   const createButton = page.getByRole('button', { name: labels.createPasskey });
   const skipButton = passkeySkipButton(page);
   const accountOrigin = new URL(env.issuer).origin;
@@ -187,7 +200,13 @@ export async function answerPasskeyOffer(page: Page, create: boolean): Promise<b
     () => false,
     () => false,
   );
-  const offered = await Promise.race([offer, left]);
+  const account = accountScreen(page)
+    .waitFor({ state: 'visible', timeout: 30_000 })
+    .then(
+      () => false,
+      () => false,
+    );
+  const offered = await Promise.race([offer, left, account]);
   if (!offered) return false;
   if (!create) {
     await skipButton.click();
