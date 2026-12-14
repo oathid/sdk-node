@@ -12,6 +12,13 @@ import type { Inbox } from './mailpit';
 //   identifier      values identifier and method (email_code), or passkey
 //   code            values code, or action resend
 //   passkey_enroll  values passkey, or action skip
+//   consent         values action accept or action deny (third-party clients, Preview 2)
+//
+// The steps of the recovery flow (Preview 2):
+//   identifier      values identifier and method (email_code or recovery_code)
+//   code            values code, or action resend
+//   recovery_code   values recovery_code and action (submit or back)
+//   passkey_enroll  values passkey, or action skip
 
 export const labels = {
   identifier: 'Email address',
@@ -23,11 +30,19 @@ export const labels = {
   /** The passkey button of the passkey_enroll step. Default text: "Add a passkey". */
   createPasskey: /(create|add|save) (a )?passkey/i,
   skipPasskey: /^(skip|not now|later|maybe later|skip for now)$/i,
+  /** The buttons of the consent step. Server texts: "Allow" and "Deny". */
+  acceptConsent: /^(allow|accept)$/i,
+  denyConsent: /^(deny|cancel)$/i,
+  /** The link of the sign-in screen to the recovery. Default text: "Cannot sign in? Recover your account". */
+  recoveryLink: /recover your account/i,
+  /** The h1 of the recovery screen. Default text: "Account recovery". */
+  recoveryTitle: 'Account recovery',
+  /** The button for a recovery code: the identifier step of the recovery, and the step second_factor. */
+  useRecoveryCode: 'Use a recovery code',
   /** The TOTP field of the steps second_factor, step_up and totp_enroll. */
   totpCode: /code from the authenticator app/i,
   /** The passkey button of the steps second_factor and step_up. */
   secondFactorPasskey: /passkey or a security key/i,
-  useRecoveryCode: /^use a recovery code$/i,
   recoveryCode: /^recovery code$/i,
   /** The buttons of the settings flow. */
   addTotp: /^add an authenticator app$/i,
@@ -71,6 +86,21 @@ export async function enterTotpCode(page: Page, code: string): Promise<void> {
   await tabTo(page, page.getByLabel(labels.totpCode));
   await page.keyboard.type(code);
   await page.keyboard.press('Enter');
+}
+
+/**
+ * Waits for the consent step of a third-party client, and accepts or denies it. If the
+ * account app first offers a passkey, the test skips the offer.
+ */
+export async function answerConsent(page: Page, accept: boolean): Promise<void> {
+  const acceptButton = page.getByRole('button', { name: labels.acceptConsent });
+  const skipButton = page.getByRole('button', { name: labels.skipPasskey });
+  await expect(acceptButton.or(skipButton)).toBeVisible({ timeout: 30_000 });
+  if (await skipButton.isVisible()) {
+    await skipButton.click();
+  }
+  await expect(acceptButton).toBeVisible();
+  await page.getByRole('button', { name: accept ? labels.acceptConsent : labels.denyConsent }).click();
 }
 
 /** Waits for the first step of the sign_in flow. */
@@ -137,4 +167,30 @@ export async function signInWithPasskey(page: Page): Promise<void> {
   const click = enabledButton.click({ timeout: 45_000 }).catch(() => undefined);
   await Promise.race([leftAccount, click]);
   await leftAccount;
+}
+
+/** Opens the recovery from the link of the sign-in screen. */
+export async function startRecovery(page: Page): Promise<void> {
+  await expectSignInScreen(page);
+  await page.getByRole('link', { name: labels.recoveryLink }).click();
+  await expect(page.getByRole('heading', { level: 1, name: labels.recoveryTitle })).toBeVisible();
+}
+
+/** Does the identifier step and the code step of the recovery with an email code. */
+export async function recoverWithEmailCode(page: Page, email: string, inbox: Inbox): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1, name: labels.recoveryTitle })).toBeVisible();
+  await page.getByLabel(labels.identifier).fill(email);
+  await page.getByRole('button', { name: labels.emailCodeButton }).click();
+  const code = await inbox.nextCode();
+  const codeField = page.getByLabel(labels.code);
+  await expect(codeField).toBeVisible();
+  await codeField.fill(code);
+  await codeField.press('Enter');
+}
+
+/** Adds a passkey in the passkey_enroll step of the recovery. The virtual authenticator answers. */
+export async function addPasskeyAfterRecovery(page: Page): Promise<void> {
+  const createButton = page.getByRole('button', { name: labels.createPasskey });
+  await expect(createButton).toBeVisible({ timeout: 30_000 });
+  await createButton.click();
 }

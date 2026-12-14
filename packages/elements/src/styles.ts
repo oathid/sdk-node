@@ -80,6 +80,7 @@ export const STYLES = `
 }
 .oathid-root a { color: ${v('color-primary')}; text-underline-offset: 0.15em; }
 .oathid-root .oathid-text { margin: 0; }
+.oathid-root .oathid-scopes { margin: 0; padding-block: 0; padding-inline: 1.25rem 0; display: flex; flex-direction: column; gap: 0.375rem; overflow-wrap: anywhere; }
 .oathid-root .oathid-messages:empty, .oathid-root .oathid-field-messages:empty { display: none; }
 .oathid-root .oathid-messages { display: flex; flex-direction: column; gap: 0.5rem; margin-block: 0 1rem; margin-inline: 0; }
 .oathid-root .oathid-message { margin: 0; padding-block: 0.75rem; padding-inline: 1rem; border-radius: ${v('radius')}; border: 1px solid ${v('color-border')}; }
@@ -104,6 +105,8 @@ export const STYLES = `
   display: block; padding-block: 0.5rem; padding-inline: 0.75rem; letter-spacing: 0.08em;
   background: ${v('color-background')}; border: 1px solid ${v('color-border')}; border-radius: ${v('radius')};
 }
+.oathid-root .oathid-alt-action { margin-block: 1rem 0; margin-inline: 0; text-align: center; }
+.oathid-root .oathid-alt-action a { display: inline-block; min-block-size: 1.5rem; padding-block: 0.125rem; padding-inline: 0; }
 .oathid-root .oathid-text-values { display: flex; flex-direction: column; gap: 0.5rem; }
 .oathid-root .oathid-values {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.25rem 1rem;

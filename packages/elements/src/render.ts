@@ -160,14 +160,14 @@ function renderInput(node: InputNode, ctx: RenderContext): TemplateResult {
   </div>`;
 }
 
-function renderButton(node: ButtonNode, ctx: RenderContext, primary: boolean): TemplateResult {
+function renderButton(node: ButtonNode, ctx: RenderContext, primary: boolean, secondary: boolean): TemplateResult {
   const label = ctx.t(node.label ?? { key: `button.${node.value}`, text: node.value });
   return html`<button
     type="submit"
     class=${primary ? 'oathid-button oathid-button-primary' : 'oathid-button oathid-button-secondary'}
     name=${node.name}
     value=${node.value}
-    data-secondary=${isSecondaryButton(node) ? 'true' : 'false'}
+    data-secondary=${secondary ? 'true' : 'false'}
     aria-disabled=${ctx.busy ? 'true' : 'false'}
   >
     ${label}
@@ -231,6 +231,24 @@ function renderText(node: TextNode, ctx: RenderContext, index: number): Template
         </button>`
       : nothing}
   </div>`;
+}
+
+/**
+ * Return true if a node is the text of a requested scope, for example in the `consent`
+ * step. The name of the node starts with `scope.`.
+ */
+export function isScopeText(node: FlowNode): node is TextNode {
+  return node.type === 'text' && !!node.name?.startsWith('scope.');
+}
+
+/* Render a sequence of scope texts as one list. */
+function renderScopes(nodes: TextNode[], ctx: RenderContext): TemplateResult {
+  return html`<ul class="oathid-scopes">
+    ${nodes.map((node) => {
+      const label = node.text ?? node.label;
+      return html`<li data-scope=${ifDefined(node.name?.replace(/^scope\./, ''))}>${label ? ctx.t(label) : ''}</li>`;
+    })}
+  </ul>`;
 }
 
 /* The image types that an image node can have in a `data:` URL. */
@@ -338,14 +356,15 @@ function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult 
   >`;
 }
 
-/* Button values of actions that do not send the fields of the step, for example "Send a new code". */
-const SECONDARY_ACTIONS = new Set(['resend', 'skip', 'cancel', 'back']);
+/*
+ * Button values of actions that do not send the fields of the step, for example "Send a
+ * new code", or "Deny" in the `consent` step.
+ */
+const SECONDARY_ACTIONS = new Set(['resend', 'skip', 'cancel', 'back', 'deny']);
 
 /**
  * Return true if a button is a secondary action. The attribute `variant` of the node
- * decides first. Else the values `resend`, `skip`, `cancel` and `back` are secondary.
- * The button `method` = `recovery_code` is also secondary: it changes the second factor
- * to a recovery code, and does not send the code field.
+ * decides first. Else the values `resend`, `skip`, `cancel`, `back` and `deny` are secondary.
  */
 export function isSecondaryButton(node: ButtonNode): boolean {
   const variant = node.attributes?.variant;
@@ -355,7 +374,17 @@ export function isSecondaryButton(node: ButtonNode): boolean {
   if (variant === 'primary') {
     return false;
   }
-  return SECONDARY_ACTIONS.has(node.value) || (node.name === 'method' && node.value === 'recovery_code');
+  return SECONDARY_ACTIONS.has(node.value);
+}
+
+/**
+ * Return true if a button is a secondary action in its step. In a step with a code field
+ * (for example the second factor), the button `method` = `recovery_code` is also secondary:
+ * it changes the method to a recovery code, and does not send the code field. In a step
+ * without a code field (for example the identifier step of the recovery), it sends the fields.
+ */
+export function isSecondaryInStep(node: ButtonNode, hasCodeField: boolean): boolean {
+  return isSecondaryButton(node) || (hasCodeField && node.name === 'method' && node.value === 'recovery_code');
 }
 
 /**
@@ -368,12 +397,13 @@ export function isSecondaryButton(node: ButtonNode): boolean {
  * A passkey button is a secondary action if the step has a code field (for example the
  * second factor: a TOTP code or a passkey), or if it has conditional mediation and a field.
  * Thus the submit of the code stays the primary action.
+ * A sequence of scope texts (see `isScopeText`) shows as one list.
  */
 export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const nodes = step.nodes.filter(isKnownNode);
   const hasField = nodes.some((n) => n.type === 'input' && n.input_type !== 'hidden');
   const hasCodeField = nodes.some((n) => n.type === 'input' && n.input_type === 'code');
-  const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryButton(n as ButtonNode));
+  const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryInStep(n as ButtonNode, hasCodeField));
   const lastField = nodes.findLastIndex((n) => n.type === 'input' && n.input_type !== 'hidden');
   let needsContinue = hasField && !hasPrimaryButton;
   let primaryUsed = false;
@@ -388,7 +418,25 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
       ${ctx.t('button.continue')}
     </button>`;
   };
-  const parts = nodes.map((node, index) => {
+  const parts: unknown[] = [];
+  let scopes: TextNode[] = [];
+  for (const [index, node] of nodes.entries()) {
+    if (isScopeText(node)) {
+      scopes.push(node);
+      continue;
+    }
+    if (scopes.length) {
+      parts.push(renderScopes(scopes, ctx));
+      scopes = [];
+    }
+    parts.push(renderNode(node, index));
+  }
+  if (scopes.length) {
+    parts.push(renderScopes(scopes, ctx));
+  }
+  return html`${parts}${needsContinue ? continueButton() : nothing}`;
+
+  function renderNode(node: FlowNode, index: number): TemplateResult | typeof nothing {
     const afterFields = index > lastField;
     switch (node.type) {
       case 'input':
@@ -396,8 +444,8 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
       case 'button': {
         const button = node as ButtonNode;
         const before = needsContinue && afterFields ? continueButton() : nothing;
-        const primary = isSecondaryButton(button) ? false : takePrimary();
-        return html`${before}${renderButton(button, ctx, primary)}`;
+        const secondary = isSecondaryInStep(button, hasCodeField);
+        return html`${before}${renderButton(button, ctx, secondary ? false : takePrimary(), secondary)}`;
       }
       case 'passkey': {
         const passkey = node as PasskeyNode;
@@ -418,8 +466,7 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
       default:
         return nothing;
     }
-  });
-  return html`${parts}${needsContinue ? continueButton() : nothing}`;
+  }
 }
 
 /**

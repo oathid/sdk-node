@@ -6,11 +6,11 @@ import { env } from './env';
 // does discovery, PKCE, the token request, the ID token validation and the
 // userinfo request. The test uses a browser only for the sign-in screens.
 
-export async function discover(): Promise<client.Configuration> {
+export async function discover(clientId = env.clientId, redirectUri = env.redirectUri): Promise<client.Configuration> {
   return client.discovery(
     new URL(env.issuer),
-    env.clientId,
-    { redirect_uris: [env.redirectUri], token_endpoint_auth_method: 'none' },
+    clientId,
+    { redirect_uris: [redirectUri], token_endpoint_auth_method: 'none' },
     client.None(),
     // The dev stack uses http on localhost. A production issuer uses https.
     { execute: [client.allowInsecureRequests] },

@@ -1,7 +1,8 @@
 # @oathid/elements
 
 Lit web components for the OathID screens: sign-in, registration, verification,
-step-up and errors. The components use only the Flow API, through `@oathid/flow`.
+account recovery, step-up and errors. The components use only the Flow API, through
+`@oathid/flow`.
 
 ## Example
 
@@ -25,13 +26,23 @@ step-up and errors. The components use only the Flow API, through `@oathid/flow`
   nowhere: when the step changes, they go away.
 - In a step with a code field (for example the second factor), the submit of the code is
   the primary action and the first submit button. Thus Enter in the code field sends the
-  code. A passkey button is then a secondary action. The button value `recovery_code`
-  is a secondary action: it sends only its value.
+  code. A passkey button is then a secondary action. In such a step, the button `method`
+  = `recovery_code` is also a secondary action: it sends only its value.
 - `<oathid-step-up>` shows the `step_up` flow. A person with a session confirms that it
   is them with a second factor.
 - The `redirect` node shows a link to an upstream provider, with the name of the
   provider. The URL must be an `https` URL, or an `http` URL on `localhost` or
   `127.0.0.1`. The renderer does not show a node with a different URL.
+- The components are `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,
+  `<oathid-verification>`, `<oathid-recovery>` and `<oathid-error-screen>`.
+- `<oathid-recovery>` shows the steps of the `recovery` flow. Without a flow ID and with
+  `auto-start`, it starts a `recovery` flow with `client-id` and `return-to`.
+- The attribute `recovery-href` of `<oathid-sign-in>` and `<oathid-error-screen>` sets the
+  link to the account recovery. The sign-in screen adds the client, the return URL and the
+  locale of its flow to the link. Without the attribute, the screens show no link to the
+  recovery.
+- Each error state gives at least one next action: try again, start again, go back, or
+  start the recovery.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client sets CSS custom properties with the prefix `--oathid-`.

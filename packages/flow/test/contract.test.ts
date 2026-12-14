@@ -47,6 +47,15 @@ export const toServer = {
   submit: (step: string, values: SubmitValues): FlowApi.SubmitRequest => ({ step, values }),
 };
 
+/* The flow types, results and start fields of Preview 2 must stay in the SDK types. */
+export const preview2 = {
+  flowTypes: (v: FlowApi.FlowType): Flow['type'] => v,
+  signedOut: (v: FlowApi.SignedOutResult): FlowResult => v,
+  image: (v: FlowApi.ImageNode): FlowNode => v,
+  textValues: (v: FlowApi.TextNode): FlowNode => v,
+  stepUpStart: (v: StartFlowRequest & { type: FlowApi.FlowType }): FlowApi.StartFlowRequest => ({ ...v, acr_values: v.acr_values, max_age: v.max_age }),
+};
+
 describe('contract with flow.yaml', () => {
   it('has the checks for the type checker', () => {
     expect(Object.keys(fromServer)).toHaveLength(8);

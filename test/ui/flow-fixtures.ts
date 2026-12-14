@@ -226,6 +226,189 @@ export function signInWithProviders(base = 'http://localhost:4173') {
 }
 
 /*
+ * The consent step of a third-party client (Flow API, Preview 2): a text with the client
+ * name in `context`, one text node for each requested scope, and the buttons `action` =
+ * `accept` and `action` = `deny`. A scope of a tenant has the key `scope.custom`.
+ */
+export function consent(scopes: string[] = ['openid', 'profile', 'email']) {
+  const standard: Record<string, string> = {
+    openid: 'Your account ID',
+    profile: 'Your name and profile',
+    email: 'Your email address',
+    phone: 'Your phone number',
+    offline_access: 'Access when you do not use the app',
+  };
+  return {
+    id: 'flw_consent',
+    type: 'sign_in',
+    mode: 'browser',
+    state: 'active',
+    locale: 'en',
+    csrf_token: 'Y3NyZi1jb25zZW50',
+    client_id: 'cli_acme',
+    step: {
+      name: 'consent',
+      nodes: [
+        {
+          type: 'text',
+          name: 'consent_request',
+          text: {
+            key: 'info.consent_request',
+            text: 'Acme Notes wants access to your account.',
+            type: 'info',
+            context: { client_name: 'Acme Notes', client_id: 'cli_acme' },
+          },
+          messages: [],
+        },
+        ...scopes.map((scope) => ({
+          type: 'text',
+          name: `scope.${scope}`,
+          text: standard[scope]
+            ? { key: `scope.${scope}`, text: standard[scope], type: 'info' }
+            : { key: 'scope.custom', text: `Access to ${scope}`, type: 'info', context: { scope } },
+          messages: [],
+        })),
+        { type: 'button', name: 'action', value: 'accept', label: { key: 'button.accept', text: 'Allow' }, messages: [] },
+        { type: 'button', name: 'action', value: 'deny', label: { key: 'button.deny', text: 'Deny' }, messages: [] },
+      ],
+      messages: [],
+    },
+    result: null,
+  };
+}
+
+/*
+ * The steps of the recovery flow (the Flow API contract of Preview 2): the identifier, then
+ * the step `code` or `recovery_code`, then `passkey_enroll` with a passkey node (ceremony
+ * create) and a skip button.
+ */
+function recoveryFlow(step: unknown) {
+  return {
+    id: 'flw_rec',
+    type: 'recovery',
+    mode: 'browser',
+    state: 'active',
+    locale: 'en',
+    expires_at: '2026-12-14T23:35:00Z',
+    csrf_token: 'Y3NyZi1yZWM',
+    client_id: 'cli_sample',
+    return_to: 'http://localhost:4173/recovered',
+    step,
+    result: null,
+  };
+}
+
+export function recoveryIdentifier() {
+  return recoveryFlow({
+    name: 'identifier',
+    nodes: [
+      {
+        type: 'input',
+        name: 'identifier',
+        input_type: 'email',
+        required: true,
+        label: { key: 'field.identifier', text: 'Email address' },
+        attributes: { autocomplete: 'username' },
+        messages: [],
+      },
+      { type: 'button', name: 'method', value: 'email_code', label: { key: 'button.email_code', text: 'Email me a code' }, messages: [] },
+      {
+        type: 'button',
+        name: 'method',
+        value: 'recovery_code',
+        label: { key: 'button.use_recovery_code', text: 'Use a recovery code' },
+        messages: [],
+      },
+    ],
+    messages: [],
+  });
+}
+
+export function recoveryCode(withError = false) {
+  return recoveryFlow({
+    name: 'code',
+    nodes: [
+      { type: 'text', name: 'code_sent', text: { key: 'text.code_sent', text: 'We sent a code to a...@example.com.', type: 'info' } },
+      {
+        type: 'input',
+        name: 'code',
+        input_type: 'code',
+        required: true,
+        label: { key: 'field.code', text: 'Code' },
+        attributes: { maxlength: '6', autocomplete: 'one-time-code' },
+        messages: withError ? [{ key: 'error.code_invalid', text: 'The code is not correct.', type: 'error' }] : [],
+      },
+      { type: 'button', name: 'action', value: 'resend', label: { key: 'button.resend', text: 'Send a new code' }, messages: [] },
+    ],
+    messages: [],
+  });
+}
+
+export function recoveryCodeStep() {
+  return recoveryFlow({
+    name: 'recovery_code',
+    nodes: [
+      {
+        type: 'input',
+        name: 'recovery_code',
+        input_type: 'text',
+        required: true,
+        label: { key: 'field.recovery_code', text: 'Recovery code' },
+        attributes: { autocomplete: 'off' },
+        messages: [],
+      },
+      { type: 'button', name: 'action', value: 'submit', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
+      { type: 'button', name: 'action', value: 'back', label: { key: 'button.back', text: 'Use a different method' }, messages: [] },
+    ],
+    messages: [],
+  });
+}
+
+export function recoveryPasskey() {
+  return recoveryFlow({
+    name: 'passkey_enroll',
+    nodes: [
+      {
+        type: 'text',
+        name: 'passkey_offer',
+        text: {
+          key: 'info.recovery_passkey_offer',
+          text: 'Your account is recovered. Add a passkey to sign in next time.',
+          type: 'info',
+        },
+      },
+      {
+        type: 'passkey',
+        name: 'passkey',
+        ceremony: 'create',
+        mediation: 'optional',
+        options: {
+          rp: { id: 'localhost', name: 'OathID' },
+          user: { id: 'dXNlcg', name: 'ada@example.com', displayName: 'ada@example.com' },
+          challenge: 'cmVjb3Zlcnk',
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+        },
+        messages: [],
+      },
+      { type: 'button', name: 'action', value: 'skip', label: { key: 'button.skip', text: 'Not now' }, messages: [] },
+    ],
+    messages: [],
+  });
+}
+
+export function recoveryCompleted(redirectTo: string | null = 'http://localhost:4173/recovered') {
+  return {
+    id: 'flw_rec',
+    type: 'recovery',
+    state: 'completed',
+    client_id: 'cli_sample',
+    step: null,
+    result: { type: 'session', redirect_to: redirectTo },
+  };
+}
+
+/*
  * The screens of the second factors, the recovery codes and step-up (oathid/sdk-node#8).
  * They follow the Preview 2 contract of the Flow API: no new node types. The nodes have
  * `group`. The `groups` option removes it, because the screens must work without it.

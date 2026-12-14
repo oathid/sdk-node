@@ -5,7 +5,10 @@
  * thus each object type permits more members.
  */
 
-/** The flow types. Release 0.1 has `sign_in`, `registration` and `verification`. */
+/**
+ * The flow types. Release 0.1 has `sign_in`, `registration` and `verification`. Preview 2 adds
+ * `recovery`, `settings`, `step_up` and `logout`.
+ */
 export type FlowType =
   | 'sign_in'
   | 'registration'
@@ -13,6 +16,7 @@ export type FlowType =
   | 'recovery'
   | 'settings'
   | 'step_up'
+  | 'logout'
   | (string & {});
 
 /** Browser mode uses a cookie and a CSRF token. Native mode uses a flow token and PKCE. */
@@ -90,10 +94,7 @@ export interface PasskeyNode extends NodeBase {
 export interface TextNode extends NodeBase {
   type: 'text';
   text?: Message;
-  /**
-   * Values that the person must keep, for example the recovery codes. A UI shows them
-   * as a list that is not translated, with one copy button. A UI keeps them nowhere.
-   */
+  /** Values that the person must keep, for example the recovery codes. OathID shows them one time. */
   values?: string[];
 }
 
@@ -175,7 +176,18 @@ export interface AuthorizationCodeResult {
   [extra: string]: unknown;
 }
 
-export type FlowResult = RedirectResult | SessionResult | AuthorizationCodeResult;
+/**
+ * The session ended: after the account deletion of a `settings` flow, or after the sign-out
+ * of a `logout` flow. `redirect_to` is the `return_to` value, the registered
+ * `post_logout_redirect_uri`, or `null`.
+ */
+export interface SignedOutResult {
+  type: 'signed_out';
+  redirect_to: string | null;
+  [extra: string]: unknown;
+}
+
+export type FlowResult = RedirectResult | SessionResult | AuthorizationCodeResult | SignedOutResult;
 
 /** The flow object. */
 export interface Flow {
@@ -218,6 +230,10 @@ export interface StartFlowRequest {
   nonce?: string;
   /** Native mode: if the app sends it, the token request must send the same value. */
   redirect_uri?: string;
+  /** `sign_in` and `step_up`: the requested `acr` values, separated by spaces, for example `urn:oathid:aal2`. */
+  acr_values?: string;
+  /** `sign_in` and `step_up`: the maximum age of the authentication in seconds. */
+  max_age?: number;
   [extra: string]: unknown;
 }
 

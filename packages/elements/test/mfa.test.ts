@@ -160,13 +160,25 @@ describe('second-factor step', () => {
     expect(root.querySelector('button[type="submit"]')!.className).toContain('oathid-button-secondary');
   });
 
-  it('makes only the button method=recovery_code secondary, not each button with the value recovery_code', () => {
+  it('does not make a button with the value recovery_code and an other name secondary', () => {
     const { root, step } = renderStep([
       { type: 'input', name: 'recovery_code', input_type: 'text', label: { key: 'field.recovery_code', text: 'Recovery code' }, messages: [] },
       { type: 'button', name: 'action', value: 'recovery_code', label: { key: 'button.continue', text: 'Continue' } },
     ]);
     (root.querySelector('input') as HTMLInputElement).value = 'abcd';
     expect(collectValues(step, root as HTMLFormElement, root.querySelector('button'))).toEqual({ recovery_code: 'abcd', action: 'recovery_code' });
+  });
+
+  it('sends the fields with method=recovery_code in a step without a code field, for example the recovery identifier', () => {
+    const { root, step } = renderStep([
+      { type: 'input', name: 'identifier', input_type: 'email', label: { key: 'field.identifier', text: 'Email address' }, messages: [] },
+      { type: 'button', name: 'method', value: 'email_code', label: { key: 'button.email_code', text: 'Email me a code' } },
+      { type: 'button', name: 'method', value: 'recovery_code', label: { key: 'button.use_recovery_code', text: 'Use a recovery code' } },
+    ]);
+    (root.querySelector('input') as HTMLInputElement).value = 'ada@example.com';
+    const recovery = root.querySelector<HTMLButtonElement>('button[value="recovery_code"]')!;
+    expect(recovery.dataset.secondary).toBe('false');
+    expect(collectValues(step, root as HTMLFormElement, recovery)).toEqual({ identifier: 'ada@example.com', method: 'recovery_code' });
   });
 
   it('makes the passkey the primary action in a step without a field', () => {

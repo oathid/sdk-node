@@ -46,15 +46,16 @@ function setTitle(key: string): void {
 }
 
 /*
- * The title of the page follows the type of the flow, as the heading of the component does.
- * For example, the authorize endpoint can send a `step_up` flow to `/sign-in?flow=`.
+ * The page title follows the heading of the component: the `consent` step has its own
+ * title, else the title of the flow type. For example, the authorize endpoint can send a
+ * `step_up` flow to `/sign-in?flow=`. A flow type without a title keeps the title of the route.
  */
-function followFlowTitle(event: Event): void {
-  const { flow } = (event as CustomEvent<FlowChangeDetail>).detail;
-  const key = `title.${flow.type}`;
-  if (key in DEFAULT_TEXTS) {
-    setTitle(key);
+function flowTitleKey(flow: FlowChangeDetail['flow'], routeTitleKey: string, stepTitle = true): string {
+  if (stepTitle && flow.step?.name === 'consent') {
+    return 'title.consent';
   }
+  const key = `title.${flow.type}`;
+  return key in DEFAULT_TEXTS ? key : routeTitleKey;
 }
 
 /*
@@ -76,6 +77,27 @@ function keepFlowInUrl(event: Event): void {
   }
 }
 
+/*
+ * The link to the account recovery. The sign-in screen adds the client, the return URL and
+ * the locale of its flow. The error screen has no flow, thus it gets them from the query.
+ * The recovery needs a client, thus the error screen shows the link only with `client_id`.
+ */
+const RECOVERY_PATH = '/recovery';
+function recoveryHrefFromQuery(): string | undefined {
+  if (!params.get('client_id')) {
+    return undefined;
+  }
+  const query = new URLSearchParams();
+  for (const name of ['client_id', 'return_to', 'locale']) {
+    const value = params.get(name);
+    if (value) {
+      query.set(name, value);
+    }
+  }
+  const search = query.toString();
+  return search ? `${RECOVERY_PATH}?${search}` : RECOVERY_PATH;
+}
+
 const route = resolveRoute(location.pathname);
 
 if (route.kind === 'redirect') {
@@ -95,6 +117,10 @@ if (route.kind === 'redirect') {
   if (description) {
     element.setAttribute('description', description);
   }
+  const recoveryHref = recoveryHrefFromQuery();
+  if (recoveryHref) {
+    element.setAttribute('recovery-href', recoveryHref);
+  }
   main.replaceChildren(element);
   setTitle('title.error');
 } else {
@@ -112,6 +138,9 @@ if (route.kind === 'redirect') {
     element.setAttribute('return-to', returnTo);
   }
   element.setAttribute('auto-start', '');
+  if (route.tag === 'oathid-sign-in') {
+    element.setAttribute('recovery-href', RECOVERY_PATH);
+  }
   /* The OathID lockup. The logo of the theme of the tenant replaces it. */
   element.setAttribute('logo', '/oathid-lockup.svg');
   element.setAttribute('logo-dark', '/oathid-lockup-reverse.svg');
@@ -122,9 +151,13 @@ if (route.kind === 'redirect') {
   element.addEventListener('oathid-flow-start', keepFlowInUrl);
   element.addEventListener('oathid-flow-change', keepFlowInUrl);
   element.addEventListener('oathid-step', keepFlowInUrl);
+  const titleKey = route.titleKey;
   for (const type of ['oathid-flow-start', 'oathid-flow-change', 'oathid-step']) {
-    element.addEventListener(type, followFlowTitle);
+    element.addEventListener(type, (event) => setTitle(flowTitleKey((event as CustomEvent<FlowChangeDetail>).detail.flow, titleKey)));
   }
+  element.addEventListener('oathid-complete', (event) =>
+    setTitle(flowTitleKey((event as CustomEvent<FlowChangeDetail>).detail.flow, titleKey, false)),
+  );
   main.replaceChildren(element);
   setTitle(route.titleKey);
 }
