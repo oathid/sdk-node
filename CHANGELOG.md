@@ -17,6 +17,12 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   `signed_out`, the `values` of a `text` node (for example the recovery codes), and the
   start fields `acr_values` and `max_age`. The contract test of the SDK does a check of
   each new type against the generated types.
+- `@oathid/flow` has `listSessions()` (`GET /v1/sessions`), `revokeSession()`
+  (`DELETE /v1/sessions/{session_id}`) and `exportData()` (`GET /v1/session/export`).
+  The errors `CsrfInvalidError` and `ReauthenticationRequiredError` are new. The copy of
+  the contract in `openapi/` has the session endpoints (oathid/oathid `3ccce9b`). `signOut()` and `revokeSession()` send the
+  `csrf_token` of `GET /v1/session` in the `X-OathID-CSRF` header. A custom UI must also
+  send this header after the server makes it necessary.
 
 ## [0.4.0] - 2026-12-14
 
