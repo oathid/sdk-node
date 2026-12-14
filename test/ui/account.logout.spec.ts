@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resolveRoute } from '../../apps/account/src/routes';
 import { expectKeyboardFocusVisible } from './axe';
-import { logout, logoutCompleted } from './flow-fixtures';
+import { LOGOUT_CSRF, logout, logoutCompleted } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
 
 /*
@@ -35,6 +35,8 @@ interface LogoutMocks {
   flow?: unknown;
   /** The response of the submit, from the request body. */
   submit?: (body: unknown) => unknown;
+  /** Keeps the X-OathID-CSRF header of each submit. */
+  csrf?: Array<string | undefined>;
   /** Counts each start request (POST /v1/flows). The logout screen must send none. */
   starts?: string[];
 }
@@ -47,9 +49,10 @@ function mockLogout(mocks: LogoutMocks = {}) {
       return route.fulfill(json({ type: 'about:blank', title: 'Not permitted', status: 400, code: 'invalid_request' }, 400));
     });
     await page.route(/\/v1\/flows\/[^/?]+$/, (route) => route.fulfill(json(mocks.flow ?? logout())));
-    await page.route('**/v1/flows/*/submit', (route) =>
-      route.fulfill(json(mocks.submit ? mocks.submit(route.request().postDataJSON()) : (mocks.flow ?? logout()))),
-    );
+    await page.route('**/v1/flows/*/submit', (route) => {
+      mocks.csrf?.push(route.request().headers()['x-oathid-csrf']);
+      return route.fulfill(json(mocks.submit ? mocks.submit(route.request().postDataJSON()) : (mocks.flow ?? logout())));
+    });
     await page.route(`${CALLBACK}**`, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html lang="en"><title>App</title><h1>App</h1></html>' }),
     );
@@ -138,9 +141,11 @@ test.describe('logout screen', () => {
 
   test('a person confirms the sign-out with the keyboard only, and the browser goes to the post-logout redirect URI', async ({ page }) => {
     let body: unknown;
+    const csrf: Array<string | undefined> = [];
     await openScreen(page, {
       ...stepWithClientScreen,
       mock: mockLogout({
+        csrf,
         submit: (b) => {
           body = b;
           return logoutCompleted({ type: 'signed_out', redirect_to: `${CALLBACK}?state=s1` });
@@ -153,6 +158,8 @@ test.describe('logout screen', () => {
     await page.keyboard.press('Enter');
     await page.waitForURL(`${CALLBACK}?state=s1`);
     expect(body).toEqual({ step: 'logout', values: { action: 'logout' } });
+    /* The submit sends the CSRF token of the flow. */
+    expect(csrf).toEqual([LOGOUT_CSRF]);
   });
 
   test('a person confirms the sign-out with the keyboard only, and the screen shows "You are signed out." without a redirect URI', async ({ page }) => {
@@ -170,9 +177,11 @@ test.describe('logout screen', () => {
 
   test('a person cancels the sign-out with the keyboard only, and stays signed in with a next action', async ({ page }) => {
     let body: unknown;
+    const csrf: Array<string | undefined> = [];
     await openScreen(page, {
       ...stepWithClientScreen,
       mock: mockLogout({
+        csrf,
         submit: (b) => {
           body = b;
           return logoutCompleted({ type: 'redirect', redirect_to: null });
@@ -187,6 +196,7 @@ test.describe('logout screen', () => {
     await expect(page.getByRole('status').filter({ hasText: 'You are still signed in.' })).toBeVisible();
     /* Cancel is a secondary action: it sends only its value. */
     expect(body).toEqual({ step: 'logout', values: { action: 'cancel' } });
+    expect(csrf).toEqual([LOGOUT_CSRF]);
     await expect(page.getByRole('heading', { level: 1, name: 'Sign out' })).toBeFocused();
     await expect(page).toHaveURL(/\/logout\?flow=flw_logout/);
     /* The next actions: "Back" to the app (in a tab with history), and the account page of the client. */

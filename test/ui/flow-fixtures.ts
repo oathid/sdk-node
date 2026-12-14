@@ -459,8 +459,12 @@ export function recoveryCompleted(redirectTo: string | null = 'http://localhost:
 /*
  * The step `logout` of the logout flow (the Flow API contract of Preview 2, record 0023):
  * the text `logout_request`, the text `logout_client` only if the end session request
- * named a client, and the buttons `action` = `logout` and `action` = `cancel`.
+ * named a client, and the buttons `action` = `logout` and `action` = `cancel`. As the
+ * server does, the text of `logout_client` is the template with `client_name` in
+ * `context`, and a flow without a client has no `client_id`.
  */
+export const LOGOUT_CSRF = 'Y3NyZi1sb2dvdXQ';
+
 export function logout(withClient = true) {
   return {
     id: 'flw_logout',
@@ -469,8 +473,8 @@ export function logout(withClient = true) {
     state: 'active',
     locale: 'en',
     expires_at: '2026-12-14T23:35:00Z',
-    csrf_token: 'Y3NyZi1sb2dvdXQ',
-    client_id: withClient ? 'cli_acme' : null,
+    csrf_token: LOGOUT_CSRF,
+    ...(withClient ? { client_id: 'cli_acme' } : {}),
     step: {
       name: 'logout',
       nodes: [
@@ -487,7 +491,7 @@ export function logout(withClient = true) {
                 name: 'logout_client',
                 text: {
                   key: 'info.logout_client',
-                  text: 'Acme Notes asks to sign you out.',
+                  text: '{client_name} asks to sign you out.',
                   type: 'info',
                   context: { client_name: 'Acme Notes' },
                 },

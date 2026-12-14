@@ -14,7 +14,7 @@ const logoutStep = (withClient: boolean) => ({
           {
             type: 'text',
             name: 'logout_client',
-            text: { key: 'info.logout_client', text: 'Acme Notes asks to sign you out.', type: 'info', context: { client_name: 'Acme Notes' } },
+            text: { key: 'info.logout_client', text: '{client_name} asks to sign you out.', type: 'info', context: { client_name: 'Acme Notes' } },
           },
         ]
       : []),
