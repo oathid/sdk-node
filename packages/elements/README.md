@@ -60,6 +60,11 @@ use only the Flow API, through `@oathid/flow`.
   recovery.
 - Each error state gives at least one next action: try again, start again, go back, or
   start the recovery.
+- In a browser without WebAuthn, the screens show no passkey button and no text that tells
+  the person to use a passkey. A step that only makes a passkey (for example
+  `passkey_enroll`) shows the text `info.passkey_unsupported` in place of its texts, and
+  its button `skip` becomes "Continue". The banner of `email_code_locked` shows the text
+  `error.email_code_locked.no_passkey`: try again after some time, or recover the account.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client sets CSS custom properties with the prefix `--oathid-`.

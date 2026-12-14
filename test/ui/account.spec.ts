@@ -132,6 +132,8 @@ test.describe('sign-in screen', () => {
   const lockedTitle =
     'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.';
   const locked = () => ({ ...problem('email_code_locked', 429), title: lockedTitle });
+  /* A browser without the WebAuthn API shows a text of the UI that does not tell the person to use a passkey. */
+  const lockedNoPasskey = 'Too many incorrect codes for this email address. Try again after some time, or recover your account.';
 
   test('a lock of email codes in the code step offers a passkey sign-in in a new flow', async ({ page }) => {
     let starts = 0;
@@ -150,12 +152,13 @@ test.describe('sign-in screen', () => {
     await page.goto('/sign-in?flow=flw_signin');
     await page.getByLabel('Code').fill('000000');
     await page.getByLabel('Code').press('Enter');
-    const message = lockedTitle;
+    const webAuthn = await hasWebAuthnApi(page);
+    const message = webAuthn ? lockedTitle : lockedNoPasskey;
     await expect(page.getByRole('alert')).toHaveText(message);
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
     const passkey = page.getByRole('button', { name: 'Sign in with a passkey' });
-    if (!(await hasWebAuthnApi(page))) {
+    if (!webAuthn) {
       /* A browser without the WebAuthn API shows no passkey button, thus no new flow starts. */
       await expect(passkey).toHaveCount(0);
       expect(starts).toBe(0);
@@ -176,9 +179,10 @@ test.describe('sign-in screen', () => {
     await page.goto('/sign-in?flow=flw_signin');
     await page.getByLabel('Email address').fill('ada@example.com');
     await page.getByRole('button', { name: 'Email me a code' }).click();
-    await expect(page.getByRole('alert')).toContainText('Sign in with a passkey');
-    /* A browser without the WebAuthn API shows no passkey button. */
-    await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toHaveCount((await hasWebAuthnApi(page)) ? 1 : 0);
+    const webAuthn = await hasWebAuthnApi(page);
+    /* A browser without the WebAuthn API shows no passkey button, and no text tells the person to use a passkey. */
+    await expect(page.getByRole('alert')).toHaveText(webAuthn ? lockedTitle : lockedNoPasskey);
+    await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toHaveCount(webAuthn ? 1 : 0);
     await expectNoAxeViolations(page);
   });
 
@@ -292,17 +296,18 @@ test.describe('passkey enrollment step', () => {
     });
     await page.goto('/sign-in?flow=flw_signin');
     const add = page.getByRole('button', { name: 'Add a passkey' });
-    if (await hasWebAuthnApi(page)) {
+    const webAuthn = await hasWebAuthnApi(page);
+    if (webAuthn) {
       await expect(add).toHaveClass(/oathid-button-primary/);
     } else {
-      /* A browser without the WebAuthn API shows no passkey button. Not now stays. */
-      await expect(page.getByRole('button', { name: 'Not now' })).toBeVisible();
+      /* A browser without the WebAuthn API shows no passkey button. Skip becomes "Continue" (account.no-webauthn.spec.ts). */
+      await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
       await expect(add).toHaveCount(0);
     }
     await expect(page.locator('form button[type="submit"]')).toHaveCount(1);
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: webAuthn ? 'Not now' : 'Continue' }).click();
     await expect(page.getByText('You are signed in.')).toBeVisible();
     expect(body).toEqual({ step: 'passkey_enroll', values: { action: 'skip' } });
   });

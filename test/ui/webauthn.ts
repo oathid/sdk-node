@@ -24,6 +24,18 @@ export async function hasWebAuthnApi(page: Page): Promise<boolean> {
   return page.evaluate(() => typeof window.PublicKeyCredential === 'function' && typeof navigator.credentials?.get === 'function');
 }
 
+/**
+ * Remove the WebAuthn API from each page of the test, before the scripts of the page run.
+ * The page then is as a browser without WebAuthn, for example the WebKit of Playwright on
+ * Linux. Thus a test of that state also runs in Chromium and on macOS. Call it before
+ * page.goto().
+ */
+export async function removeWebAuthnApi(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', { value: undefined, configurable: true, writable: true });
+  });
+}
+
 /** Skip the test in Firefox and WebKit. */
 export function passkeyTestInChromiumOnly(page: Page): void {
   test.skip(browserEngine(page) !== 'chromium', CHROMIUM_ONLY);

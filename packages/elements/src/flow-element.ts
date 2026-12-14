@@ -29,11 +29,13 @@ import {
   collectValues,
   hiddenValues,
   isKnownNode,
+  isPasskeyCreationStep,
   nodeGroup,
   renderNodes,
   renderStepMessages,
   stepBlocks,
   stepGroups,
+  withoutPasskeyCreation,
   type RenderContext,
   type StepBlock,
 } from './render';
@@ -520,11 +522,15 @@ export class OathIDFlowElement extends LitElement {
     if (error instanceof EmailCodeLockedError) {
       /* The lock applies only to email codes. Offer the passkey sign-in and the recovery as next actions. */
       const offerPasskey = this.passkeySupported && !this.hasPasskeyGet() && !!this.knownClientId();
+      const recovery = !!this.recoveryTarget();
       this.banner = {
-        text: this.t({ key: 'error.email_code_locked', text: error.title || this.t('error.email_code_locked') }),
+        text: this.passkeySupported
+          ? this.t({ key: 'error.email_code_locked', text: error.title || this.t('error.email_code_locked') })
+          : /* The text of the server tells the person to use a passkey. This browser cannot use passkeys. */
+            this.t(recovery ? 'error.email_code_locked.no_passkey' : 'error.email_code_locked.wait'),
         ...(error.traceId ? { traceId: error.traceId } : {}),
         ...(offerPasskey ? { action: 'passkey' as const } : {}),
-        ...(this.recoveryTarget() ? { recovery: true } : {}),
+        ...(recovery ? { recovery: true } : {}),
       };
       return;
     }
@@ -899,8 +905,34 @@ export class OathIDFlowElement extends LitElement {
    * example `error.logout.flow_expired` in place of `error.flow_expired`.
    */
   protected endTextKey(key: string): string {
-    const own = key.replace(/^error\./, `error.${this.flow?.type ?? this.flowType}.`);
+    return this.flowTextKey(key);
+  }
+
+  /**
+   * The label key of a text of the UI for the flow type. It is the key with the flow type
+   * after its first part, if a text exists for that key. Else it is the key. For example, a
+   * `recovery` flow gives `info.recovery.passkey_unsupported` for `info.passkey_unsupported`.
+   */
+  protected flowTextKey(key: string): string {
+    const own = key.replace(/^([^.]+)\./, `$1.${this.flow?.type ?? this.flowType}.`);
     return own !== key && this.hasText(own) ? own : key;
+  }
+
+  /**
+   * The step as the screen shows it. In a browser without WebAuthn, a step that only makes
+   * a passkey (for example `passkey_enroll`) shows no offer of a passkey. It tells that this
+   * browser cannot use passkeys, and its button `skip` becomes "Continue" (no dead end).
+   */
+  protected displayStep(step: Step): Step {
+    if (this.passkeySupported || !isPasskeyCreationStep(step)) {
+      return step;
+    }
+    const key = this.flowTextKey('info.passkey_unsupported');
+    return withoutPasskeyCreation(step, {
+      key,
+      text: DEFAULT_TEXTS[key] ?? DEFAULT_TEXTS['info.passkey_unsupported']!,
+      type: 'info',
+    });
   }
 
   protected renderBody(): TemplateResult {
@@ -931,7 +963,7 @@ export class OathIDFlowElement extends LitElement {
         `;
       }
       default:
-        return this.renderStep(this.flow!.step!);
+        return this.renderStep(this.displayStep(this.flow!.step!));
     }
   }
 
