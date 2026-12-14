@@ -10,6 +10,22 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-14
+
+### Added
+
+- The account page `/account` and the component `<oathid-account>`. The page has the
+  profile, the email address, the passkeys, the second factors and the consents. It also
+  has the sessions, the data export and the deletion of the account. If the nodes of a
+  step have a `group`, the generic renderer shows one form for each group.
+- `@oathid/flow` has `listSessions()` (`GET /v1/sessions`), `revokeSession()`
+  (`DELETE /v1/sessions/{session_id}`) and `exportData()` (`GET /v1/session/export`).
+  The errors `CsrfInvalidError` and `ReauthenticationRequiredError` are new. The copy of
+  the contract in `openapi/` is oathid/oathid `9b6687f`, with the session endpoints.
+  `signOut()` and `revokeSession()` send the `csrf_token` of `GET /v1/session` in the
+  `X-OathID-CSRF` header. A custom UI must also send this header after the server makes
+  it necessary.
+
 ## [0.7.0] - 2026-12-14
 
 ### Added
@@ -101,7 +117,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/oathid/sdk-node/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/oathid/sdk-node/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/oathid/sdk-node/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/oathid/sdk-node/compare/v0.4.0...v0.5.0
