@@ -13,7 +13,9 @@ const chromium = { ...devices['Desktop Chrome'], ...(channel ? { channel } : {})
 // (record 0023): the quickstart, a11y, trace, consent and account. Their projects have the
 // engine at the end of the name, for example "quickstart-firefox". The other
 // gates do not depend on the engine, thus they run in Chromium only:
-// - images sends HTTP requests from Node.js, and opens no page.
+// - images sends HTTP requests from Node.js, and opens no page. The project
+//   also runs proxies.spec.ts (the client address behind a load balancer),
+//   because that gate examines the UI images too.
 // - oidc-client and attacks use a page only for the email code sign-in.
 //   The quickstart gate does that sign-in in each engine. The OIDC client
 //   library and the attacks run in Node.js.
@@ -89,7 +91,7 @@ export default defineConfig({
   projects: [
     ...(chromiumGates
       ? [
-          { name: 'images', testMatch: /images\.spec\.ts/, use: chromium },
+          { name: 'images', testMatch: /(images|proxies)\.spec\.ts/, use: chromium },
           { name: 'quickstart', testMatch: /quickstart\.spec\.ts/, use: chromium },
           { name: 'oidc-client', testMatch: /oidc-client\.spec\.ts/, use: chromium },
           { name: 'a11y', testMatch: /a11y\.spec\.ts/, use: chromium },

@@ -12,6 +12,16 @@ export const env = {
   issuer: value('OATHID_ISSUER', 'http://localhost:8000'),
   /** The admin site: the image admin-ui. The Admin API is at /admin/v1. */
   adminUrl: value('OATHID_ADMIN_URL', 'http://localhost:8001'),
+  /**
+   * A second account-ui with OATHID_UI_TRUSTED_PROXIES, as behind a load balancer
+   * (the service account-ui-behind-lb).
+   */
+  behindLbUrl: value('OATHID_BEHIND_LB_URL', 'http://localhost:8002'),
+  /**
+   * The address of the test runner for the UI containers: the gateway of the
+   * network of the stack.
+   */
+  runnerAddress: value('OATHID_RUNNER_ADDRESS', '172.30.57.1'),
   /** The sample app. */
   sampleUrl: value('OATHID_SAMPLE_URL', 'http://localhost:3001'),
   /** The Mailpit API. */

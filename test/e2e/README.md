@@ -6,6 +6,7 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | Gate | Command | File | Browsers |
 |---|---|---|---|
 | Each UI image sends only its own API paths: `account-ui` the public paths, `admin-ui` the Admin API | `yarn workspace @oathid/e2e e2e:images` | `specs/images.spec.ts` | None. The test sends HTTP requests from Node.js. |
+| Behind a trusted load balancer (`OATHID_UI_TRUSTED_PROXIES`), the server gets the address of the client in `X-Forwarded-For`. Without the variable, the server gets the TCP peer of the image. The test reads `ip_address` in the audit event of a risk decision. | `yarn workspace @oathid/e2e e2e:images` | `specs/proxies.spec.ts` | None. The test sends HTTP requests from Node.js. The project `images` runs it. The test stack of this repository is necessary. |
 | The quickstart: the sample app signs in with an email code and with a passkey | `yarn workspace @oathid/e2e e2e:quickstart` | `specs/quickstart.spec.ts` | Email code: Chromium, Firefox and WebKit. Passkey: Chromium only. |
 | A standard OIDC client library (openid-client) signs in | `yarn workspace @oathid/e2e e2e:oidc` | `specs/oidc-client.spec.ts` | Chromium. The page does only the email code sign-in, and the quickstart gate does that sign-in in each browser. The OIDC client library runs in Node.js. |
 | axe-core finds no WCAG 2.2 AA violation on each screen of the account app | `yarn workspace @oathid/e2e e2e:a11y` | `specs/a11y.spec.ts` | Chromium, Firefox and WebKit |
@@ -175,6 +176,8 @@ The default values agree with the two stacks.
 |---|---|
 | `OATHID_ISSUER` | `http://localhost:8000` |
 | `OATHID_ADMIN_URL` | `http://localhost:8001` |
+| `OATHID_BEHIND_LB_URL` | `http://localhost:8002`: the service `account-ui-behind-lb` of the test stack, an `account-ui` with `OATHID_UI_TRUSTED_PROXIES` |
+| `OATHID_RUNNER_ADDRESS` | `172.30.57.1`: the address of the test computer for the UI containers, the gateway of the network of the test stack |
 | `OATHID_SAMPLE_URL` | `http://localhost:3001` |
 | `OATHID_MAILPIT_URL` | `http://localhost:8025` |
 | `OATHID_DEV_ADMIN_KEY` | `oak_dev_local_only_0000000000000000` |

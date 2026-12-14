@@ -10,6 +10,9 @@
 #               serves the admin app on :8001. It sends /admin/v1 to the admin
 #               listener of oathid (OATHID_ADMIN_UPSTREAM, default oathid:8081).
 #
+# Behind a load balancer, set OATHID_UI_TRUSTED_PROXIES in the two images (read
+# the README, section "Images").
+#
 # The build context is the root of this repository. Give the target each time:
 #
 #   docker build -f deploy/ui.Dockerfile --target account-ui -t oathid-account-ui:dev .
@@ -42,6 +45,14 @@ LABEL org.opencontainers.image.source="https://github.com/oathid/sdk-node" \
 # Caddy does not need root to listen on ports more than 1024.
 USER 1000:1000
 ENV XDG_DATA_HOME=/tmp/caddy-data XDG_CONFIG_HOME=/tmp/caddy-config
+# OATHID_UI_TRUSTED_PROXIES: the load balancers in front of the image (CIDR
+# ranges, with spaces or commas between them). Empty: Caddy trusts no peer. The
+# entry point examines the value and changes it to the form of the Caddyfile.
+ENV OATHID_UI_TRUSTED_PROXIES=""
+COPY --chmod=0755 deploy/ui-entrypoint.sh /usr/local/bin/oathid-ui-entrypoint
+ENTRYPOINT ["/usr/local/bin/oathid-ui-entrypoint"]
+# An ENTRYPOINT removes the CMD of the base image, thus the image sets it again.
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
 
 FROM caddy AS admin-ui
 LABEL org.opencontainers.image.title="oathid-admin-ui" \
