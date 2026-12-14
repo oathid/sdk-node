@@ -92,10 +92,18 @@ describe('withoutPasskeyCreation', () => {
     ]);
   });
 
-  it('keeps an error text, and puts the notice first if the step has no other text', () => {
+  it('keeps an error text, and puts the notice at the first passkey node if the step has no other text', () => {
     const error = { type: 'text', name: 'failed', text: { key: 'error.x', text: 'An error.', type: 'error' } };
-    const shown = withoutPasskeyCreation(step([createNode, error, skip]), notice);
-    expect(shown.nodes.map((n) => n.name)).toEqual(['passkey_unsupported', 'failed', 'action']);
+    expect(withoutPasskeyCreation(step([createNode, error, skip]), notice).nodes.map((n) => n.name)).toEqual(['passkey_unsupported', 'failed', 'action']);
+    expect(withoutPasskeyCreation(step([error, createNode, skip]), notice).nodes.map((n) => n.name)).toEqual(['failed', 'passkey_unsupported', 'action']);
+  });
+
+  it('gives the notice the group of the text that it replaces, else of the first passkey node', () => {
+    const grouped = withoutPasskeyCreation(step([{ ...offer, group: 'passkey' }, { ...createNode, group: 'passkey' }, { ...skip, group: 'other' }]), notice);
+    expect(grouped.nodes[0]).toEqual({ type: 'text', name: 'passkey_unsupported', text: notice, group: 'passkey' });
+    const noText = withoutPasskeyCreation(step([{ ...createNode, group: 'add' }, skip]), notice);
+    expect(noText.nodes[0]).toEqual({ type: 'text', name: 'passkey_unsupported', text: notice, group: 'add' });
+    expect(withoutPasskeyCreation(enrollStep(), notice).nodes[0]).not.toHaveProperty('group');
   });
 
   it('makes the first button primary and keeps its label if the step has no skip button', () => {
@@ -169,6 +177,24 @@ describe('the passkey_enroll step', () => {
     expect(passkeyTexts(el)).toEqual([DEFAULT_TEXTS['info.recovery.passkey_unsupported']]);
     expect(el.querySelector('.oathid-text')!.textContent).toMatch(/^Your account is recovered\. This browser cannot use passkeys\./);
   });
+
+  const themeCases: Array<[string, Record<string, string | Record<string, string>>, string]> = [
+    ['a theme text for info.passkey_unsupported', { 'info.passkey_unsupported': 'Passkeys do not work here.' }, 'Passkeys do not work here.'],
+    ['a theme text for the language of the page', { en: { 'info.passkey_unsupported': 'Passkeys do not work here.' } }, 'Passkeys do not work here.'],
+    [
+      'a theme text for the two keys',
+      { 'info.passkey_unsupported': 'Passkeys do not work here.', 'info.recovery.passkey_unsupported': 'Recovered. Passkeys do not work here.' },
+      'Recovered. Passkeys do not work here.',
+    ],
+  ];
+  for (const [name, texts, expected] of themeCases) {
+    it(`without WebAuthn: in the recovery flow, ${name} replaces the default notice`, async () => {
+      const client = fakeClient(async () => flow(enrollStep(), { type: 'recovery' }));
+      client.theme = vi.fn(async () => ({ texts }));
+      const el = await mount('oathid-recovery', client);
+      await vi.waitFor(() => expect(el.querySelector('.oathid-text')!.textContent).toBe(expected));
+    });
+  }
 
   it('without WebAuthn: a theme text replaces the notice', async () => {
     const client = fakeClient(async () => flow(enrollStep()));

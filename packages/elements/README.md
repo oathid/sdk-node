@@ -65,6 +65,9 @@ use only the Flow API, through `@oathid/flow`.
   `passkey_enroll`) shows the text `info.passkey_unsupported` in place of its texts, and
   its button `skip` becomes "Continue". The banner of `email_code_locked` shows the text
   `error.email_code_locked.no_passkey`: try again after some time, or recover the account.
+  A theme with translated texts must also translate the keys `info.passkey_unsupported`,
+  `info.recovery.passkey_unsupported`, `error.email_code_locked.no_passkey` and
+  `error.email_code_locked.wait`.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client sets CSS custom properties with the prefix `--oathid-`.

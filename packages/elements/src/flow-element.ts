@@ -905,23 +905,28 @@ export class OathIDFlowElement extends LitElement {
    * example `error.logout.flow_expired` in place of `error.flow_expired`.
    */
   protected endTextKey(key: string): string {
-    return this.flowTextKey(key);
+    const own = key.replace(/^error\./, `error.${this.flow?.type ?? this.flowType}.`);
+    return own !== key && this.hasText(own) ? own : key;
   }
 
   /**
    * The label key of a text of the UI for the flow type. It is the key with the flow type
    * after its first part, if a text exists for that key. Else it is the key. For example, a
    * `recovery` flow gives `info.recovery.passkey_unsupported` for `info.passkey_unsupported`.
+   * A theme text for the key goes before a default text for the key of the flow type.
    */
   protected flowTextKey(key: string): string {
     const own = key.replace(/^([^.]+)\./, `$1.${this.flow?.type ?? this.flowType}.`);
-    return own !== key && this.hasText(own) ? own : key;
+    if (own === key || !this.hasText(own)) {
+      return key;
+    }
+    return this.hasThemeText(key) && !this.hasThemeText(own) ? key : own;
   }
 
   /**
    * The step as the screen shows it. In a browser without WebAuthn, a step that only makes
    * a passkey (for example `passkey_enroll`) shows no offer of a passkey. It tells that this
-   * browser cannot use passkeys, and its button `skip` becomes "Continue" (no dead end).
+   * browser cannot use passkeys, and its button `skip` becomes "Continue".
    */
   protected displayStep(step: Step): Step {
     if (this.passkeySupported || !isPasskeyCreationStep(step)) {
@@ -1058,9 +1063,11 @@ export class OathIDFlowElement extends LitElement {
    * languages or for the language of the page (the same overrides as the translator).
    */
   protected hasText(key: string): boolean {
-    if (key in DEFAULT_TEXTS) {
-      return true;
-    }
+    return key in DEFAULT_TEXTS || this.hasThemeText(key);
+  }
+
+  /** Return true if the theme has a text for a key, for all languages or for the language of the page. */
+  protected hasThemeText(key: string): boolean {
     const texts = this.theme?.texts;
     if (!texts) {
       return false;

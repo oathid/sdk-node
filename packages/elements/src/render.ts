@@ -420,8 +420,8 @@ export function isPasskeyCreationStep(step: Step): boolean {
  * without WebAuthn. The person cannot make a passkey in this browser, thus:
  *
  * - The passkey nodes go away.
- * - The texts of the step go away, except the errors. `notice` takes the position of the
- *   first text, or the first position if the step has no text.
+ * - The texts of the step go away, except the errors. `notice` takes the position and the
+ *   group of the first text, or of the first passkey node if the step has no text.
  * - The button `skip` (else the first button) becomes the primary action. The button
  *   `skip` gets the label `button.continue`. Each button keeps its name and its value,
  *   thus the submit sends the same values as before (for example `action` = `skip`).
@@ -429,16 +429,15 @@ export function isPasskeyCreationStep(step: Step): boolean {
 export function withoutPasskeyCreation(step: Step, notice: Message): Step {
   const known = step.nodes.filter(isKnownNode);
   const primary = known.find((n) => n.type === 'button' && n.value === 'skip') ?? known.find((n) => n.type === 'button');
-  const noticeNode: TextNode = { type: 'text', name: 'passkey_unsupported', text: notice };
+  const hasText = known.some((n) => n.type === 'text' && n.text?.type !== 'error');
   const nodes: Array<FlowNode | UnknownNode> = [];
   let placed = false;
   for (const node of step.nodes) {
-    if (node.type === 'passkey') {
-      continue;
-    }
-    if (node.type === 'text' && (node as TextNode).text?.type !== 'error') {
-      if (!placed) {
-        nodes.push(noticeNode);
+    const replaced = node.type === 'text' && (node as TextNode).text?.type !== 'error';
+    if (replaced || node.type === 'passkey') {
+      if (!placed && (replaced || !hasText)) {
+        const group = nodeGroup(node);
+        nodes.push({ type: 'text', name: 'passkey_unsupported', text: notice, ...(group ? { group } : {}) });
         placed = true;
       }
       continue;
@@ -454,7 +453,7 @@ export function withoutPasskeyCreation(step: Step, notice: Message): Step {
     }
     nodes.push(node);
   }
-  return { ...step, nodes: placed ? nodes : [noticeNode, ...nodes] };
+  return { ...step, nodes };
 }
 
 /**
