@@ -169,7 +169,7 @@ function rotate(keys: SigningKeyFixture[]): SigningKeyFixture[] {
 
 /**
  * Mock the Admin API for the key pages. Return the list of requests that the app sent.
- * An override answers the first request that matches its method and path.
+ * The first override with the method and the path of a request answers each such request.
  */
 export async function mockKeysApi(page: Page, overrides: Override[] = []): Promise<Recorded[]> {
   const requests: Recorded[] = [];

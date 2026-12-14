@@ -3,6 +3,7 @@ import type { SigningKey } from '../src/api/types';
 import {
   hasAllTenants,
   parseSchemaJson,
+  revokeButtonId,
   roleLabel,
   SCHEMA_ID,
   SCHEMA_TEMPLATE,
@@ -139,5 +140,14 @@ describe('the API key form', () => {
   it('has a label for each role, and shows an unknown role as data', () => {
     expect(roleLabel('tenant_admin')).toBe('Tenant admin');
     expect(roleLabel('billing')).toBe('billing');
+  });
+});
+
+describe('revokeButtonId', () => {
+  it('keeps a usual key ID, and gives different IDs to different keys', () => {
+    expect(revokeButtonId('key_01JF6Y')).toBe('revoke-key_01JF6Y');
+    const ids = ['key.1', 'key_1', 'key-1', 'key-2e-1', 'key 1'].map(revokeButtonId);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 });

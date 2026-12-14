@@ -141,3 +141,11 @@ export function toApiKeyRequest(values: ApiKeyValues): ApiKeyCreate {
   if (values.role !== 'owner' && values.access === 'selected') body.tenant_ids = [...values.tenant_ids];
   return body;
 }
+
+/**
+ * The ID of the "Revoke" button of an API key. Each character that is not a letter, a digit
+ * or "_" becomes "-", its code in hexadecimal and "-". Thus two keys never get the same ID.
+ */
+export function revokeButtonId(keyId: string): string {
+  return `revoke-${keyId.replace(/[^A-Za-z0-9_]/g, (c) => `-${(c.codePointAt(0) ?? 0).toString(16)}-`)}`;
+}

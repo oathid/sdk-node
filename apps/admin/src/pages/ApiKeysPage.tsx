@@ -8,12 +8,8 @@ import { Confirm } from '../components/Confirm';
 import { PagedTable, type Column } from '../components/DataTable';
 import { formatTime } from '../format';
 import { t } from '../i18n';
-import { hasAllTenants, roleLabel } from '../keys';
+import { hasAllTenants, revokeButtonId, roleLabel } from '../keys';
 
-/** The ID of the "Revoke" button of a key. */
-function revokeButtonId(key: ApiKey): string {
-  return `revoke-${key.id.replace(/[^A-Za-z0-9_-]/g, '_')}`;
-}
 
 function TenantList({ apiKey }: { apiKey: ApiKey }) {
   if (hasAllTenants(apiKey)) return <>{t('apiKeys.allTenants')}</>;
@@ -30,9 +26,11 @@ function TenantList({ apiKey }: { apiKey: ApiKey }) {
 
 export function ApiKeysPage() {
   usePageTitle(t('apiKeys.title'));
-  // A change of the version loads the list again, for example after a revocation.
-  const [version, setVersion] = useState(0);
-  const list = usePagedList<ApiKey>((cursor, signal) => keysApi.listApiKeys({ limit: PAGE_SIZE, cursor }, signal), [version]);
+  const list = usePagedList<ApiKey>((cursor, signal) => keysApi.listApiKeys({ limit: PAGE_SIZE, cursor }, signal), []);
+  // The keys that this page revoked, with the time of the revocation. The list keeps the
+  // pages that it loaded, and shows these keys as revoked.
+  const [revoked, setRevoked] = useState<Record<string, string>>({});
+  const revokedAt = (key: ApiKey) => key.revoked_at ?? revoked[key.id] ?? null;
   const [target, setTarget] = useState<ApiKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AdminApiError | null>(null);
@@ -57,7 +55,7 @@ export function ApiKeysPage() {
 
   function cancel(): void {
     if (!target) return;
-    const id = revokeButtonId(target);
+    const id = revokeButtonId(target.id);
     setTarget(null);
     setError(null);
     setFocusId(id);
@@ -73,7 +71,7 @@ export function ApiKeysPage() {
         setBusy(false);
         setTarget(null);
         setMessage(t('apiKeys.revoked', { name: key.name || key.id }));
-        setVersion((v) => v + 1);
+        setRevoked((current) => ({ ...current, [key.id]: new Date().toISOString() }));
         setFocusId('message');
       },
       (err: unknown) => {
@@ -92,15 +90,18 @@ export function ApiKeysPage() {
     { header: t('col.lastUsed'), cell: (k) => <Time value={k.last_used_at} /> },
     {
       header: t('col.status'),
-      cell: (k) => (k.revoked_at ? t('apiKeys.revokedAt', { time: formatTime(k.revoked_at) }) : t('apiKeys.active')),
+      cell: (k) => {
+        const time = revokedAt(k);
+        return time ? t('apiKeys.revokedAt', { time: formatTime(time) }) : t('apiKeys.active');
+      },
     },
     {
       header: t('col.actions'),
       cell: (k) =>
-        k.revoked_at ? null : (
+        revokedAt(k) ? null : (
           <button
             type="button"
-            id={revokeButtonId(k)}
+            id={revokeButtonId(k.id)}
             className="button button-secondary"
             aria-label={t('apiKeys.revokeLabel', { name: k.name || k.id })}
             onClick={() => ask(k)}

@@ -59,20 +59,22 @@ export function SigningKeysPage({ tenantId }: { tenantId: string }) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    // One idempotency key for each attempt.
-    keysApi.rotateSigningKeys(tenantId, crypto.randomUUID()).then(
-      (page) => {
-        setBusy(false);
-        setRotated(keysOf(page));
-        setConfirming(false);
-        setMessage(t('keys.rotated'));
-        setFocusRotate(true);
-      },
-      (err: unknown) => {
-        setBusy(false);
-        setError(toApiError(err));
-      },
-    );
+    // One idempotency key for each attempt. An error of randomUUID also goes to the error handler.
+    Promise.resolve()
+      .then(() => keysApi.rotateSigningKeys(tenantId, crypto.randomUUID()))
+      .then(
+        (page) => {
+          setBusy(false);
+          setRotated(keysOf(page));
+          setConfirming(false);
+          setMessage(t('keys.rotated'));
+          setFocusRotate(true);
+        },
+        (err: unknown) => {
+          setBusy(false);
+          setError(toApiError(err));
+        },
+      );
   }
 
   return (

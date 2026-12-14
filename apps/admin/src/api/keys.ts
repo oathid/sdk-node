@@ -25,6 +25,7 @@ export const keysApi = {
   createSchema: (tenantId: string, body: IdentitySchemaCreate, idempotencyKey: string) =>
     apiRequest<IdentitySchema>(`/tenants/${seg(tenantId)}/schemas`, { method: 'POST', body, idempotencyKey }),
 
+  // The API sends all keys that are not retired (at most three for each algorithm) in one page.
   listSigningKeys: (tenantId: string, signal?: AbortSignal) =>
     apiRequest<ListResponse<SigningKey>>(`/tenants/${seg(tenantId)}/keys`, { signal }),
   rotateSigningKeys: (tenantId: string, idempotencyKey: string) =>

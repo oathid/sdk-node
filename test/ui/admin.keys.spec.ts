@@ -314,6 +314,17 @@ test.describe('signing keys', () => {
     await expect(page.getByRole('table', { name: 'Signing keys' }).getByRole('row')).toHaveCount(6);
     await expectNoAxeViolations(page);
   });
+  test('without crypto.randomUUID (an insecure origin), the rotation shows an error and the confirmation stays usable', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }));
+    const requests = await open(page, '#/tenants/ten_01JACME/keys');
+    await page.getByRole('button', { name: 'Rotate keys' }).click();
+    const confirmButton = page.getByRole('button', { name: 'Rotate the keys' });
+    await confirmButton.click();
+    await expect(page.getByRole('alert')).toContainText('The keys are not rotated.');
+    await expect(confirmButton).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('button', { name: 'Cancel' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(posts(requests)).toHaveLength(0);
+  });
 });
 
 test.describe('API keys', () => {
