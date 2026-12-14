@@ -112,14 +112,13 @@ test('guesses of an email code: the engine stops the guesses', async () => {
 
     await expectRiskEvent(expected.codeGuessing, before);
 
-    // Wait until the block ends, thus the next tests can use this IP address.
-    await expect
-      .poll(async () => (await new FlowClient().start('sign_in')).status, {
-        timeout: (LOCK_SECONDS + 20) * 1000,
-        intervals: [2_000],
-        message: 'the block of the source ends',
-      })
-      .toBe(201);
+    // Wait until the block ends, thus the next tests can use this IP address. The block
+    // lasts code_guessing.lock_seconds, and Retry-After gives the time left. A wait loop
+    // with POST /v1/flows does not show the end: the source block applies only to the
+    // flow submits.
+    const retryAfter = Number(blocked!.headers.get('retry-after'));
+    expect(retryAfter, 'the block lasts the lock time of the test policy').toBeLessThanOrEqual(LOCK_SECONDS + 5);
+    await new Promise((resolve) => setTimeout(resolve, (retryAfter + 2) * 1000));
   } finally {
     await restore();
   }
