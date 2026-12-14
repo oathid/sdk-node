@@ -7,7 +7,7 @@ import { t } from '../i18n';
  * Show the problem of a failed submit. It can get the focus.
  * A theme with too little contrast gets a list of the color pairs with too little contrast (record 0023).
  */
-export function FormError({ error, unmatched }: { error: AdminApiError | null; unmatched: string[] }) {
+export function FormError({ error, unmatched, title }: { error: AdminApiError | null; unmatched: string[]; title?: string }) {
   if (!error) return null;
   const contrast = contrastErrors(error.fieldErrors);
   // The title and the detail of a problem of the server are data in the language of the server.
@@ -15,7 +15,7 @@ export function FormError({ error, unmatched }: { error: AdminApiError | null; u
   const serverDetail = error.status > 0;
   return (
     <div id="form-error" role="alert" tabIndex={-1} className="alert alert-error">
-      <p className="alert-title">{t('form.notCreated')}</p>
+      <p className="alert-title">{title ?? t('form.notCreated')}</p>
       <p>{serverTitle ? <Data>{error.title}</Data> : error.title}</p>
       {error.detail && <p>{serverDetail ? <Data>{error.detail}</Data> : error.detail}</p>}
       {error.fieldErrors.length > 0 && <p>{t('form.correctFields')}</p>}
