@@ -4,14 +4,16 @@ import {
   passkeyCeremony,
   type ButtonNode,
   type FlowNode,
+  type ImageNode,
   type InputNode,
   type Message,
   type PasskeyNode,
+  type RedirectNode,
   type Step,
   type TextNode,
   type UnknownNode,
 } from '@oathid/flow';
-import type { Translate } from './i18n';
+import { DEFAULT_TEXTS, type Translate } from './i18n';
 
 /** The data that the renderer needs from the component. */
 export interface RenderContext {
@@ -24,6 +26,8 @@ export interface RenderContext {
   passkeySupported: boolean;
   /** Start the modal ceremony of a passkey node. */
   onPasskey: (node: PasskeyNode) => void;
+  /** Copy a text to the clipboard, for example the TOTP secret of an image node. */
+  onCopy?: (text: string) => void;
 }
 
 /* Attributes from the server that the renderer copies to an input. Other attributes are ignored. */
@@ -39,7 +43,7 @@ const INPUT_ATTRIBUTES = [
   'enterkeyhint',
 ] as const;
 
-export const KNOWN_NODE_TYPES = ['input', 'button', 'passkey', 'text'] as const;
+export const KNOWN_NODE_TYPES = ['input', 'button', 'passkey', 'text', 'image', 'redirect'] as const;
 
 /** Return true if the renderer knows the node type. The renderer ignores other node types. */
 export function isKnownNode(node: FlowNode | UnknownNode): node is FlowNode {
@@ -194,6 +198,108 @@ function renderText(node: TextNode, ctx: RenderContext): TemplateResult {
   return html`<p class="oathid-text">${label ? ctx.t(label) : ''}</p>`;
 }
 
+/* The image types that an image node can have in a `data:` URL. */
+const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/;
+
+/**
+ * Return the source of an image if it is safe, else undefined.
+ * A safe source is a base64 `data:` URL of a PNG, JPEG, GIF, WebP or SVG image, or an
+ * `https` URL. An `http` URL is permitted only for the hosts `localhost` and `127.0.0.1`.
+ */
+export function safeImageSrc(src: unknown): string | undefined {
+  if (typeof src !== 'string' || !src) {
+    return undefined;
+  }
+  if (src.startsWith('data:')) {
+    return DATA_IMAGE.test(src) ? src : undefined;
+  }
+  return safeLinkUrl(src);
+}
+
+/**
+ * Return the URL of a link if it is safe, else undefined.
+ * A safe URL is an absolute `https` URL. An `http` URL is permitted only for the
+ * hosts `localhost` and `127.0.0.1`, for development.
+ */
+export function safeLinkUrl(url: unknown): string | undefined {
+  if (typeof url !== 'string' || !url) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol === 'https:') {
+    return parsed.href;
+  }
+  if (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) {
+    return parsed.href;
+  }
+  return undefined;
+}
+
+function positiveSize(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined;
+}
+
+/**
+ * Render an image node: the image with its text alternative from the label, and the
+ * content of the image as text (for example the TOTP secret) with a copy button.
+ * If the source is not safe, the renderer shows the text alternative in place of the image.
+ */
+function renderImage(node: ImageNode, ctx: RenderContext): TemplateResult {
+  const id = fieldId(ctx.idPrefix, node.name);
+  const nameKey = `image.${node.name}`;
+  const alt = ctx.t(node.label ?? (nameKey in DEFAULT_TEXTS ? nameKey : 'image.default'));
+  const src = safeImageSrc(node.src);
+  const value = typeof node.value === 'string' && node.value ? node.value : undefined;
+  const valueId = `${id}-value`;
+  return html`<figure class="oathid-image" data-node=${node.name}>
+    ${src
+      ? html`<img src=${src} alt=${alt} width=${ifDefined(positiveSize(node.width))} height=${ifDefined(positiveSize(node.height))} />`
+      : html`<p class="oathid-text">${alt}</p>`}
+    ${value
+      ? html`<figcaption class="oathid-image-value">
+          <span id=${`${valueId}-label`}>${ctx.t(node.value_label ?? 'label.image_value')}</span>
+          <code id=${valueId} translate="no">${value}</code>
+          ${ctx.onCopy
+            ? html`<button
+                type="button"
+                class="oathid-button oathid-button-secondary oathid-copy"
+                aria-describedby=${`${valueId}-label`}
+                @click=${() => ctx.onCopy?.(value)}
+              >
+                ${ctx.t('button.copy')}
+              </button>`
+            : nothing}
+        </figcaption>`
+      : nothing}
+    ${node.messages?.length ? renderFieldMessages(`${id}-messages`, node.messages, ctx.t) : nothing}
+  </figure>`;
+}
+
+/**
+ * Render a redirect node: a link to an upstream provider, with the name of the provider.
+ * A link is a normal tab stop, and the Enter key opens it. If the URL is not safe, the
+ * renderer shows nothing.
+ */
+function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult | typeof nothing {
+  const url = safeLinkUrl(node.url);
+  if (!url) {
+    return nothing;
+  }
+  const providerName = typeof node.provider?.name === 'string' && node.provider.name ? node.provider.name : node.name;
+  const label = node.label ?? { key: 'button.redirect', text: `Continue with ${providerName}` };
+  return html`<a
+    class="oathid-button oathid-button-secondary oathid-redirect"
+    href=${url}
+    data-provider=${ifDefined(typeof node.provider?.id === 'string' ? node.provider.id : undefined)}
+    >${ctx.t(label, { ...label.context, provider: providerName })}</a
+  >`;
+}
+
 /* Button values of actions that do not send the fields of the step, for example "Send a new code". */
 const SECONDARY_ACTIONS = new Set(['resend', 'skip', 'cancel', 'back']);
 
@@ -256,6 +362,10 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
       }
       case 'text':
         return renderText(node as TextNode, ctx);
+      case 'image':
+        return renderImage(node as ImageNode, ctx);
+      case 'redirect':
+        return renderRedirect(node as RedirectNode, ctx);
       default:
         return nothing;
     }

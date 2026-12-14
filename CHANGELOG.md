@@ -10,6 +10,14 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Added
+
+- `@oathid/flow` and `@oathid/elements` show the node types `image` and `redirect` of
+  the Flow API 1.0. The `image` node shows the image with the text alternative of its
+  label, and its `value` (for example the secret of a TOTP key) as text with a copy
+  button. The `redirect` node shows a link to an upstream provider, with the name of the
+  provider. The renderers accept only safe image sources and `https` links.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

@@ -90,6 +90,20 @@ export const STYLES = `
 .oathid-root .oathid-divider { display: flex; align-items: center; gap: 0.75rem; color: ${v('color-muted')}; }
 .oathid-root .oathid-trace { margin-block: 1rem 0; margin-inline: 0; font-size: 0.875rem; color: ${v('color-muted')}; word-break: break-all; }
 .oathid-root .oathid-actions { display: flex; flex-direction: column; gap: 0.75rem; margin-block-start: 1.5rem; }
+.oathid-root .oathid-image { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; margin: 0; }
+.oathid-root .oathid-image img {
+  display: block; max-inline-size: 100%; block-size: auto; padding: 0.75rem;
+  background: #ffffff; border: 1px solid ${v('color-border-subtle')}; border-radius: ${v('radius')};
+}
+.oathid-root .oathid-image-value { display: flex; flex-direction: column; gap: 0.375rem; inline-size: 100%; }
+.oathid-root .oathid-image-value code, .oathid-root .oathid-values {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem;
+  overflow-wrap: anywhere; word-break: break-all;
+}
+.oathid-root .oathid-image-value code {
+  display: block; padding-block: 0.5rem; padding-inline: 0.75rem; letter-spacing: 0.08em;
+  background: ${v('color-background')}; border: 1px solid ${v('color-border')}; border-radius: ${v('radius')};
+}
 .oathid-root .oathid-legal { margin-block: 1.5rem 0; margin-inline: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.875rem; }
 .oathid-root .oathid-legal a { display: inline-block; min-block-size: 1.5rem; padding-block: 0.125rem; padding-inline: 0; color: ${v('color-muted')}; }
 .oathid-root .oathid-visually-hidden {
@@ -97,7 +111,7 @@ export const STYLES = `
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 @media (forced-colors: active) {
-  .oathid-root .oathid-card, .oathid-root .oathid-message { border: 1px solid CanvasText; }
+  .oathid-root .oathid-card, .oathid-root .oathid-message, .oathid-root .oathid-image-value code { border: 1px solid CanvasText; }
   .oathid-root .oathid-button { border: 2px solid ButtonText; forced-color-adjust: auto; }
   .oathid-root input[aria-invalid="true"] { border: 2px solid Mark; }
   .oathid-root input:focus-visible, .oathid-root button:focus-visible, .oathid-root a:focus-visible,
