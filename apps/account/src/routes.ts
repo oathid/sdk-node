@@ -1,6 +1,6 @@
 /** The routes of the account app. The Flow API sends the browser to these paths. */
 export type Route =
-  | { kind: 'flow'; tag: 'oathid-sign-in' | 'oathid-registration' | 'oathid-verification'; titleKey: string }
+  | { kind: 'flow'; tag: 'oathid-sign-in' | 'oathid-registration' | 'oathid-verification' | 'oathid-account'; titleKey: string }
   | { kind: 'error' }
   | { kind: 'redirect'; to: string };
 
@@ -8,6 +8,7 @@ const FLOW_ROUTES: Record<string, Route> = {
   '/sign-in': { kind: 'flow', tag: 'oathid-sign-in', titleKey: 'title.sign_in' },
   '/registration': { kind: 'flow', tag: 'oathid-registration', titleKey: 'title.registration' },
   '/verification': { kind: 'flow', tag: 'oathid-verification', titleKey: 'title.verification' },
+  '/account': { kind: 'flow', tag: 'oathid-account', titleKey: 'title.account' },
   '/error': { kind: 'error' },
 };
 

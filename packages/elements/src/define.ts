@@ -1,3 +1,4 @@
+import { OathIDAccountElement } from './account-element';
 import { OathIDErrorElement } from './error-element';
 import {
   OathIDFlowElement,
@@ -12,6 +13,7 @@ export const ELEMENTS = {
   'oathid-sign-in': OathIDSignInElement,
   'oathid-registration': OathIDRegistrationElement,
   'oathid-verification': OathIDVerificationElement,
+  'oathid-account': OathIDAccountElement,
   'oathid-error-screen': OathIDErrorElement,
 } as const;
 

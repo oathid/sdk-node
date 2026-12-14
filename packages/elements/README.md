@@ -1,7 +1,7 @@
 # @oathid/elements
 
-Lit web components for the OathID screens: sign-in, registration, verification and
-errors. The components use only the Flow API, through `@oathid/flow`.
+Lit web components for the OathID screens: sign-in, registration, verification, the
+account page and errors. The components use only the Flow API, through `@oathid/flow`.
 
 ## Example
 
@@ -14,6 +14,12 @@ errors. The components use only the Flow API, through `@oathid/flow`.
 
 - One generic renderer shows the nodes `input`, `button`, `passkey`, `text`, `image` and `redirect` of each
   step. Thus new code is not necessary for a new flow.
+- If the nodes of a step have a `group`, the renderer shows one form for each group. A
+  submit sends only the inputs of its group and the selected button.
+- `<oathid-account>` is the account page. It uses the `settings` flow, `GET /v1/sessions`
+  and `GET /v1/session/export`. Each group of the `settings` step is a section with a
+  heading. Without a session, the component goes to the sign-in page (attribute
+  `sign-in-url`). Cancel the `oathid-sign-in-required` event to stop that redirect.
 - The `image` node shows the image with the text alternative of its label. If the node
   has a `value`, for example the secret of a TOTP key, the renderer also shows it as text
   with a copy button. The image source must be a base64 `data:` URL of an image or an

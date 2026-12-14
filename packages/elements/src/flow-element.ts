@@ -21,10 +21,22 @@ import {
   type FlowType,
   type PasskeyNode,
   type PasskeyRequestOptionsJSON,
+  type Step,
   type Theme,
 } from '@oathid/flow';
-import { createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n';
-import { collectValues, hiddenValues, isKnownNode, renderNodes, renderStepMessages } from './render';
+import { DEFAULT_TEXTS, createTranslator, formatNumber, isTestLocale, localeDirection, pluralKey, type Translate } from './i18n';
+import {
+  collectValues,
+  hiddenValues,
+  isKnownNode,
+  nodeGroup,
+  renderNodes,
+  renderStepMessages,
+  stepBlocks,
+  stepGroups,
+  type RenderContext,
+  type StepBlock,
+} from './render';
 import { installStyles } from './styles';
 import { applyTheme, colorMode } from '@oathid/theme';
 
@@ -49,6 +61,21 @@ export interface FlowChangeDetail {
 }
 
 let nextId = 0;
+
+/**
+ * Return the label key of the text of a result: the first key that exists of
+ * `status.complete.<flow type>.<result type>`, `status.complete.<result type>` and
+ * `status.complete.default`.
+ */
+export function resultTextKey(
+  flowType: string | undefined,
+  result: { type?: unknown; [extra: string]: unknown } | null | undefined,
+  exists: (key: string) => boolean = (key) => key in DEFAULT_TEXTS,
+): string {
+  const type = typeof result?.type === 'string' ? result.type : '';
+  const keys = type ? [`status.complete.${flowType ?? ''}.${type}`, `status.complete.${type}`] : [];
+  return keys.find((key) => exists(key)) ?? 'status.complete.default';
+}
 
 /** Return the URL if it is an http or https URL, else undefined. */
 export function safeRedirect(url: string | null | undefined, base?: string): string | undefined {
@@ -95,6 +122,7 @@ export class OathIDFlowElement extends LitElement {
     busy: { state: true },
     banner: { state: true },
     notice: { state: true },
+    messageGroup: { state: true },
   };
 
   flowId = '';
@@ -125,18 +153,27 @@ export class OathIDFlowElement extends LitElement {
   protected banner: Banner | null = null;
   /** A status text for the live region, for example "The text is copied." */
   protected notice = '';
+  /**
+   * In a step with groups: the group of the last submit. Its form shows the messages of the
+   * step and the error banner. An empty string is the block of the nodes without a group.
+   */
+  protected messageGroup: string | undefined;
+  /** The group of the submit in progress. */
+  protected submitGroup: string | undefined;
+  /** The section (`data-section`) that gets the focus after the next render. */
+  protected focusSection: string | undefined;
 
   private clientInstance: FlowClient | undefined;
-  private readonly idPrefix = `oathid-${++nextId}`;
+  protected readonly idPrefix = `oathid-${++nextId}`;
   private translator: Translate | undefined;
   private themeLoadedFor: string | undefined;
   private conditional: { key: string; controller: AbortController } | undefined;
   private passkeyBusy = false;
   private lastStepKey = '';
-  private focusAfterRender: 'step' | 'error' | 'title' | undefined;
+  protected focusAfterRender: 'step' | 'error' | 'title' | undefined;
   private endedText = '';
   private loadSeq = 0;
-  private readonly passkeySupported = isPasskeySupported();
+  protected readonly passkeySupported = isPasskeySupported();
 
   /** The Flow API client. Set it to use a client with different options. */
   get client(): FlowClient {
@@ -209,7 +246,7 @@ export class OathIDFlowElement extends LitElement {
     return this.translator ?? createTranslator({ lang: this.pageLang() });
   }
 
-  private pageLang(): string {
+  protected pageLang(): string {
     return this.closest('[lang]')?.getAttribute('lang') || this.ownerDocument?.documentElement.lang || 'en';
   }
 
@@ -266,7 +303,7 @@ export class OathIDFlowElement extends LitElement {
   }
 
   /** The client ID of the current flow, or of the `client-id` attribute. */
-  private knownClientId(): string {
+  protected knownClientId(): string {
     return this.flow?.client_id || this.clientId || '';
   }
 
@@ -287,7 +324,10 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
-  private handleFlow(flow: Flow): void {
+  protected handleFlow(flow: Flow): void {
+    const group = this.submitGroup;
+    this.submitGroup = undefined;
+    this.messageGroup = undefined;
     this.flow = flow;
     /* The locale of the flow sets the language and the direction (the server is the authority). */
     if (
@@ -327,6 +367,13 @@ export class OathIDFlowElement extends LitElement {
       this.lastStepKey = key;
       this.focusAfterRender = 'step';
       this.emit('oathid-step', { flow });
+    } else if (group !== undefined && stepBlocks(flow.step).some((b) => b.group === group) && stepGroups(flow.step).length) {
+      /* A submit in a group gave the same step: its form shows the messages and keeps the focus. */
+      this.messageGroup = group;
+      this.focusSection = `group:${group}`;
+    } else if (group !== undefined && !hasErrors(flow)) {
+      /* The group of the submit is gone, for example after the last consent was revoked. */
+      this.focusAfterRender = 'step';
     } else if (hasErrors(flow)) {
       this.focusAfterRender = 'error';
     }
@@ -360,7 +407,7 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
-  private redirectTarget(result: FlowResult | null): string | undefined {
+  protected redirectTarget(result: FlowResult | null): string | undefined {
     if (!result || result.type === 'authorization_code') {
       return undefined;
     }
@@ -375,7 +422,7 @@ export class OathIDFlowElement extends LitElement {
     this.focusAfterRender = 'title';
   }
 
-  private handleError(error: unknown, duringLoad = false): void {
+  protected handleError(error: unknown, duringLoad = false): void {
     if (error instanceof OathIDError && error.code === 'client_id_required') {
       this.end('error.flow_missing');
       return;
@@ -446,12 +493,17 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
-  /** Send values for the current step. */
-  async submitValues(values: Record<string, unknown>): Promise<void> {
+  /**
+   * Send values for the current step. In a step with groups, `group` names the group of
+   * the form: that form shows the messages of the result.
+   */
+  async submitValues(values: Record<string, unknown>, group?: string): Promise<void> {
     const flow = this.flow;
     if (!flow?.step || this.busy) {
       return;
     }
+    this.submitGroup = group;
+    this.messageGroup = group;
     this.busy = true;
     this.banner = null;
     this.notice = '';
@@ -460,6 +512,8 @@ export class OathIDFlowElement extends LitElement {
       const next = await this.client.submit(flow, values);
       this.handleFlow(next);
     } catch (error) {
+      /* A reload after an error (for example step_mismatch) is not the result of this submit. */
+      this.submitGroup = undefined;
       this.handleError(error);
     } finally {
       this.busy = false;
@@ -475,7 +529,16 @@ export class OathIDFlowElement extends LitElement {
     void this.submitValues(collectValues(this.flow.step, form, event.submitter));
   }
 
-  private async onPasskey(node: PasskeyNode): Promise<void> {
+  private onGroupSubmit(event: SubmitEvent, group: string): void {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    if (!this.flow?.step || this.busy) {
+      return;
+    }
+    void this.submitValues(collectValues(this.flow.step, form, event.submitter, group), group);
+  }
+
+  protected async onPasskey(node: PasskeyNode): Promise<void> {
     if (this.busy || this.passkeyBusy || !this.flow?.step) {
       return;
     }
@@ -483,10 +546,14 @@ export class OathIDFlowElement extends LitElement {
     this.banner = null;
     this.abortConditional();
     const step = this.flow.step;
+    if (stepGroups(step).length) {
+      this.messageGroup = nodeGroup(node);
+    }
     try {
       const credential = await runPasskeyNode(node);
       this.passkeyBusy = false;
-      await this.submitValues({ ...hiddenValues(step), [node.name]: credential });
+      const group = stepGroups(step).length ? nodeGroup(node) : undefined;
+      await this.submitValues({ ...hiddenValues(step, group), [node.name]: credential }, group);
     } catch (error) {
       this.handleError(error);
     } finally {
@@ -565,7 +632,23 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
-  private applyFocus(): void {
+  protected applyFocus(): void {
+    const section = this.focusSection;
+    if (section !== undefined) {
+      this.focusSection = undefined;
+      this.focusAfterRender = undefined;
+      const block = Array.from(this.querySelectorAll<HTMLElement>('[data-section]')).find((b) => b.dataset.section === section);
+      const invalid = block?.querySelector<HTMLElement>('input[aria-invalid="true"]');
+      const heading = block?.querySelector<HTMLElement>('h2, h3');
+      /* Without a heading, the focus goes to the first message or the first control of the block. */
+      const fallback = block?.querySelector<HTMLElement>('[role="status"], [role="alert"]');
+      if (fallback && !heading && !fallback.hasAttribute('tabindex')) {
+        fallback.tabIndex = -1;
+      }
+      const target = invalid ?? heading ?? fallback ?? this.querySelector<HTMLElement>('.oathid-title');
+      target?.focus();
+      return;
+    }
     const target = this.focusAfterRender;
     if (!target) {
       return;
@@ -592,7 +675,7 @@ export class OathIDFlowElement extends LitElement {
     return `title.${this.flow?.type ?? this.flowType ?? 'flow'}`;
   }
 
-  private renderBanner(): TemplateResult | typeof nothing {
+  protected renderBanner(): TemplateResult | typeof nothing {
     const banner = this.banner;
     if (!banner?.text) {
       return nothing;
@@ -610,7 +693,7 @@ export class OathIDFlowElement extends LitElement {
     return html`<p class="oathid-message oathid-message-error" role="alert">${banner.text}</p>${action}`;
   }
 
-  private renderTrace(): TemplateResult | typeof nothing {
+  protected renderTrace(): TemplateResult | typeof nothing {
     const traceId = this.banner?.traceId;
     return traceId
       ? html`<p class="oathid-trace">${this.t('label.trace_id')}: <span translate="no">${traceId}</span></p>`
@@ -664,7 +747,7 @@ export class OathIDFlowElement extends LitElement {
     return nothing;
   }
 
-  private renderBody(): TemplateResult {
+  protected renderBody(): TemplateResult {
     const t = this.t;
     switch (this.status) {
       case 'loading':
@@ -677,10 +760,9 @@ export class OathIDFlowElement extends LitElement {
         `;
       case 'complete': {
         const target = this.redirectTarget(this.flow?.result ?? null);
-        const sessionDone = this.flow?.result?.type === 'session';
         return html`
           <p class="oathid-message oathid-message-success" role="status">
-            ${t(sessionDone ? 'status.complete.session' : 'status.complete.default')}
+            ${t(this.completeTextKey(this.flow?.result ?? null))}
             ${target && !this.noRedirect ? html` ${t('status.redirect')}` : nothing}
           </p>
           ${target
@@ -690,25 +772,111 @@ export class OathIDFlowElement extends LitElement {
             : nothing}
         `;
       }
-      default: {
-        const step = this.flow!.step!;
-        return html`
-          <div class="oathid-messages">${this.renderBanner()}${renderStepMessages(step.messages, t)}</div>
-          ${this.renderTrace()}
-          <form novalidate data-step=${step.name} aria-busy=${this.busy ? 'true' : 'false'} @submit=${this.onSubmit}>
-            ${renderNodes(step, {
-              idPrefix: this.idPrefix,
-              t,
-              busy: this.busy,
-              passkeySupported: this.passkeySupported,
-              onPasskey: (node) => void this.onPasskey(node),
-              onCopy: (text) => void this.copyText(text),
-            })}
-          </form>
-          <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : this.notice}</p>
-        `;
-      }
+      default:
+        return this.renderStep(this.flow!.step!);
     }
+  }
+
+  /** The render context of the generic renderer. */
+  protected renderContext(): RenderContext {
+    return {
+      idPrefix: this.idPrefix,
+      t: this.t,
+      busy: this.busy,
+      passkeySupported: this.passkeySupported,
+      onPasskey: (node) => void this.onPasskey(node),
+      onCopy: (text) => void this.copyText(text),
+    };
+  }
+
+  /** Render the current step with the generic renderer. A step with groups has one form for each group. */
+  protected renderStep(step: Step): TemplateResult {
+    const t = this.t;
+    if (stepGroups(step).length) {
+      return this.renderBlocks(step, stepBlocks(step));
+    }
+    return html`
+      <div class="oathid-messages">${this.renderBanner()}${renderStepMessages(step.messages, t)}</div>
+      ${this.renderTrace()}
+      <form novalidate data-step=${step.name} aria-busy=${this.busy ? 'true' : 'false'} @submit=${this.onSubmit}>
+        ${renderNodes(step, this.renderContext())}
+      </form>
+      <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : this.notice}</p>
+    `;
+  }
+
+  /** Render the blocks of a step with groups, each with its own form. */
+  protected renderBlocks(step: Step, blocks: StepBlock[]): TemplateResult {
+    const t = this.t;
+    const top = this.messageGroup === undefined || !blocks.some((b) => b.group === this.messageGroup);
+    return html`
+      ${top
+        ? html`<div class="oathid-messages">${this.renderBanner()}${renderStepMessages(step.messages, t)}</div>
+            ${this.renderTrace()}`
+        : nothing}
+      ${blocks.map((block) => this.renderBlock(step, block))}
+      <p class="oathid-visually-hidden" role="status">${this.busy ? t('status.busy') : this.notice}</p>
+    `;
+  }
+
+  /** Render the messages of the step in the block of the last submit. */
+  protected renderBlockMessages(step: Step, block: StepBlock): TemplateResult | typeof nothing {
+    if (this.messageGroup !== block.group) {
+      return nothing;
+    }
+    return html`<div class="oathid-messages">${this.renderBanner()}${renderStepMessages(step.messages, this.t)}</div>
+      ${this.renderTrace()}`;
+  }
+
+  /** Render the form of one block. */
+  protected renderBlockForm(step: Step, block: StepBlock): TemplateResult {
+    return html`<form
+      novalidate
+      data-step=${step.name}
+      data-group=${block.group}
+      aria-busy=${this.busy && this.messageGroup === block.group ? 'true' : 'false'}
+      @submit=${(e: SubmitEvent) => this.onGroupSubmit(e, block.group)}
+    >
+      ${renderNodes({ ...step, nodes: block.nodes }, this.renderContext())}
+    </form>`;
+  }
+
+  /** Render one block of a step with groups. A subclass can add a heading. */
+  protected renderBlock(step: Step, block: StepBlock): TemplateResult {
+    return html`<div class="oathid-group" data-section=${`group:${block.group}`}>
+      ${this.renderBlockMessages(step, block)} ${this.renderBlockForm(step, block)}
+    </div>`;
+  }
+
+  /**
+   * The label key of the text of a result: the first key that exists of
+   * `status.complete.<flow type>.<result type>`, `status.complete.<result type>` and
+   * `status.complete.default`.
+   */
+  protected completeTextKey(result: FlowResult | null): string {
+    return resultTextKey(this.flow?.type ?? this.flowType, result, (key) => this.hasText(key));
+  }
+
+  /**
+   * Return true if a text exists for a key: a default text, or a text of the theme for all
+   * languages or for the language of the page (the same overrides as the translator).
+   */
+  protected hasText(key: string): boolean {
+    if (key in DEFAULT_TEXTS) {
+      return true;
+    }
+    const texts = this.theme?.texts;
+    if (!texts) {
+      return false;
+    }
+    if (typeof texts[key] === 'string') {
+      return true;
+    }
+    const lang = this.pageLang().toLowerCase();
+    return [lang.split('-')[0] ?? lang, lang].some((code) => {
+      const forLang = texts[code];
+      return typeof forLang === 'object' && forLang !== null && typeof forLang[key] === 'string';
+    });
   }
 
   protected override render(): TemplateResult {

@@ -155,6 +155,9 @@ jobs:
       - name: "Gate: consent of a third-party client (skipped without OATHID_E2E_PREVIEW2)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:consent
+      - name: "Gate: the account page (skipped without OATHID_E2E_PREVIEW2)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:account
       - name: "Gate: attack simulator"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:attacks
