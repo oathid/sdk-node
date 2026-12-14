@@ -214,7 +214,10 @@ export class OathIDFlowElement extends LitElement {
     this.darkQuery?.removeEventListener('change', this.onSchemeChange);
   }
 
-  /* The color tokens of a theme apply only in the light mode. Apply them again when the mode changes. */
+  /*
+   * The light colors of a theme apply in the light mode, and its dark colors (tokens_dark) in
+   * the dark mode. Apply the theme again when the mode of the system changes.
+   */
   private darkQuery: MediaQueryList | undefined;
   private readonly onSchemeChange = (): void => {
     if (this.theme) {

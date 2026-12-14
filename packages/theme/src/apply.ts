@@ -1,12 +1,21 @@
 /**
- * A theme to apply, for example a `ThemeDocument` of the Flow API. Only `tokens` is used.
- * A theme document has flat tokens. Nested tokens and the Design Tokens format
- * (`{ "value": ... }`) are also accepted.
+ * A theme to apply, for example a `ThemeDocument` of the Flow API. Only `tokens` and
+ * `tokens_dark` are used. A theme document has flat tokens. Nested tokens and the Design
+ * Tokens format (`{ "value": ... }`) are also accepted.
  */
 export interface ThemeInput {
+  /** The tokens for the light mode, and the tokens that are not colors. */
   tokens?: Record<string, unknown>;
+  /**
+   * The color tokens for the dark mode, with the same names as `tokens`. If the theme has
+   * no dark set, the dark colors of OathID apply in the dark mode.
+   */
+  tokens_dark?: Record<string, unknown> | null;
   [key: string]: unknown;
 }
+
+/** The color mode of a theme: `light` or `dark`. */
+export type ColorMode = 'light' | 'dark';
 
 const NAME = /^[a-z0-9-]+$/;
 
@@ -34,8 +43,8 @@ function tokenValue(value: unknown): string | undefined {
   return trimmed;
 }
 
-/** Convert the tokens of a theme to CSS custom properties. Values that are not safe are ignored. */
-export function themeToCssProperties(theme: ThemeInput | null | undefined): Record<string, string> {
+/* Convert a set of tokens to CSS custom properties. Values that are not safe are ignored. */
+function tokensToCssProperties(tokens: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (prefix: string, value: unknown): void => {
     if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -55,25 +64,55 @@ export function themeToCssProperties(theme: ThemeInput | null | undefined): Reco
       out[`--oathid-${name}`] = css;
     }
   };
-  walk('', theme?.tokens ?? {});
+  walk('', tokens ?? {});
   return out;
-}
-
-export interface ApplyThemeOptions {
-  /**
-   * The color mode of the target. A theme document of release 0.1 has one set of colors,
-   * for the light mode. In the dark mode, the color tokens of the theme do not apply,
-   * thus the dark tokens of OathID keep the contrast of WCAG 2.2 level AA. The other
-   * tokens, for example the fonts and the radius, apply in the two modes.
-   */
-  mode?: 'light' | 'dark';
 }
 
 const COLOR = /^--oathid-color-/;
 
 /**
- * Apply the tokens of a theme as CSS custom properties.
- * The default target is the document root. Returns the names of the properties that it set.
+ * Convert the tokens of a theme to CSS custom properties for a color mode. Values that are
+ * not safe are ignored.
+ *
+ * - In the light mode (the default), the result has all tokens of `tokens`.
+ * - In the dark mode, the result has the tokens of `tokens` that are not colors, and the
+ *   color tokens of `tokens_dark`. A color token that is not in `tokens_dark` is not in the
+ *   result, thus the dark value of OathID applies.
+ */
+export function themeToCssProperties(theme: ThemeInput | null | undefined, mode: ColorMode = 'light'): Record<string, string> {
+  const light = tokensToCssProperties(theme?.tokens);
+  if (mode !== 'dark') {
+    return light;
+  }
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(light)) {
+    if (!COLOR.test(name)) {
+      out[name] = value;
+    }
+  }
+  for (const [name, value] of Object.entries(tokensToCssProperties(theme?.tokens_dark))) {
+    if (COLOR.test(name)) {
+      out[name] = value;
+    }
+  }
+  return out;
+}
+
+export interface ApplyThemeOptions {
+  /**
+   * The color mode of the target. The default is the mode that `colorMode(target)` gives.
+   * In the light mode, the tokens of `tokens` apply. In the dark mode, the color tokens of
+   * `tokens_dark` apply. If the theme has no dark set, the dark colors of OathID apply.
+   * The tokens that are not colors, for example the fonts and the radius, apply in the
+   * two modes. Call `applyTheme` again when the mode changes.
+   */
+  mode?: ColorMode;
+}
+
+/**
+ * Apply the tokens of a theme as CSS custom properties for a color mode.
+ * The default target is the document root. The function removes the color properties of
+ * the theme that do not apply in the mode. Returns the names of the properties that it set.
  */
 export function applyTheme(
   theme: ThemeInput | null | undefined,
@@ -83,24 +122,24 @@ export function applyTheme(
   if (!target) {
     return [];
   }
-  const properties = themeToCssProperties(theme);
-  const set: string[] = [];
-  for (const [name, value] of Object.entries(properties)) {
-    if (options.mode === 'dark' && COLOR.test(name)) {
+  const properties = themeToCssProperties(theme, options.mode ?? colorMode(target));
+  const known = { ...tokensToCssProperties(theme?.tokens), ...tokensToCssProperties(theme?.tokens_dark) };
+  for (const name of Object.keys(known)) {
+    if (COLOR.test(name) && !(name in properties)) {
       target.style.removeProperty(name);
-      continue;
     }
-    target.style.setProperty(name, value);
-    set.push(name);
   }
-  return set;
+  for (const [name, value] of Object.entries(properties)) {
+    target.style.setProperty(name, value);
+  }
+  return Object.keys(properties);
 }
 
 /**
  * Return the color mode of an element: the attribute data-oathid-theme of the element or of
  * a parent, else the color scheme of the system.
  */
-export function colorMode(element?: Element | null): 'light' | 'dark' {
+export function colorMode(element?: Element | null): ColorMode {
   const chosen = element?.closest('[data-oathid-theme]')?.getAttribute('data-oathid-theme');
   if (chosen === 'light' || chosen === 'dark') {
     return chosen;

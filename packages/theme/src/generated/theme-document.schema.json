@@ -29,6 +29,19 @@
         }
       ]
     },
+    "tokens_dark": {
+      "type": "object",
+      "description": "The tokens for the dark color scheme, with the same names as `tokens`. The\nmember is absent if the theme has no dark set. In the dark scheme, a\ntoken that is not in this set has the built-in dark value of the UI.\n",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "examples": [
+        {
+          "color-primary": "#93c5fd",
+          "color-background": "#111827"
+        }
+      ]
+    },
     "logo_url": {
       "type": [
         "string",

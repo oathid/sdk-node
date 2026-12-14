@@ -280,6 +280,11 @@ export interface Theme {
   name?: string;
   /** Design tokens, for example `{ "color.primary": "#1a56db" }` or nested objects. */
   tokens?: Record<string, unknown>;
+  /**
+   * The color tokens for the dark color scheme, with the same names as `tokens`. The member
+   * is absent if the theme has no dark set. Then the dark colors of OathID apply.
+   */
+  tokens_dark?: Record<string, unknown>;
   logo_url?: string | null;
   legal_links?: ThemeLink[];
   languages?: string[];

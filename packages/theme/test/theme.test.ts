@@ -19,7 +19,7 @@ describe('applyTheme', () => {
     expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#000000');
   });
 
-  it('applies only the tokens that are not colors in the dark mode, and removes the color tokens', () => {
+  it('applies only the tokens that are not colors in the dark mode without a dark set, and removes the color tokens', () => {
     const el = document.createElement('div');
     const theme = { tokens: { 'color-text': '#111827', 'color-primary': '#0b5fff', radius: '8px' } };
     applyTheme(theme, el, { mode: 'light' });
@@ -27,6 +27,88 @@ describe('applyTheme', () => {
     expect(applyTheme(theme, el, { mode: 'dark' })).toEqual(['--oathid-radius']);
     expect(el.style.getPropertyValue('--oathid-color-text')).toBe('');
     expect(el.style.getPropertyValue('--oathid-radius')).toBe('8px');
+  });
+
+  describe('with a dark set (tokens_dark)', () => {
+    const theme: ThemeDocument = {
+      id: 'thm_acme',
+      tokens: { 'color-primary': '#0b5fff', 'color-text': '#111827', 'color-muted': '#4b5563', radius: '8px' },
+      tokens_dark: { 'color-primary': '#8ab4ff', 'color-text': '#f5f5f5', 'color-surface': '#1a1a2e' },
+    };
+
+    it('applies the light colors and the other tokens in the light mode', () => {
+      const el = document.createElement('div');
+      expect(applyTheme(theme, el, { mode: 'light' })).toEqual([
+        '--oathid-color-primary',
+        '--oathid-color-text',
+        '--oathid-color-muted',
+        '--oathid-radius',
+      ]);
+      expect(el.style.getPropertyValue('--oathid-color-primary')).toBe('#0b5fff');
+      expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#111827');
+      expect(el.style.getPropertyValue('--oathid-radius')).toBe('8px');
+      expect(el.style.getPropertyValue('--oathid-color-surface')).toBe('');
+    });
+
+    it('applies the dark colors and the other tokens in the dark mode', () => {
+      const el = document.createElement('div');
+      expect(applyTheme(theme, el, { mode: 'dark' })).toEqual([
+        '--oathid-radius',
+        '--oathid-color-primary',
+        '--oathid-color-text',
+        '--oathid-color-surface',
+      ]);
+      expect(el.style.getPropertyValue('--oathid-color-primary')).toBe('#8ab4ff');
+      expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#f5f5f5');
+      expect(el.style.getPropertyValue('--oathid-color-surface')).toBe('#1a1a2e');
+      expect(el.style.getPropertyValue('--oathid-radius')).toBe('8px');
+      /* A light color without a dark value does not apply: the dark value of OathID applies. */
+      expect(el.style.getPropertyValue('--oathid-color-muted')).toBe('');
+    });
+
+    it('changes the colors when the mode changes, and removes the colors of the other mode', () => {
+      const el = document.createElement('div');
+      applyTheme(theme, el, { mode: 'light' });
+      applyTheme(theme, el, { mode: 'dark' });
+      expect(el.style.getPropertyValue('--oathid-color-primary')).toBe('#8ab4ff');
+      expect(el.style.getPropertyValue('--oathid-color-muted')).toBe('');
+      applyTheme(theme, el, { mode: 'light' });
+      expect(el.style.getPropertyValue('--oathid-color-primary')).toBe('#0b5fff');
+      expect(el.style.getPropertyValue('--oathid-color-muted')).toBe('#4b5563');
+      expect(el.style.getPropertyValue('--oathid-color-surface')).toBe('');
+      expect(el.style.getPropertyValue('--oathid-radius')).toBe('8px');
+    });
+
+    it('uses the mode of the target if no mode is given', () => {
+      const outer = document.createElement('div');
+      outer.setAttribute('data-oathid-theme', 'dark');
+      const el = document.createElement('div');
+      outer.append(el);
+      applyTheme(theme, el);
+      expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#f5f5f5');
+      outer.setAttribute('data-oathid-theme', 'light');
+      applyTheme(theme, el);
+      expect(el.style.getPropertyValue('--oathid-color-text')).toBe('#111827');
+    });
+
+    it('ignores the tokens of the dark set that are not colors', () => {
+      expect(themeToCssProperties({ tokens: { radius: '8px' }, tokens_dark: { radius: '2px', 'color-text': '#ffffff' } }, 'dark')).toEqual({
+        '--oathid-radius': '8px',
+        '--oathid-color-text': '#ffffff',
+      });
+    });
+  });
+
+  it.each([
+    ['no dark set', undefined],
+    ['a dark set of null', null],
+    ['an empty dark set', {}],
+  ])('applies the dark colors of OathID in the dark mode for a theme with %s', (_name, dark) => {
+    const el = document.createElement('div');
+    const theme = { tokens: { 'color-text': '#111827', radius: '8px' }, tokens_dark: dark };
+    applyTheme(theme, el, { mode: 'light' });
+    expect(applyTheme(theme, el, { mode: 'dark' })).toEqual(['--oathid-radius']);
+    expect(el.style.getPropertyValue('--oathid-color-text')).toBe('');
   });
 
   it('reads the color mode from data-oathid-theme', () => {
@@ -68,8 +150,9 @@ describe('the JSON Schema of the theme document', () => {
   it('is a JSON Schema 2020-12 document with the members of flow.yaml', () => {
     expect(schema.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
     expect(schema.required).toEqual(['id', 'tokens']);
-    expect(Object.keys(schema.properties)).toEqual(['id', 'name', 'tokens', 'logo_url', 'legal_links', 'languages', 'texts']);
+    expect(Object.keys(schema.properties)).toEqual(['id', 'name', 'tokens', 'tokens_dark', 'logo_url', 'legal_links', 'languages', 'texts']);
     expect(schema.properties.tokens?.additionalProperties).toEqual({ type: 'string' });
+    expect(schema.properties.tokens_dark?.additionalProperties).toEqual({ type: 'string' });
   });
 
   it('has no OpenAPI keywords that JSON Schema does not know', () => {

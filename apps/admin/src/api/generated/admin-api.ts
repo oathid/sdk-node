@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit ea484626bc3a8316d1ca46b0c13e5d218756a4f4)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 9b6687f05f474e35ce3a306937f9fb69021e4a2c)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -14,8 +14,20 @@ export type Problem = {
   trace_id?: string;
   errors?: Array<{
     pointer: string;
+    /**
+     * The code of the field error. A theme can get `contrast_too_low`
+     * and `color_format`.
+     */
     code: string;
     detail?: string;
+    /** For `contrast_too_low`, the color scheme of the pair. */
+    scheme?: "light" | "dark";
+    /** For `contrast_too_low`, the foreground token and the background token. */
+    pair?: Array<string>;
+    /** For `contrast_too_low`, the contrast ratio of the pair, truncated to two decimals. */
+    ratio?: number;
+    /** For `contrast_too_low`, the necessary contrast ratio (4.5 for text, 3 for other parts). */
+    required?: number;
   }>;
 };
 
@@ -121,7 +133,12 @@ export type ClientFields = {
   jwks?: {
     [key: string]: unknown;
   } | null;
-  id_token_signed_response_alg?: "RS256";
+  /**
+   * The algorithm of the ID tokens and of the access tokens of the client.
+   * OathID signs them with the current tenant key of this algorithm. RS256
+   * uses an RSA key. ES256 uses an EC key on the curve P-256.
+   */
+  id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
 };
 
@@ -145,7 +162,12 @@ export type ClientCreate = {
   jwks?: {
     [key: string]: unknown;
   } | null;
-  id_token_signed_response_alg?: "RS256";
+  /**
+   * The algorithm of the ID tokens and of the access tokens of the client.
+   * OathID signs them with the current tenant key of this algorithm. RS256
+   * uses an RSA key. ES256 uses an EC key on the curve P-256.
+   */
+  id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
   /** An optional fixed client ID. If it is not given, OathID makes one. */
   id?: string;
@@ -173,7 +195,12 @@ export type Client = {
   jwks?: {
     [key: string]: unknown;
   } | null;
-  id_token_signed_response_alg?: "RS256";
+  /**
+   * The algorithm of the ID tokens and of the access tokens of the client.
+   * OathID signs them with the current tenant key of this algorithm. RS256
+   * uses an RSA key. ES256 uses an EC key on the curve P-256.
+   */
+  id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
   id: string;
   type: "public" | "confidential";
@@ -201,7 +228,12 @@ export type ClientWithSecret = {
   jwks?: {
     [key: string]: unknown;
   } | null;
-  id_token_signed_response_alg?: "RS256";
+  /**
+   * The algorithm of the ID tokens and of the access tokens of the client.
+   * OathID signs them with the current tenant key of this algorithm. RS256
+   * uses an RSA key. ES256 uses an EC key on the curve P-256.
+   */
+  id_token_signed_response_alg?: "RS256" | "ES256";
   theme_id?: string | null;
   id: string;
   type: "public" | "confidential";
@@ -358,7 +390,21 @@ export type ThemeWrite = {
   name?: string;
   /** If `null`, the theme is the default theme of the tenant. */
   client_id?: string | null;
+  /**
+   * Design tokens, for the light color scheme and for the tokens that are not
+   * colors. Each color token of the UIs must be `#rgb` or `#rrggbb`. Each
+   * color pair must have the contrast of WCAG 2.2 level AA. A token that is
+   * not set has the built-in value of the UI.
+   */
   tokens?: Record<string, string>;
+  /**
+   * Optional. The color tokens for the dark color scheme, with the same names
+   * as `tokens`. The same rules apply. A token that is not set has the
+   * built-in dark value of the UI. `null` or an empty object is the same as
+   * no dark set. Send `null` in an update to remove the set. A theme without
+   * a dark set has no `tokens_dark` member.
+   */
+  tokens_dark?: Record<string, string> | null;
   logo_url?: string | null;
   legal_links?: Array<{
     key: string;
@@ -373,7 +419,21 @@ export type Theme = {
   name: string;
   /** If `null`, the theme is the default theme of the tenant. */
   client_id?: string | null;
+  /**
+   * Design tokens, for the light color scheme and for the tokens that are not
+   * colors. Each color token of the UIs must be `#rgb` or `#rrggbb`. Each
+   * color pair must have the contrast of WCAG 2.2 level AA. A token that is
+   * not set has the built-in value of the UI.
+   */
   tokens: Record<string, string>;
+  /**
+   * Optional. The color tokens for the dark color scheme, with the same names
+   * as `tokens`. The same rules apply. A token that is not set has the
+   * built-in dark value of the UI. `null` or an empty object is the same as
+   * no dark set. Send `null` in an update to remove the set. A theme without
+   * a dark set has no `tokens_dark` member.
+   */
+  tokens_dark?: Record<string, string> | null;
   logo_url?: string | null;
   legal_links?: Array<{
     key: string;
@@ -442,7 +502,7 @@ export type RiskPolicy = {
 
 export type SigningKey = {
   kid: string;
-  alg: "RS256";
+  alg: "RS256" | "ES256";
   state: "next" | "current" | "previous" | "retired";
   created_at: string;
   activated_at?: string | null;

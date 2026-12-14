@@ -17,6 +17,10 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   The sign-in screen links to the recovery (attribute `recovery-href`). Each error state
   of the sign-in flow gives a next action: try again, start again, go back, or start the
   recovery.
+- `@oathid/theme` applies the dark colors of a tenant theme (`tokens_dark`) in the dark
+  mode. If the theme has no dark colors, the dark colors of OathID apply. The account app
+  applies the theme again when the color scheme of the system changes. The contract is
+  from oathid/oathid `9b6687f`.
 
 ## [0.5.0] - 2026-12-14
 

@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit ea484626bc3a8316d1ca46b0c13e5d218756a4f4)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 9b6687f05f474e35ce3a306937f9fb69021e4a2c)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -353,6 +353,12 @@ export type Session = {
   expires_at: string;
   amr: Array<string>;
   acr: string;
+  /**
+   * Browser mode only (the session comes from the session cookie). Send it in
+   * the header `X-OathID-CSRF` with `DELETE /v1/session` and
+   * `DELETE /v1/sessions/{session_id}`. It does not change during the session.
+   */
+  csrf_token?: string;
 };
 
 export type SessionIdentity = {
@@ -367,12 +373,41 @@ export type SessionIdentity = {
   }>;
 };
 
+export type SessionSummary = {
+  id: string;
+  /** True for the session of this request. */
+  current: boolean;
+  authenticated_at: string;
+  created_at: string;
+  expires_at: string;
+  amr: Array<string>;
+  acr: string;
+  device: {
+    /** The User-Agent header of the request that made the session. */
+    user_agent: string | null;
+    /** The client IP address of the request that made the session. */
+    ip_address: string | null;
+  };
+};
+
+export type SessionList = {
+  data: Array<SessionSummary>;
+  /** If `null`, the list has no more items. */
+  next_cursor: string | null;
+};
+
 export type ThemeDocument = {
   /** The theme ID, or `default` for the built-in theme. */
   id: string;
   name?: string;
   /** Design tokens. The UI applies each token as the CSS custom property `--oathid-{name}`. */
   tokens: Record<string, string>;
+  /**
+   * The tokens for the dark color scheme, with the same names as `tokens`. The
+   * member is absent if the theme has no dark set. In the dark scheme, a
+   * token that is not in this set has the built-in dark value of the UI.
+   */
+  tokens_dark?: Record<string, string>;
   logo_url?: string | null;
   legal_links?: Array<{
     key: string;
