@@ -112,29 +112,12 @@ export interface ImageNode extends NodeBase {
   value_label?: Label;
 }
 
-/** The upstream provider of a `redirect` node. */
-export interface RedirectProvider {
-  /** The ID of the provider, for example `google`. */
-  id: string;
-  /** The name of the provider for the person, for example `Google`. */
-  name: string;
-  [extra: string]: unknown;
-}
-
-/** A link to an upstream provider, for social sign-in. A GET of `url` starts the sign-in at the provider. */
-export interface RedirectNode extends NodeBase {
-  type: 'redirect';
-  name: string;
-  url: string;
-  provider: RedirectProvider;
-}
-
 /** A node type that this SDK does not know. A UI must ignore it. */
 export interface UnknownNode extends NodeBase {
   type: string;
 }
 
-export type FlowNode = InputNode | ButtonNode | PasskeyNode | TextNode | ImageNode | RedirectNode;
+export type FlowNode = InputNode | ButtonNode | PasskeyNode | TextNode | ImageNode;
 
 export interface Step {
   name: string;

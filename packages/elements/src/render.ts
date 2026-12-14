@@ -8,7 +8,6 @@ import {
   type InputNode,
   type Message,
   type PasskeyNode,
-  type RedirectNode,
   type Step,
   type TextNode,
   type UnknownNode,
@@ -43,7 +42,7 @@ const INPUT_ATTRIBUTES = [
   'enterkeyhint',
 ] as const;
 
-export const KNOWN_NODE_TYPES = ['input', 'button', 'passkey', 'text', 'image', 'redirect'] as const;
+export const KNOWN_NODE_TYPES = ['input', 'button', 'passkey', 'text', 'image'] as const;
 
 /** Return true if the renderer knows the node type. The renderer ignores other node types. */
 export function isKnownNode(node: FlowNode | UnknownNode): node is FlowNode {
@@ -280,26 +279,6 @@ function renderImage(node: ImageNode, ctx: RenderContext): TemplateResult {
   </figure>`;
 }
 
-/**
- * Render a redirect node: a link to an upstream provider, with the name of the provider.
- * A link is a normal tab stop, and the Enter key opens it. If the URL is not safe, the
- * renderer shows nothing.
- */
-function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult | typeof nothing {
-  const url = safeLinkUrl(node.url);
-  if (!url) {
-    return nothing;
-  }
-  const providerName = typeof node.provider?.name === 'string' && node.provider.name ? node.provider.name : node.name;
-  const label = node.label ?? { key: 'button.redirect', text: `Continue with ${providerName}` };
-  return html`<a
-    class="oathid-button oathid-button-secondary oathid-redirect"
-    href=${url}
-    data-provider=${ifDefined(typeof node.provider?.id === 'string' ? node.provider.id : undefined)}
-    >${ctx.t(label, { ...label.context, provider: providerName })}</a
-  >`;
-}
-
 /* Button values of actions that do not send the fields of the step, for example "Send a new code". */
 const SECONDARY_ACTIONS = new Set(['resend', 'skip', 'cancel', 'back']);
 
@@ -364,8 +343,6 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
         return renderText(node as TextNode, ctx);
       case 'image':
         return renderImage(node as ImageNode, ctx);
-      case 'redirect':
-        return renderRedirect(node as RedirectNode, ctx);
       default:
         return nothing;
     }

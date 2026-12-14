@@ -255,20 +255,3 @@ export function totpEnroll() {
     result: null,
   };
 }
-
-/* The identifier step with two upstream providers (Flow API 1.0: the redirect node). */
-export function signInWithProviders(base = 'http://localhost:4173') {
-  const identifier = signInIdentifier();
-  const redirect = (id: string, name: string) => ({
-    type: 'redirect',
-    name: `upstream_${id}`,
-    url: `${base}/upstream/${id}?flow=flw_signin`,
-    provider: { id, name },
-    label: { key: 'button.redirect', text: `Continue with ${name}`, context: { provider: name } },
-    messages: [],
-  });
-  return {
-    ...identifier,
-    step: { ...identifier.step, nodes: [...identifier.step.nodes, redirect('google', 'Google'), redirect('github', 'GitHub')] },
-  };
-}

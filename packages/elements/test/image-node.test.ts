@@ -20,16 +20,6 @@ const imageNode = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const redirectNode = (extra: Record<string, unknown> = {}) => ({
-  type: 'redirect',
-  name: 'upstream',
-  url: 'https://login.example.com/t/dev/v1/flows/flw_1/upstream/google',
-  provider: { id: 'google', name: 'Google' },
-  label: { key: 'button.redirect', text: 'Continue with Google', context: { provider: 'Google' } },
-  messages: [],
-  ...extra,
-});
-
 function ctx(extra: Partial<RenderContext> = {}): RenderContext {
   return {
     idPrefix: 't',
@@ -137,38 +127,13 @@ describe('image node', () => {
   });
 });
 
-describe('redirect node', () => {
-  it('renders a link to the provider with the name of the provider', () => {
-    const link = renderStep([redirectNode()]).querySelector('a')!;
-    expect(link.getAttribute('href')).toBe('https://login.example.com/t/dev/v1/flows/flw_1/upstream/google');
-    expect(link.textContent!.trim()).toBe('Continue with Google');
-    expect(link.dataset.provider).toBe('google');
-  });
-
-  it('puts the provider name into a translated text', () => {
-    const t = createTranslator({ lang: 'de', translations: { de: { 'button.redirect': 'Weiter mit {provider}' } } });
-    const link = renderStep([redirectNode()], ctx({ t })).querySelector('a')!;
-    expect(link.textContent!.trim()).toBe('Weiter mit Google');
-  });
-
-  it('uses the default text with the provider name if the label is missing', () => {
-    const link = renderStep([redirectNode({ label: undefined })]).querySelector('a')!;
-    expect(link.textContent!.trim()).toBe('Continue with Google');
-  });
-
-  it('shows nothing if the URL is not safe', () => {
-    expect(renderStep([redirectNode({ url: 'javascript:alert(1)' })]).querySelector('a')).toBeNull();
-    expect(renderStep([redirectNode({ url: 'http://evil.example.com/' })]).querySelector('a')).toBeNull();
-  });
-
-  it('is not a submit control, thus it does not change the primary button of the step', () => {
+describe('node types outside the contract', () => {
+  it('ignores a redirect node, because the Flow API of Preview 2 does not have it', () => {
     const root = renderStep([
-      redirectNode(),
-      { type: 'input', name: 'identifier', input_type: 'email', required: true, label: { key: 'field.identifier', text: 'Email address' }, messages: [] },
-      { type: 'button', name: 'method', value: 'email_code', label: { key: 'button.email_code', text: 'Email me a code' } },
+      { type: 'redirect', name: 'upstream', url: 'https://login.example.com/x', provider: { id: 'google', name: 'Google' }, messages: [] },
     ]);
-    expect(root.querySelector('a')!.className).toContain('oathid-button-secondary');
-    expect(root.querySelector('button')!.className).toContain('oathid-button-primary');
+    expect(root.querySelector('a')).toBeNull();
+    expect(root.textContent!.trim()).toBe('');
   });
 });
 

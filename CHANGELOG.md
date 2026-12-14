@@ -10,6 +10,12 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+### Removed
+
+- The `redirect` node type of `@oathid/flow` and its renderer in `@oathid/elements`
+  (the types `RedirectNode` and `RedirectProvider`). The Flow API of Preview 2 does not
+  have this node type. The social sign-in of Preview 3 adds it again.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
