@@ -6,7 +6,9 @@
 # are on the same origin.
 #
 # Environment variables:
-#   OATHID_ADMIN_UPSTREAM  the admin listener of oathid (default oathid:8081)
+#   OATHID_ADMIN_UPSTREAM      the admin listener of oathid (default oathid:8081)
+#   OATHID_UI_TRUSTED_PROXIES  the load balancers in front of this image (CIDR
+#                              ranges, default empty: Caddy trusts no peer)
 #
 # The global options and the snippets are the same in account-ui.Caddyfile.
 # Change the two files together.
@@ -14,6 +16,18 @@
 	admin off
 	auto_https off
 	persist_config off
+	# Without trusted proxies, Caddy sets X-Forwarded-For to its TCP peer. A peer
+	# in OATHID_UI_TRUSTED_PROXIES is a load balancer: Caddy keeps its
+	# X-Forwarded-For, X-Forwarded-Proto and X-Forwarded-Host, and appends the
+	# address of the peer to X-Forwarded-For. The entry point of the image changes
+	# the commas of the value to spaces. An empty value gives no range: Caddy
+	# trusts no peer. trusted_proxies_strict reads X-Forwarded-For from the right
+	# for the client address in the log, because a client can add false
+	# addresses on the left.
+	servers {
+		trusted_proxies static {$OATHID_UI_TRUSTED_PROXIES}
+		trusted_proxies_strict
+	}
 }
 
 (security_headers) {

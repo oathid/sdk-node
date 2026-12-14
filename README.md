@@ -52,6 +52,45 @@ the repository:
 docker build -f deploy/ui.Dockerfile --target account-ui -t oathid-account-ui:dev .
 ```
 
+### Behind a load balancer
+
+By default, each image is the edge. Caddy sets `X-Forwarded-For` to the address of its
+TCP peer, and ignores the value in the request. When a load balancer or an ingress is in
+front of the image, that peer is the load balancer. Then the server gets one address for
+all clients. The risk engine counts and blocks the requests of each address. Thus one
+attacker can block the flow submits of all clients.
+
+When a load balancer or an ingress is in front of an image, set
+`OATHID_UI_TRUSTED_PROXIES` in that image:
+
+| Variable | Default | Value |
+|---|---|---|
+| `OATHID_UI_TRUSTED_PROXIES` | Empty | The CIDR ranges of the load balancers in front of the image, with spaces or commas between them. Example: `10.0.4.0/24,10.0.5.7/32`. An address without a prefix length is one host. |
+
+- **Empty (the default):** Caddy trusts no peer. Keep this value when the image is the
+  edge.
+- **With a value:** for a request from a peer in these ranges, Caddy keeps
+  `X-Forwarded-For` and appends the address of the peer. Caddy also keeps
+  `X-Forwarded-Proto` and `X-Forwarded-Host` from that peer. For a request from a
+  different peer, Caddy sets `X-Forwarded-For` to the address of the peer.
+- The image does not start if a range has the prefix length 0 (all addresses). It also
+  does not start if the value has a character that is not in a CIDR range.
+
+The server must also trust the load balancer. Put the ranges of the load balancers and
+the addresses of the UI containers in `OATHID_TRUSTED_PROXIES` of the server. The server
+uses the rightmost address in `X-Forwarded-For` that it does not trust. Read
+[Set the trusted proxies](https://github.com/oathid/oathid/blob/main/docs/how-to/trusted-proxies.md)
+in `oathid/oathid`.
+
+> [!WARNING]
+> Use the smallest ranges that are possible. A client in a trusted range can write a
+> false address in `X-Forwarded-For`. That client can then change its address for each
+> request, and the risk engine cannot block it. Do not trust a network where clients
+> can connect to the image directly.
+
+The admin listener writes the client address in the audit events of the Admin API.
+Thus also set the variable in `admin-ui` when a load balancer is in front of it.
+
 ### Signatures
 
 The release workflow signs the two images with cosign and a key, by digest, for all
