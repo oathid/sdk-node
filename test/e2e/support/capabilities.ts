@@ -171,7 +171,9 @@ export async function createThirdPartyClient(options: { name: string; redirectUr
       }),
     },
   );
-  const refused = res.status === 400 && (res.body?.errors ?? []).some((e) => e.pointer === '/first_party' && e.code === 'consent_not_supported');
+  const refused =
+    res.status === 400 &&
+    (res.body?.code === 'consent_not_supported' || (res.body?.errors ?? []).some((e) => e.code === 'consent_not_supported'));
   apply('consent', refused ? 'POST /admin/v1/tenants/{tenant_id}/clients with first_party false gave HTTP 400 consent_not_supported' : null);
   if (res.status !== 201) throw new Error(`POST clients: HTTP ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;

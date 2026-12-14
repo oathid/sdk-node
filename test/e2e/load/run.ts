@@ -452,7 +452,8 @@ async function main(): Promise<void> {
       tool: VEGETA_MODULE,
       rate_per_second: rate,
       duration_seconds: duration,
-      steps: results,
+      // A skipped step keeps its earlier value: a server without a flow does not remove it.
+      steps: { ...recorded?.steps, ...results },
     };
     writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + '\n');
     console.log(`Wrote ${baselinePath}`);
