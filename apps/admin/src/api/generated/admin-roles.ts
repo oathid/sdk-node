@@ -1,5 +1,5 @@
 /*
- * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit 68b4799971abea348c0f9b277f36d32556e01737)
+ * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit e5087283593bc7c042bf3fa90669647d5fcf7cab)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 import type { Role } from './admin-api';
@@ -21,6 +21,7 @@ export type OperationId =
   | "deleteConnection"
   | "deleteCredential"
   | "deleteIdentity"
+  | "deleteSecret"
   | "deleteTenant"
   | "deleteTheme"
   | "deleteWebhook"
@@ -46,10 +47,13 @@ export type OperationId =
   | "listIdentitySessions"
   | "listInstallAuditEvents"
   | "listKeys"
+  | "listModules"
   | "listSchemas"
+  | "listSecrets"
   | "listTenants"
   | "listThemes"
   | "listWebhooks"
+  | "putSecret"
   | "resetMFA"
   | "revokeApiKey"
   | "revokeIdentitySessions"
@@ -93,6 +97,8 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   deleteCredential: ["owner", "tenant_admin"],
   /** DELETE /tenants/{tenant_id}/identities/{identity_id} */
   deleteIdentity: ["owner", "tenant_admin"],
+  /** DELETE /tenants/{tenant_id}/secrets/{name} */
+  deleteSecret: ["owner", "tenant_admin"],
   /** DELETE /tenants/{tenant_id} */
   deleteTenant: ["owner"],
   /** DELETE /tenants/{tenant_id}/themes/{theme_id} */
@@ -143,14 +149,20 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   listInstallAuditEvents: ["owner"],
   /** GET /tenants/{tenant_id}/keys */
   listKeys: ["owner", "tenant_admin", "auditor"],
+  /** GET /modules */
+  listModules: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/schemas */
   listSchemas: ["owner", "tenant_admin", "auditor"],
+  /** GET /tenants/{tenant_id}/secrets */
+  listSecrets: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants */
   listTenants: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/themes */
   listThemes: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/webhooks */
   listWebhooks: ["owner", "tenant_admin", "auditor"],
+  /** PUT /tenants/{tenant_id}/secrets/{name} */
+  putSecret: ["owner", "tenant_admin"],
   /** POST /tenants/{tenant_id}/identities/{identity_id}/reset-mfa */
   resetMFA: ["owner", "tenant_admin", "support_agent"],
   /** DELETE /api-keys/{key_id} */
