@@ -34,7 +34,8 @@ export type ServerFeature =
   | 'admin_principal'
   | 'connections'
   | 'password'
-  | 'sms_code';
+  | 'sms_code'
+  | 'magic_link';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -51,10 +52,11 @@ const TITLES: Record<ServerFeature, string> = {
   connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
   password: 'the passwords (oathid/oathid#34, Preview 3)',
   sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
+  magic_link: 'the magic links, POST /v1/links (oathid/oathid#32, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
-const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'password', 'sms_code']);
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'password', 'sms_code', 'magic_link']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -151,6 +153,14 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
   },
   password: () => flowMethodProbe('password'),
   sms_code: () => flowMethodProbe('sms_code'),
+  // POST /v1/links with an unknown token gives 410 flow_expired. The request does not use a
+  // token and changes no data. An earlier server has no route: 404.
+  async magic_link() {
+    const res = await new FlowClient().request<{ code?: unknown }>('POST', '/v1/links', { token: 'capability-probe' });
+    return res.status === 410 && (res.body as { code?: unknown } | null)?.code === 'flow_expired'
+      ? null
+      : `POST /v1/links with an unknown token gave ${summary(res)}, not 410 flow_expired`;
+  },
 };
 
 /**
