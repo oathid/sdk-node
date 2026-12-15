@@ -189,7 +189,7 @@ export class FlowClient {
       throw new OathIDError('native_only', 'Only a native flow gets a return URI. A browser flow returns to the UI.');
     }
     const parsed = typeof returnUri === 'object' && 'flowId' in returnUri ? returnUri : parseConnectionReturn(returnUri);
-    if (!parsed?.flowId) {
+    if (!parsed?.flowId || (!parsed.code && !parsed.error)) {
       throw new OathIDError('connection_return_invalid', 'The return URI must have the query parameter flow, with code or error.');
     }
     if (parsed.error || !parsed.code) {
@@ -400,6 +400,10 @@ export class FlowClient {
   private remember(flow: Flow): void {
     if (!isFlow(flow)) {
       return;
+    }
+    if (flow.state === 'completed' || flow.state === 'failed' || flow.state === 'expired') {
+      /* Only an active flow can get the step connection_return. */
+      this.codeVerifiers.delete(flow.id);
     }
     if (typeof flow.csrf_token === 'string' && flow.csrf_token) {
       this.csrfTokens.set(flow.id, flow.csrf_token);

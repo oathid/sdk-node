@@ -29,10 +29,12 @@ export function redirectNodes(flow: Flow): RedirectNode[] {
 /**
  * Return the start URL of a `redirect` node if a client can open it, else undefined. The URL
  * must be an `https` URL, or an `http` URL on `localhost`, `127.0.0.1` or `[::1]` for
- * development. In native mode, the URL has the query parameter `start`. Open the URL as it
- * is, and do not change its query.
+ * development. With `issuer` (for example `client.baseUrl`), the URL must also have the
+ * origin of the issuer, because the start URL has the issuer URL as its base. In native
+ * mode, the URL has the query parameter `start`. Open the URL as it is, and do not change
+ * its query.
  */
-export function connectionStartUrl(node: RedirectNode): string | undefined {
+export function connectionStartUrl(node: RedirectNode, issuer?: string): string | undefined {
   if (typeof node?.url !== 'string' || !node.url) {
     return undefined;
   }
@@ -42,10 +44,21 @@ export function connectionStartUrl(node: RedirectNode): string | undefined {
   } catch {
     return undefined;
   }
-  if (url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname))) {
-    return node.url;
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname))) {
+    return undefined;
   }
-  return undefined;
+  if (issuer) {
+    let origin: string;
+    try {
+      origin = new URL(issuer).origin;
+    } catch {
+      return undefined;
+    }
+    if (url.origin !== origin) {
+      return undefined;
+    }
+  }
+  return node.url;
 }
 
 /** The query parameters of the return URI after an upstream sign-in in native mode. */
@@ -58,17 +71,25 @@ export interface ConnectionReturn {
   error?: string;
 }
 
-/* The last value of a query parameter. OathID adds its parameters after the query of `return_to`. */
-function lastParam(url: URL, name: string): string | undefined {
-  const value = url.searchParams.getAll(name).at(-1);
-  return value ? value : undefined;
+/* The position and the value of the last query parameter with a name, if it has a value. */
+function lastParam(url: URL, name: string): { index: number; value: string } | undefined {
+  let found: { index: number; value: string } | undefined;
+  [...url.searchParams].forEach(([key, value], index) => {
+    if (key === name) {
+      found = value ? { index, value } : undefined;
+    }
+  });
+  return found;
 }
 
 /**
  * Read the return URI of an upstream sign-in in native mode, for example
  * `com.example.app:/callback?flow=flw_1&code=abc`. Return undefined if the value is not a
- * return URI: it has no parameter `flow`, or it has no `code` and no `error`. If the URI
- * has `error`, the result has no `code`.
+ * return URI: it has no parameter `flow`, or it has no `code` and no `error`.
+ *
+ * OathID keeps the query of `return_to` and adds its parameters at the end. Thus the
+ * function uses the last value of each parameter. If the URI has `code` and `error`, the
+ * parameter that comes last applies.
  */
 export function parseConnectionReturn(uri: string | URL): ConnectionReturn | undefined {
   let url: URL;
@@ -77,14 +98,14 @@ export function parseConnectionReturn(uri: string | URL): ConnectionReturn | und
   } catch {
     return undefined;
   }
-  const flowId = lastParam(url, 'flow');
-  if (!flowId) {
+  const flow = lastParam(url, 'flow');
+  if (!flow) {
     return undefined;
   }
-  const error = lastParam(url, 'error');
-  if (error) {
-    return { flowId, error };
-  }
   const code = lastParam(url, 'code');
-  return code ? { flowId, code } : undefined;
+  const error = lastParam(url, 'error');
+  if (error && (!code || error.index > code.index)) {
+    return { flowId: flow.value, error: error.value };
+  }
+  return code ? { flowId: flow.value, code: code.value } : undefined;
 }

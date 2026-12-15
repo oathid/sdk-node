@@ -37,10 +37,10 @@ sign-in, OIDC or SAML 2.0). `return_to` must be a redirect URI of the client: a 
 1. Start the flow with `startNative()` and `return_to`. The client keeps the PKCE verifier
    of the flow. Also keep the flow token and the verifier in the app. The app can stop
    while the system browser shows the provider.
-2. `redirectNodes(flow)` gives the connections. `connectionStartUrl(node)` gives the start
-   URL if it is safe. Open the URL in the system browser, for example with
-   `ASWebAuthenticationSession` or Custom Tabs. The flow goes to the step
-   `connection_return`.
+2. `redirectNodes(flow)` gives the connections. `connectionStartUrl(node, client.baseUrl)`
+   gives the start URL if it is safe and has the origin of the issuer. Open the URL in the
+   system browser, for example with `ASWebAuthenticationSession` or Custom Tabs. The flow
+   goes to the step `connection_return`.
 3. OathID sends the browser to `return_to` with `flow` and `code`, or with `flow` and
    `error` = `connection_failed`. Give this URI to `completeConnection()`. With a code, it
    submits `code` and `code_verifier`. With an error, it reads the flow: the step
@@ -57,9 +57,13 @@ const { flow } = await client.startNative({
   client_id: 'cli_app',
   return_to: 'com.example.app:/callback',
 });
-const url = connectionStartUrl(redirectNodes(flow)[0]!);
-// The app opens url in the system browser, and gets the return URI.
-const next = await client.completeConnection(returnUri);
+const [node] = redirectNodes(flow);
+const url = node && connectionStartUrl(node, client.baseUrl);
+if (url) {
+  // openSystemBrowser() is a function of the app. It gives the return URI.
+  const returnUri = await openSystemBrowser(url, 'com.example.app');
+  const next = await client.completeConnection(returnUri);
+}
 ```
 
 After an app restart, give the values again with `setFlowToken()` and `setCodeVerifier()`.

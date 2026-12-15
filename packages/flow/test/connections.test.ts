@@ -125,6 +125,16 @@ describe('redirectNodes and connectionStartUrl', () => {
       expect(connectionStartUrl(node(url)), String(url)).toBeUndefined();
     }
   });
+
+  it('accept only a start URL with the origin of the issuer, if the issuer is given', () => {
+    const node = (url: string) => ({ type: 'redirect', name: 'connection', value: 'con_1', provider: 'google', url }) as RedirectNode;
+    const start = 'https://login.example.com/v1/flows/f/connections/c?start=s';
+    expect(connectionStartUrl(node(start), 'https://login.example.com')).toBe(start);
+    expect(connectionStartUrl(node(start), 'https://login.example.com/')).toBe(start);
+    expect(connectionStartUrl(node('https://phish.example/login'), 'https://login.example.com')).toBeUndefined();
+    expect(connectionStartUrl(node(start), 'not a url')).toBeUndefined();
+    expect(connectionStartUrl(node(start), '')).toBe(start);
+  });
 });
 
 describe('parseConnectionReturn', () => {
@@ -139,7 +149,11 @@ describe('parseConnectionReturn', () => {
 
   it('reads the error after a failure at the provider, and then gives no code', () => {
     expect(parseConnectionReturn(`${RETURN_TO}?flow=${FLOW_ID}&error=connection_failed`)).toEqual({ flowId: FLOW_ID, error: 'connection_failed' });
-    expect(parseConnectionReturn(`${RETURN_TO}?flow=${FLOW_ID}&code=abc&error=connection_failed`)).toEqual({ flowId: FLOW_ID, error: 'connection_failed' });
+    expect(parseConnectionReturn(`${RETURN_TO}?code=app&flow=${FLOW_ID}&error=connection_failed`)).toEqual({ flowId: FLOW_ID, error: 'connection_failed' });
+  });
+
+  it('uses the code of OathID if the query of return_to has an error parameter', () => {
+    expect(parseConnectionReturn(`${RETURN_TO}?error=none&flow=${FLOW_ID}&code=abc`)).toEqual({ flowId: FLOW_ID, code: 'abc' });
   });
 
   it('gives undefined for a URI that is not a return URI', () => {
@@ -214,16 +228,23 @@ describe('FlowClient.completeConnection', () => {
     const native = new FlowClient({ mode: 'native', fetch });
     await expect(native.completeConnection(`${RETURN_TO}?flow=${FLOW_ID}&code=c1`)).rejects.toMatchObject({ code: 'pkce_required' });
     await expect(native.completeConnection(`${RETURN_TO}?code=c1`)).rejects.toMatchObject({ code: 'connection_return_invalid' });
+    await expect(native.completeConnection({ flowId: FLOW_ID })).rejects.toMatchObject({ code: 'connection_return_invalid' });
     const browser = new FlowClient({ fetch });
     await expect(browser.completeConnection(`${RETURN_TO}?flow=${FLOW_ID}&code=c1`)).rejects.toBeInstanceOf(OathIDError);
     await expect(browser.completeConnection(`${RETURN_TO}?flow=${FLOW_ID}&code=c1`)).rejects.toMatchObject({ code: 'native_only' });
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('forgets the verifier of a cancelled flow', async () => {
-    const client = new FlowClient({ mode: 'native', fetch: mockFetch(new Response(null, { status: 204 })) });
+  it('forgets the verifier of a cancelled flow and of a flow that ended', async () => {
+    const ended = { ...(returnVector.response.body as object), state: 'completed', step: null, result: { type: 'authorization_code', code: 'ac_1' } };
+    const client = new FlowClient({ mode: 'native', fetch: mockFetch(new Response(null, { status: 204 }), response(returnVector), json(ended)) });
     client.setCodeVerifier(FLOW_ID, 'v');
     await client.cancel(FLOW_ID);
+    expect(client.getCodeVerifier(FLOW_ID)).toBeUndefined();
+    client.setCodeVerifier(FLOW_ID, 'v');
+    await client.get(FLOW_ID);
+    expect(client.getCodeVerifier(FLOW_ID)).toBe('v');
+    await client.get(FLOW_ID);
     expect(client.getCodeVerifier(FLOW_ID)).toBeUndefined();
   });
 });
