@@ -13,8 +13,8 @@ import {
   webhookRequest,
   type WebhookValues,
 } from '../components/WebhookFields';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 /** The signing secret of a new webhook. The Admin API shows it one time only. */
 function WebhookSecret({ secret }: { secret: string }) {
@@ -77,9 +77,9 @@ export function WebhookNewPage({ tenantId }: { tenantId: string }) {
           />
           {typeof created.secret === 'string' && created.secret && <WebhookSecret secret={created.secret} />}
           <div className="form-actions">
-            <a className="button button-primary" href={routeHref({ name: 'webhook', tenantId, webhookId: created.id })}>
+            <RouteLink className="button button-primary" to={{ name: 'webhook', tenantId, webhookId: created.id }}>
               {t('webhookNew.open')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('webhookNew.another')}
             </button>
@@ -97,9 +97,9 @@ export function WebhookNewPage({ tenantId }: { tenantId: string }) {
             <button type="submit" className="button button-primary" disabled={form.busy}>
               {form.busy ? t('webhookNew.busy') : t('webhookNew.submit')}
             </button>
-            <a className="button button-secondary" href={routeHref({ name: 'webhooks', tenantId })}>
+            <RouteLink className="button button-secondary" to={{ name: 'webhooks', tenantId }}>
               {t('common.cancel')}
-            </a>
+            </RouteLink>
           </div>
         </form>
       )}

@@ -4,9 +4,9 @@ import { Data, PageHeading, Properties, usePageTitle } from '../components/commo
 import { FormError } from '../components/FormError';
 import { TextAreaField, TextField } from '../components/fields';
 import { useCreateForm } from '../components/useCreateForm';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
 import { parseSchemaJson, SCHEMA_ID, SCHEMA_TEMPLATE } from '../keys';
-import { routeHref } from '../router';
 
 interface Values {
   name: string;
@@ -66,9 +66,9 @@ export function SchemaNewPage({ tenantId }: { tenantId: string }) {
             ]}
           />
           <div className="form-actions">
-            <a className="button button-primary" href={routeHref({ name: 'schema', tenantId, schemaId: created.id })}>
+            <RouteLink className="button button-primary" to={{ name: 'schema', tenantId, schemaId: created.id }}>
               {t('schemaNew.open')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('schemaNew.another')}
             </button>
@@ -115,9 +115,9 @@ export function SchemaNewPage({ tenantId }: { tenantId: string }) {
               <button type="submit" className="button button-primary" disabled={form.busy}>
                 {form.busy ? t('schemaNew.busy') : t('schemaNew.submit')}
               </button>
-              <a className="button button-secondary" href={routeHref({ name: 'schemas', tenantId })}>
+              <RouteLink className="button button-secondary" to={{ name: 'schemas', tenantId }}>
                 {t('common.cancel')}
-              </a>
+              </RouteLink>
             </div>
           </form>
         </>

@@ -4,8 +4,8 @@ import { Data, PageHeading, Properties, usePageTitle } from '../components/commo
 import { FormError } from '../components/FormError';
 import { TextField } from '../components/fields';
 import { useCreateForm } from '../components/useCreateForm';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 // The pattern of TenantCreate.slug in the Admin API document.
 const SLUG = /^[a-z0-9][a-z0-9-]{1,62}$/;
@@ -79,9 +79,9 @@ export function TenantNewPage() {
             ]}
           />
           <div className="form-actions">
-            <a className="button button-primary" href={routeHref({ name: 'tenant', tenantId: form.result.id })}>
+            <RouteLink className="button button-primary" to={{ name: 'tenant', tenantId: form.result.id }}>
               {t('tenantNew.open')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('tenantNew.another')}
             </button>
@@ -147,9 +147,9 @@ export function TenantNewPage() {
             <button type="submit" className="button button-primary" disabled={form.busy}>
               {form.busy ? t('tenantNew.busy') : t('tenantNew.submit')}
             </button>
-            <a className="button button-secondary" href={routeHref({ name: 'tenants' })}>
+            <RouteLink className="button button-secondary" to={{ name: 'tenants' }}>
               {t('common.cancel')}
-            </a>
+            </RouteLink>
           </div>
         </form>
       )}
