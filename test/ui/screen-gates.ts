@@ -24,8 +24,11 @@ export interface GateScreen {
 /** Open a screen in a locale, and wait until it shows its contents. */
 export async function openScreen(page: Page, screen: GateScreen, locale?: string): Promise<void> {
   await screen.mock(page);
-  const separator = screen.path.includes('?') ? '&' : '?';
-  await page.goto(locale ? `${screen.path}${separator}locale=${locale}` : screen.path);
+  /* The locale goes into the query, before a fragment (for example `/link#token=...`). */
+  const [path = '', fragment] = screen.path.split('#', 2);
+  const separator = path.includes('?') ? '&' : '?';
+  const withLocale = locale ? `${path}${separator}locale=${locale}` : path;
+  await page.goto(fragment === undefined ? withLocale : `${withLocale}#${fragment}`);
   await expect(page.locator('h1').first()).toBeVisible();
   await expect(page.locator('[role="status"]:has-text("loads")')).toHaveCount(0);
   if (screen.ready) {
