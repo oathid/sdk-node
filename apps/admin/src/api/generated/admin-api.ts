@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 68b4799971abea348c0f9b277f36d32556e01737)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit e5087283593bc7c042bf3fa90669647d5fcf7cab)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -105,6 +105,28 @@ export type TenantSettings = {
    * - `not_permitted`: the request changes the key driver.
    */
   modules?: Record<string, string>;
+  /**
+   * The configuration of the module of each slot of the interface catalog:
+   * the slot name to a JSON object. Each module gives a JSON Schema for its
+   * configuration. A missing configuration is an empty object. A module
+   * without a schema accepts only an empty object. The built-in modules have
+   * no configuration. A response gives each stored configuration.
+   *
+   * The configuration must not contain a secret value.
+   *
+   * OathID examines the configuration of a slot when the configuration or
+   * the module of the slot changes. Thus a change of the module of a slot
+   * can make a change of its configuration necessary. A merge patch with `null`
+   * for a slot removes its configuration. If the configuration is not
+   * correct, the response is `validation_failed` with a pointer that starts
+   * with `/settings/module_config/<slot>` and one of these codes:
+   *
+   * - `invalid`: the slot does not exist, the slot has no module, or the
+   *   configuration does not agree with the schema of the module. The
+   *   pointer gives the location in the configuration.
+   * - `not_found`: the binary has no module of the slot.
+   */
+  module_config?: Record<string, Record<string, unknown>>;
 };
 
 /** The hooks of the tenant. `api/openapi/hooks.yaml` gives the request and response bodies. */
@@ -149,6 +171,25 @@ export type Tenant = {
   issuer: string;
   ui_url: string;
   settings: TenantSettings;
+  /**
+   * Read only. Only the read of one tenant (`GET /tenants/{tenant_id}`) gives
+   * this member: the codes of the problems of the configuration of the tenant. The admin UI shows each code
+   * with the key `warning.<code>`.
+   *
+   * - `breached_passwords_missing`: a flow definition of the tenant has the
+   *   method `password`, and no bundle of the type `breached_passwords` is
+   *   loaded. Key `warning.breached_passwords_missing`: "Passwords are on, but
+   *   no list of breached passwords is loaded."
+   * - `migrate_credential_timing`: the tenant has the hook `migrate_credential`
+   *   and the tenant setting `sign_in_form` = `uniform`. The time of the hook call can
+   *   show that an identifier is not in the store. Key
+   *   `warning.migrate_credential_timing`: "The migrate_credential hook can
+   *   show that an account does not exist, because the sign-in form is
+   *   uniform."
+   *
+   * Other codes can occur in a subsequent release.
+   */
+  warnings?: Array<string>;
   created_at: string;
   updated_at: string;
 };
@@ -701,7 +742,10 @@ export type IdentitySchemaCreate = {
   name: string;
   /**
    * A JSON Schema (draft 2020-12) for the traits. A string property with
-   * `"x-oathid": {"identifier": "email"}` is an identifier.
+   * `"x-oathid": {"identifier": "email"}` is an identifier. The keyword
+   * `required` of the schema marks the necessary traits. The step `profile` of
+   * the Flow API shows an input for each necessary trait that the identity does
+   * not have.
    */
   schema: {
     [key: string]: unknown;
@@ -713,7 +757,10 @@ export type IdentitySchema = {
   name: string;
   /**
    * A JSON Schema (draft 2020-12) for the traits. A string property with
-   * `"x-oathid": {"identifier": "email"}` is an identifier.
+   * `"x-oathid": {"identifier": "email"}` is an identifier. The keyword
+   * `required` of the schema marks the necessary traits. The step `profile` of
+   * the Flow API shows an input for each necessary trait that the identity does
+   * not have.
    */
   schema: {
     [key: string]: unknown;
@@ -730,15 +777,37 @@ export type FlowDefinitionUpdate = {
   enabled: boolean;
   /**
    * The sign-in methods of the flow, in the sequence of the UI: `passkey`,
-   * `email_code`, `password` and `sms_code`. A tenant enables a method when it
-   * adds the method, thus `password` and `sms_code` are off by default. While
-   * the tenant setting `sms_countries` is empty, the method `sms_code` gets
-   * `400` with the problem `validation_failed`. For the `settings` flow: the
-   * credentials that a person can manage, `passkey`, `security_key`, `totp` and
-   * `recovery_code`. For the `recovery` flow: the recovery methods,
-   * `email_code` and `recovery_code`.
+   * `email_code`, `password`, `sms_code` and `magic_link`. A tenant enables a
+   * method when it adds the method, thus `password`, `sms_code` and
+   * `magic_link` are off by default. While the tenant setting `sms_countries` is
+   * empty, the method `sms_code` gets `400` with the problem
+   * `validation_failed`. For the method `sms_code`, the identity schema of
+   * the flow definition must also have a phone identifier trait. Else the
+   * response is `400` with the problem `validation_failed` and the pointer
+   * `/methods`. The method `magic_link` sends an email with a sign-in
+   * link and a code. For the `settings` flow: the credentials that a person can
+   * manage, `passkey`, `security_key`, `totp` and `recovery_code`. For the
+   * `recovery` flow: the recovery methods, `email_code` and `recovery_code`.
    */
-  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code" | "password" | "sms_code">;
+  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code" | "password" | "sms_code" | "magic_link">;
+  /**
+   * `sign_in` and `registration` only. When the step `profile` occurs. The
+   * keyword `required` of the identity schema marks the necessary traits.
+   *
+   * - `missing_traits`: after each sign-in and each registration, if the
+   *   identity does not have a necessary trait of the schema of the flow
+   *   definition.
+   * - `registration`: after a registration only.
+   *
+   * An upstream registration that does not give a necessary trait always gets
+   * the step. The step shows a trait of the type `string`, `number`, `integer`
+   * or `boolean`. It converts the text value of a `number` or `integer` trait
+   * to a number before the schema check. The schema of a `sign_in` or
+   * `registration` flow definition must not have a necessary trait of the type
+   * `object` or `array`. Else the response is `400` with the problem
+   * `validation_failed` and the pointer `/schema_id`.
+   */
+  profile_step?: "missing_traits" | "registration";
   /** `sign_in` only. If `true`, an unknown identifier starts a registration. */
   registration_enabled?: boolean;
   /** After a registration, `offer` adds the step `passkey_enroll`. */
@@ -750,15 +819,37 @@ export type FlowDefinition = {
   enabled: boolean;
   /**
    * The sign-in methods of the flow, in the sequence of the UI: `passkey`,
-   * `email_code`, `password` and `sms_code`. A tenant enables a method when it
-   * adds the method, thus `password` and `sms_code` are off by default. While
-   * the tenant setting `sms_countries` is empty, the method `sms_code` gets
-   * `400` with the problem `validation_failed`. For the `settings` flow: the
-   * credentials that a person can manage, `passkey`, `security_key`, `totp` and
-   * `recovery_code`. For the `recovery` flow: the recovery methods,
-   * `email_code` and `recovery_code`.
+   * `email_code`, `password`, `sms_code` and `magic_link`. A tenant enables a
+   * method when it adds the method, thus `password`, `sms_code` and
+   * `magic_link` are off by default. While the tenant setting `sms_countries` is
+   * empty, the method `sms_code` gets `400` with the problem
+   * `validation_failed`. For the method `sms_code`, the identity schema of
+   * the flow definition must also have a phone identifier trait. Else the
+   * response is `400` with the problem `validation_failed` and the pointer
+   * `/methods`. The method `magic_link` sends an email with a sign-in
+   * link and a code. For the `settings` flow: the credentials that a person can
+   * manage, `passkey`, `security_key`, `totp` and `recovery_code`. For the
+   * `recovery` flow: the recovery methods, `email_code` and `recovery_code`.
    */
-  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code" | "password" | "sms_code">;
+  methods: Array<"passkey" | "email_code" | "security_key" | "totp" | "recovery_code" | "password" | "sms_code" | "magic_link">;
+  /**
+   * `sign_in` and `registration` only. When the step `profile` occurs. The
+   * keyword `required` of the identity schema marks the necessary traits.
+   *
+   * - `missing_traits`: after each sign-in and each registration, if the
+   *   identity does not have a necessary trait of the schema of the flow
+   *   definition.
+   * - `registration`: after a registration only.
+   *
+   * An upstream registration that does not give a necessary trait always gets
+   * the step. The step shows a trait of the type `string`, `number`, `integer`
+   * or `boolean`. It converts the text value of a `number` or `integer` trait
+   * to a number before the schema check. The schema of a `sign_in` or
+   * `registration` flow definition must not have a necessary trait of the type
+   * `object` or `array`. Else the response is `400` with the problem
+   * `validation_failed` and the pointer `/schema_id`.
+   */
+  profile_step?: "missing_traits" | "registration";
   /** `sign_in` only. If `true`, an unknown identifier starts a registration. */
   registration_enabled?: boolean;
   /** After a registration, `offer` adds the step `passkey_enroll`. */
@@ -945,12 +1036,29 @@ export type ConnectionFields = {
   /** The name of the connection for the button "Continue with {name}". */
   name?: string;
   /**
-   * Each enabled connection occurs in the `sign_in` and `registration` flows of
-   * the tenant. No member of a flow definition selects connections. A disabled
-   * connection gives no `redirect` node, and its callback gives
-   * `error.connection_failed`.
+   * Each enabled connection with `button` = `true` occurs in the `sign_in` and
+   * `registration` flows of the tenant. No member of a flow definition selects
+   * connections. A disabled connection gives no `redirect` node, and its
+   * callback gives `error.connection_failed`.
    */
   enabled?: boolean;
+  /**
+   * If `true`, the step `identifier` of the Flow API has a `redirect` node for
+   * the connection. If `false`, only the email domains of `domains` go to the
+   * connection. A connection without a button and without a domain gets `400`
+   * with the problem `validation_failed` and the pointer `/button`.
+   */
+  button?: boolean;
+  /**
+   * Email domains. The Admin API stores each domain in lowercase, in the IDNA
+   * ASCII form. In the step `identifier` of the Flow API, an email address with
+   * one of these domains goes to this connection, for each method. OathID
+   * matches the domain exactly, without subdomains. A disabled connection
+   * routes no domain. A domain belongs to one connection of the tenant only: a
+   * domain of a different connection gets `409` with the problem `conflict`.
+   * Only the Admin API can add a domain.
+   */
+  domains?: Array<string>;
   /**
    * If `true`, an email address that the provider marks as verified becomes a
    * verified identifier. Else the address becomes an unverified identifier.
@@ -1025,12 +1133,29 @@ export type ConnectionCreate = {
   /** The name of the connection for the button "Continue with {name}". */
   name: string;
   /**
-   * Each enabled connection occurs in the `sign_in` and `registration` flows of
-   * the tenant. No member of a flow definition selects connections. A disabled
-   * connection gives no `redirect` node, and its callback gives
-   * `error.connection_failed`.
+   * Each enabled connection with `button` = `true` occurs in the `sign_in` and
+   * `registration` flows of the tenant. No member of a flow definition selects
+   * connections. A disabled connection gives no `redirect` node, and its
+   * callback gives `error.connection_failed`.
    */
   enabled: boolean;
+  /**
+   * If `true`, the step `identifier` of the Flow API has a `redirect` node for
+   * the connection. If `false`, only the email domains of `domains` go to the
+   * connection. A connection without a button and without a domain gets `400`
+   * with the problem `validation_failed` and the pointer `/button`.
+   */
+  button?: boolean;
+  /**
+   * Email domains. The Admin API stores each domain in lowercase, in the IDNA
+   * ASCII form. In the step `identifier` of the Flow API, an email address with
+   * one of these domains goes to this connection, for each method. OathID
+   * matches the domain exactly, without subdomains. A disabled connection
+   * routes no domain. A domain belongs to one connection of the tenant only: a
+   * domain of a different connection gets `409` with the problem `conflict`.
+   * Only the Admin API can add a domain.
+   */
+  domains?: Array<string>;
   /**
    * If `true`, an email address that the provider marks as verified becomes a
    * verified identifier. Else the address becomes an unverified identifier.
@@ -1083,12 +1208,29 @@ export type Connection = {
   /** The name of the connection for the button "Continue with {name}". */
   name: string;
   /**
-   * Each enabled connection occurs in the `sign_in` and `registration` flows of
-   * the tenant. No member of a flow definition selects connections. A disabled
-   * connection gives no `redirect` node, and its callback gives
-   * `error.connection_failed`.
+   * Each enabled connection with `button` = `true` occurs in the `sign_in` and
+   * `registration` flows of the tenant. No member of a flow definition selects
+   * connections. A disabled connection gives no `redirect` node, and its
+   * callback gives `error.connection_failed`.
    */
   enabled: boolean;
+  /**
+   * If `true`, the step `identifier` of the Flow API has a `redirect` node for
+   * the connection. If `false`, only the email domains of `domains` go to the
+   * connection. A connection without a button and without a domain gets `400`
+   * with the problem `validation_failed` and the pointer `/button`.
+   */
+  button: boolean;
+  /**
+   * Email domains. The Admin API stores each domain in lowercase, in the IDNA
+   * ASCII form. In the step `identifier` of the Flow API, an email address with
+   * one of these domains goes to this connection, for each method. OathID
+   * matches the domain exactly, without subdomains. A disabled connection
+   * routes no domain. A domain belongs to one connection of the tenant only: a
+   * domain of a different connection gets `409` with the problem `conflict`.
+   * Only the Admin API can add a domain.
+   */
+  domains: Array<string>;
   /**
    * If `true`, an email address that the provider marks as verified becomes a
    * verified identifier. Else the address becomes an unverified identifier.
@@ -1158,6 +1300,67 @@ export type ConnectionPreset = "google" | "apple" | "microsoft" | "facebook" | "
 
 export type ConnectionList = {
   data: Array<Connection>;
+  next_cursor: NextCursor;
+};
+
+/** A module of the binary. The item has no configuration value and no secret. */
+export type Module = {
+  /** The module ID. */
+  id: string;
+  /**
+   * The slot of the interface catalog that selects the module, for example
+   * `sms.provider`. `null` for a module without a slot, for example a social
+   * connector.
+   */
+  slot: string | null;
+  /** The display name of the module. */
+  name: string;
+  /** The interface ID of the module (the package, the Go interface and the version). */
+  interface: string;
+  /**
+   * `true` for the built-in module of a slot: a tenant without a value for the
+   * slot in `settings.modules` uses it.
+   */
+  built_in: boolean;
+  /**
+   * `false` if the deployment refuses the module, for example `sms.console`
+   * outside the `dev` role. The admin app then does not offer the module.
+   */
+  permitted: boolean;
+  /**
+   * The JSON Schema (draft 2020-12) of the configuration of the module, or
+   * `null` if the module has no configuration. A member that names a tenant
+   * secret has `"x-oathid-secret": true`. Its value is the name of a secret of
+   * `/tenants/{tenant_id}/secrets`, never a secret value.
+   */
+  config_schema: {
+    [key: string]: unknown;
+  } | null;
+};
+
+export type ModuleList = {
+  data: Array<Module>;
+  next_cursor: NextCursor;
+};
+
+export type TenantSecretWrite = {
+  /**
+   * The secret value, a maximum of 8 KiB. OathID encrypts it with the master key
+   * and never returns it.
+   */
+  value: string;
+};
+
+/** A secret of the tenant, without its value. */
+export type TenantSecret = {
+  name: string;
+  created_at: string;
+  /** The time of the last change of the value. */
+  updated_at: string;
+};
+
+export type TenantSecretList = {
+  data: Array<TenantSecret>;
   next_cursor: NextCursor;
 };
 
