@@ -1182,3 +1182,47 @@ input[type='checkbox'] {
     forced-color-adjust: none;
   }
 }
+
+/* Module configuration and tenant secrets (oathid/sdk-node#79). */
+.notice-warning {
+  margin: 1rem 0;
+  border-inline-start-width: 4px;
+}
+
+.notice-warning h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.notice-warning ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.notice-warning li + li {
+  margin-block-start: 0.25rem;
+}
+
+.module-slot > legend code {
+  font-size: 1rem;
+}
+
+.module-fixed {
+  margin: 0 0 0.25rem;
+}
+
+.module-fixed-label {
+  font-weight: 600;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (forced-colors: active) {
+  .notice {
+    border-color: CanvasText;
+  }
+}

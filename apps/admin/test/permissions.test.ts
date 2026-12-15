@@ -41,6 +41,9 @@ const ROUTES: Route[] = [
   { name: 'webhook-new', tenantId: TENANT },
   { name: 'webhook', tenantId: TENANT, webhookId: 'whk_1' },
   { name: 'not-found' },
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  { name: 'modules', tenantId: TENANT },
+  { name: 'secrets', tenantId: TENANT },
 ];
 
 /* The pages that each role can open: x-oathid-roles of admin.yaml, read by hand from the contract. */
@@ -50,11 +53,13 @@ const OPEN: Record<string, Route['name'][]> = {
     'sign-in', 'tenants', 'tenant', 'clients', 'client-new', 'client', 'identities', 'identity-new', 'identity', 'audit-events',
     'schemas', 'schema-new', 'schema', 'signing-keys',
     'themes', 'theme-new', 'theme', 'risk-policy', 'flow-definitions', 'flow-definition', 'webhooks', 'webhook-new', 'webhook', 'not-found',
+    'modules', 'secrets',
   ],
   support_agent: ['sign-in', 'tenants', 'identities', 'identity', 'audit-events', 'not-found'],
   auditor: [
     'sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'schemas', 'schema', 'signing-keys',
     'themes', 'theme', 'risk-policy', 'flow-definitions', 'flow-definition', 'webhooks', 'webhook', 'not-found',
+    'modules', 'secrets',
   ],
 };
 

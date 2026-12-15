@@ -31,7 +31,10 @@ export type Route =
   | { name: 'flow-definition'; tenantId: string; flowType: FlowType }
   | { name: 'webhooks'; tenantId: string }
   | { name: 'webhook-new'; tenantId: string }
-  | { name: 'webhook'; tenantId: string; webhookId: string };
+  | { name: 'webhook'; tenantId: string; webhookId: string }
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  | { name: 'modules'; tenantId: string }
+  | { name: 'secrets'; tenantId: string };
 
 export const DEFAULT_ROUTE: Route = { name: 'tenants' };
 
@@ -92,6 +95,9 @@ export function parseHash(hash: string): Route {
     if (c === 'new') return { name: 'webhook-new', tenantId: t };
     return { name: 'webhook', tenantId: t, webhookId: c };
   }
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  if (b === 'modules' && c === undefined) return { name: 'modules', tenantId: t };
+  if (b === 'secrets' && c === undefined) return { name: 'secrets', tenantId: t };
   return { name: 'not-found' };
 }
 
@@ -154,6 +160,11 @@ export function routeHref(route: Route): string {
       return `#/tenants/${e(route.tenantId)}/webhooks/new`;
     case 'webhook':
       return `#/tenants/${e(route.tenantId)}/webhooks/${e(route.webhookId)}`;
+    // Module configuration and tenant secrets (oathid/sdk-node#79).
+    case 'modules':
+      return `#/tenants/${e(route.tenantId)}/modules`;
+    case 'secrets':
+      return `#/tenants/${e(route.tenantId)}/secrets`;
   }
 }
 

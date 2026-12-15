@@ -37,6 +37,9 @@ import { ThemesPage } from './pages/ThemesPage';
 import { WebhookNewPage } from './pages/WebhookNewPage';
 import { WebhookPage } from './pages/WebhookPage';
 import { WebhooksPage } from './pages/WebhooksPage';
+// Module configuration and tenant secrets (oathid/sdk-node#79).
+import { ModulesPage } from './pages/ModulesPage';
+import { SecretsPage } from './pages/SecretsPage';
 
 
 function Page({ route }: { route: Route }) {
@@ -94,6 +97,11 @@ function Page({ route }: { route: Route }) {
       return <WebhookNewPage tenantId={route.tenantId} />;
     case 'webhook':
       return <WebhookPage tenantId={route.tenantId} webhookId={route.webhookId} />;
+    // Module configuration and tenant secrets (oathid/sdk-node#79).
+    case 'modules':
+      return <ModulesPage tenantId={route.tenantId} />;
+    case 'secrets':
+      return <SecretsPage tenantId={route.tenantId} />;
     default:
       return <NotFoundPage />;
   }

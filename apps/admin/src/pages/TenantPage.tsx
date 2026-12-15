@@ -4,8 +4,11 @@ import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properti
 import { formatValue, unknownFields } from '../format';
 import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
+// The warnings of the tenant (oathid/sdk-node#79).
+import { WarningsNotice } from '../components/TenantWarnings';
+import { tenantWarnings } from '../module-config';
 
-const KNOWN = ['id', 'slug', 'name', 'domain', 'issuer', 'ui_url', 'settings', 'created_at', 'updated_at'] as const;
+const KNOWN = ['id', 'slug', 'name', 'domain', 'issuer', 'ui_url', 'settings', 'created_at', 'updated_at', 'warnings'] as const;
 
 export function TenantPage({ tenantId }: { tenantId: string }) {
   const state = useLoad((signal) => api.getTenant(tenantId, signal), [tenantId]);
@@ -19,6 +22,7 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
       {tenant && (
         <>
           <p className="lead">{t('tenant.lead')}</p>
+          <WarningsNotice codes={tenantWarnings(tenant)} />
           <Properties
             items={[
               [t('col.id'), <code key="id">{tenant.id}</code>],
@@ -65,6 +69,13 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
               </li>
               <li>
                 <RouteLink to={{ name: 'webhooks', tenantId }}>{t('nav.webhooks')}</RouteLink>
+              </li>
+              {/* Module configuration and tenant secrets (oathid/sdk-node#79). */}
+              <li>
+                <RouteLink to={{ name: 'modules', tenantId }}>{t('nav.modules')}</RouteLink>
+              </li>
+              <li>
+                <RouteLink to={{ name: 'secrets', tenantId }}>{t('nav.secrets')}</RouteLink>
               </li>
             </ul>
           </section>

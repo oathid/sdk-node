@@ -63,7 +63,7 @@ interface PagedTableProps<T> {
   columns: Column<T>[];
   rowKey: (item: T, index: number) => string;
   /** The key group of the list texts, for example "tenants" for the keys "list.tenants.*". */
-  texts: 'tenants' | 'clients' | 'identities' | 'auditEvents' | 'schemas' | 'apiKeys' | 'themes' | 'webhooks';
+  texts: 'tenants' | 'clients' | 'identities' | 'auditEvents' | 'schemas' | 'apiKeys' | 'themes' | 'webhooks' | 'secrets';
   scrollable?: boolean;
 }
 

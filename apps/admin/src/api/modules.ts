@@ -1,0 +1,50 @@
+import { apiRequest, apiRequestTagged } from './client';
+import type { ListQuery, ListResponse, Module, Tenant, TenantPatch, TenantSecret, TenantSecretWrite } from './types';
+
+// The calls of the pages for the module configuration and the tenant secrets
+// (oathid/sdk-node#79). The read of the tenant gives the ETag, and the update sends it in
+// If-Match. The value of a secret goes to the server only: no response gives it.
+
+const seg = encodeURIComponent;
+
+/** The size of a page of the secret list. */
+const SECRET_PAGE = '200';
+
+/** The maximum count of pages of secrets that the select of a secret loads. */
+const MAX_SECRET_PAGES = 10;
+
+export const modulesApi = {
+  /** The modules of the binary. The list has no pages. */
+  listModules: (signal?: AbortSignal) => apiRequest<ListResponse<Module>>('/modules', { signal }),
+  getTenant: (tenantId: string, signal?: AbortSignal) => apiRequestTagged<Tenant>(`/tenants/${seg(tenantId)}`, { signal }),
+  // A JSON Merge Patch (RFC 7396): null removes a member.
+  updateTenant: (tenantId: string, patch: TenantPatch, etag: string | null) =>
+    apiRequestTagged<Tenant>(`/tenants/${seg(tenantId)}`, {
+      method: 'PATCH',
+      body: patch,
+      contentType: 'application/merge-patch+json',
+      ifMatch: etag,
+    }),
+
+  listSecrets: (tenantId: string, query: ListQuery, signal?: AbortSignal) =>
+    apiRequest<ListResponse<TenantSecret>>(`/tenants/${seg(tenantId)}/secrets`, { query, signal }),
+  putSecret: (tenantId: string, name: string, body: TenantSecretWrite) =>
+    apiRequest<TenantSecret>(`/tenants/${seg(tenantId)}/secrets/${seg(name)}`, { method: 'PUT', body }),
+  deleteSecret: (tenantId: string, name: string) =>
+    apiRequest<void>(`/tenants/${seg(tenantId)}/secrets/${seg(name)}`, { method: 'DELETE' }),
+};
+
+/** Load the names of all secrets of a tenant, page by page, for the select of a secret. */
+export async function listSecretNames(tenantId: string, signal?: AbortSignal): Promise<string[]> {
+  const names: string[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_SECRET_PAGES; page++) {
+    const result = await modulesApi.listSecrets(tenantId, { limit: SECRET_PAGE, cursor }, signal);
+    for (const secret of Array.isArray(result?.data) ? result.data : []) {
+      if (typeof secret?.name === 'string') names.push(secret.name);
+    }
+    if (!result?.next_cursor) break;
+    cursor = result.next_cursor;
+  }
+  return names;
+}

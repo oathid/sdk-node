@@ -21,6 +21,10 @@ export interface TenantSettings extends ApiObject {
   email_from?: string;
   webauthn?: { rp_id?: string; rp_name?: string; origins?: string[]; [extra: string]: unknown };
   hooks?: ApiObject;
+  /** The module of each slot (oathid/sdk-node#79). A response gives each slot that has a module. */
+  modules?: Record<string, string>;
+  /** The configuration of the module of each slot. A response gives each stored configuration, never null. */
+  module_config?: Record<string, Record<string, unknown> | null>;
 }
 
 export interface Tenant extends ApiObject {
@@ -31,6 +35,8 @@ export interface Tenant extends ApiObject {
   issuer: string;
   ui_url: string;
   settings: TenantSettings;
+  /** Read only. Only the read of one tenant gives the codes of the problems of its configuration. */
+  warnings?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -349,10 +355,15 @@ export type FlowMethod =
   | 'sms_code'
   | 'magic_link';
 
+/** When the step `profile` of the `sign_in` and `registration` flows occurs. */
+export type ProfileStep = 'missing_traits' | 'registration';
+
 /** The members of a flow definition that an update sends. An update replaces the definition (PUT). */
 export interface FlowDefinitionUpdate {
   enabled: boolean;
   methods: FlowMethod[];
+  /** `sign_in` and `registration` only. When the step `profile` occurs. */
+  profile_step?: ProfileStep;
   registration_enabled?: boolean;
   passkey_enrollment?: 'offer' | 'skip';
   schema_id?: string;
@@ -362,6 +373,7 @@ export interface FlowDefinition extends ApiObject {
   type: FlowType;
   enabled: boolean;
   methods: FlowMethod[];
+  profile_step?: ProfileStep;
   registration_enabled?: boolean;
   passkey_enrollment?: 'offer' | 'skip';
   schema_id?: string;
@@ -415,4 +427,49 @@ export interface WebhookWithSecret extends Webhook {
 
 export interface WebhookTestResult extends ApiObject {
   event_id: string;
+}
+
+// Module configuration and tenant secrets (oathid/sdk-node#79). The module catalog of the
+// binary gives the JSON Schema of the configuration of each module. A configuration refers
+// to a tenant secret by its name. No response gives the value of a secret.
+
+/** A module of the binary. The item has no configuration value and no secret. */
+export interface Module extends ApiObject {
+  id: string;
+  /** The slot of the interface catalog, or null for a module without a slot, for example a social connector. */
+  slot: string | null;
+  name: string;
+  /** The interface ID of the module, for example `sms.Sender/v1`. */
+  interface: string;
+  /** True for the module that a slot uses without a value in `settings.modules`. */
+  built_in: boolean;
+  /** False if the deployment refuses the module. The app does not offer it. */
+  permitted: boolean;
+  /** The JSON Schema (draft 2020-12) of the configuration, or null if the module has no configuration. */
+  config_schema: Record<string, unknown> | null;
+}
+
+/**
+ * The body of a tenant update: a JSON Merge Patch (RFC 7396). The modules page sends only the
+ * members `modules` and `module_config` of the settings. A null value of a slot in
+ * `module_config` removes the configuration of the slot.
+ */
+export interface TenantPatch {
+  settings?: {
+    modules?: Record<string, string>;
+    module_config?: Record<string, Record<string, unknown> | null>;
+  };
+}
+
+/** A secret of a tenant, without its value. */
+export interface TenantSecret extends ApiObject {
+  name: string;
+  created_at: string;
+  /** The time of the last change of the value. */
+  updated_at: string;
+}
+
+/** The body of a secret update. The value is write only. */
+export interface TenantSecretWrite {
+  value: string;
 }

@@ -32,6 +32,8 @@ import type {
   IdentitySchemaCreate,
   SigningKey,
 } from './types';
+// Module configuration and tenant secrets (oathid/sdk-node#79).
+import type { Module, TenantPatch, TenantSecret, TenantSecretWrite } from './types';
 
 /*
  * Contract checks. The type checker does these checks (`yarn typecheck`).
@@ -72,6 +74,11 @@ export const fromServer = {
   webhook: (v: AdminApi.Webhook): Webhook => v,
   webhookWithSecret: (v: AdminApi.WebhookWithSecret): WebhookWithSecret => v,
   webhookList: (v: AdminApi.WebhookList): ListResponse<Webhook> => v,
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  module: (v: AdminApi.Module): Module => v,
+  moduleList: (v: AdminApi.ModuleList): ListResponse<Module> => v,
+  tenantSecret: (v: AdminApi.TenantSecret): TenantSecret => v,
+  tenantSecretList: (v: AdminApi.TenantSecretList): ListResponse<TenantSecret> => v,
 };
 
 export const toServer = {
@@ -87,4 +94,8 @@ export const toServer = {
   flowDefinitionUpdate: (v: FlowDefinitionUpdate): AdminApi.FlowDefinitionUpdate => v,
   webhookCreate: (v: WebhookCreate): AdminApi.WebhookCreate => v,
   webhookUpdate: (v: WebhookUpdate): AdminApi.WebhookUpdate => v,
+  // Module configuration and tenant secrets (oathid/sdk-node#79). The modules page sends a
+  // JSON Merge Patch of the tenant with the members modules and module_config of the settings.
+  tenantPatch: (v: TenantPatch): AdminApi.TenantUpdate => v,
+  tenantSecretWrite: (v: TenantSecretWrite): AdminApi.TenantSecretWrite => v,
 };
