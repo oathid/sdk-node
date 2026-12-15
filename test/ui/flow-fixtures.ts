@@ -210,21 +210,25 @@ export function totpEnroll() {
   return { ...settingsTotpEnroll(), id: 'flw_totp', type: 'sign_in', csrf_token: 'Y3NyZi10b3Rw' };
 }
 
-/* The identifier step with two connections (Preview 3 contract: one redirect node for each connection). */
+/*
+ * The identifier step with two connections (Preview 3 contract): one redirect node for each
+ * connection, after the other nodes. The start URL has the issuer URL as its base:
+ * `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`.
+ */
 export function signInWithProviders(base = ACCOUNT_URL) {
   const identifier = signInIdentifier();
   const redirect = (provider: string, name: string) => ({
     type: 'redirect',
     name: 'connection',
     value: `con_${provider}`,
-    url: `${base}/upstream/${provider}?flow=flw_signin`,
+    url: `${base}/v1/flows/flw_signin/connections/con_${provider}`,
     provider,
     label: { key: 'button.connection', text: `Continue with ${name}`, context: { name } },
     messages: [],
   });
   return {
     ...identifier,
-    step: { ...identifier.step, nodes: [...identifier.step.nodes, redirect('google', 'Google'), redirect('github', 'GitHub')] },
+    step: { ...identifier.step, nodes: [...identifier.step.nodes, redirect('google', 'Google'), redirect('saml', 'Acme Corp')] },
   };
 }
 
@@ -699,4 +703,210 @@ export function logout(withClient = true) {
 /* The results of the logout flow: `signed_out` after "Sign out", `redirect` with `redirect_to` = `null` after "Cancel". */
 export function logoutCompleted(result: { type: 'signed_out' | 'redirect'; redirect_to: string | null }, withClient = true) {
   return { ...logout(withClient), state: 'completed', step: null, result };
+}
+
+/*
+ * The passwords and the SMS codes (Preview 3 contract, part A). The input `identifier` gets
+ * its input type, its label and its hint from the methods of the flow. The steps `password`
+ * and `password_create` have the hidden input `identifier` with `autocomplete` = `username`.
+ */
+
+export const PHONE_HINT = { key: 'hint.identifier_phone', text: 'Use the international format, for example +44 20 7946 0000.' };
+
+const IDENTIFIER_INPUTS = {
+  email: { input_type: 'email', label: { key: 'field.identifier', text: 'Email address' } },
+  tel: { input_type: 'tel', label: { key: 'field.identifier_phone', text: 'Phone number' }, hint: PHONE_HINT },
+  text: { input_type: 'text', label: { key: 'field.identifier_any', text: 'Email address or phone number' }, hint: PHONE_HINT },
+} as const;
+
+export type IdentifierInput = keyof typeof IDENTIFIER_INPUTS;
+
+const methodButtons = {
+  email_code: { type: 'button', name: 'method', value: 'email_code', label: { key: 'button.email_code', text: 'Email me a code' }, messages: [] },
+  password: { type: 'button', name: 'method', value: 'password', label: { key: 'button.password', text: 'Sign in with a password' }, messages: [] },
+  password_register: {
+    type: 'button',
+    name: 'method',
+    value: 'password',
+    label: { key: 'button.password_register', text: 'Register with a password' },
+    messages: [],
+  },
+  sms_code: { type: 'button', name: 'method', value: 'sms_code', label: { key: 'button.sms_code', text: 'Text me a code' }, messages: [] },
+} as const;
+
+export interface MethodsOptions {
+  /** The input type of the identifier. The default comes from the methods. */
+  input?: IdentifierInput;
+  /** The node messages of the identifier input. */
+  messages?: unknown[];
+  /** The flow type. The registration flow has the key `button.password_register`. */
+  type?: 'sign_in' | 'registration';
+}
+
+/** The identifier step with the buttons of the methods, in the sequence of the methods. */
+export function identifierWithMethods(methods: Array<'email_code' | 'password' | 'sms_code'>, options: MethodsOptions = {}) {
+  const email = methods.includes('email_code') || methods.includes('password');
+  const sms = methods.includes('sms_code');
+  const input = options.input ?? (email && sms ? 'text' : sms ? 'tel' : 'email');
+  const type = options.type ?? 'sign_in';
+  const autocomplete = type === 'sign_in' ? 'username webauthn' : { email: 'email', tel: 'tel', text: 'username' }[input];
+  const base = signInIdentifier();
+  return {
+    ...base,
+    id: type === 'sign_in' ? 'flw_signin' : 'flw_reg',
+    type,
+    return_to: `${ACCOUNT_URL}/signed-in`,
+    step: {
+      name: 'identifier',
+      nodes: [
+        { type: 'input', name: 'identifier', required: true, ...IDENTIFIER_INPUTS[input], attributes: { autocomplete }, messages: options.messages ?? [] },
+        ...methods.map((m) => (m === 'password' && type === 'registration' ? methodButtons.password_register : methodButtons[m])),
+      ],
+      messages: [],
+    },
+  };
+}
+
+/** The hidden input `identifier` of the steps `password` and `password_create`. */
+export function usernameInput(value = 'ada@example.com', input: IdentifierInput = 'email') {
+  return {
+    type: 'input',
+    name: 'identifier',
+    input_type: 'hidden',
+    required: false,
+    value,
+    label: IDENTIFIER_INPUTS[input].label,
+    attributes: { autocomplete: 'username' },
+    messages: [],
+  };
+}
+
+function flowOf(id: string, type: string, step: unknown) {
+  return {
+    id,
+    type,
+    mode: 'browser',
+    state: 'active',
+    locale: 'en',
+    csrf_token: 'Y3NyZi1wYXNzd29yZA',
+    client_id: 'cli_sample',
+    return_to: `${ACCOUNT_URL}/signed-in`,
+    step,
+    result: null,
+  };
+}
+
+/** The step `password` of a flow: the username field, the password field, "Sign in" and "Use a different method". */
+export function passwordStep(options: { id?: string; type?: string; messages?: unknown[]; username?: string } = {}) {
+  return flowOf(options.id ?? 'flw_signin', options.type ?? 'sign_in', {
+    name: 'password',
+    nodes: [
+      usernameInput(options.username ?? 'ada@example.com'),
+      {
+        type: 'input',
+        name: 'password',
+        input_type: 'password',
+        required: true,
+        label: { key: 'field.password', text: 'Password' },
+        attributes: { autocomplete: 'current-password' },
+        messages: [],
+      },
+      { type: 'button', name: 'action', value: 'submit', label: { key: 'button.sign_in', text: 'Sign in' }, messages: [] },
+      { type: 'button', name: 'action', value: 'back', label: { key: 'button.use_other_method', text: 'Use a different method' }, messages: [] },
+    ],
+    messages: options.messages ?? [],
+  });
+}
+
+export const PASSWORD_LENGTH = { min: 15, max: 128 };
+
+export const PASSWORD_ERRORS = {
+  length: { key: 'error.password_length', text: 'Use 15 to 128 characters.', type: 'error', context: PASSWORD_LENGTH },
+  breached: {
+    key: 'error.password_breached',
+    text: 'This password is in a list of breached passwords. Use a different password.',
+    type: 'error',
+  },
+  identifier: { key: 'error.password_identifier', text: 'Do not use your email address or phone number in the password.', type: 'error' },
+} as const;
+
+/**
+ * The step `password_create`: the username field, the new password with the length and the
+ * hint, and "Continue". The recovery flow adds "Not now", the settings flow adds "Cancel".
+ */
+export function passwordCreate(options: { id?: string; type?: string; errors?: unknown[] } = {}) {
+  const type = options.type ?? 'sign_in';
+  const extra =
+    type === 'recovery'
+      ? [{ type: 'button', name: 'action', value: 'skip', label: { key: 'button.skip', text: 'Not now' }, messages: [] }]
+      : type === 'settings'
+        ? [{ type: 'button', name: 'action', value: 'cancel', label: { key: 'button.cancel', text: 'Cancel' }, messages: [] }]
+        : [];
+  return flowOf(options.id ?? 'flw_signin', type, {
+    name: 'password_create',
+    nodes: [
+      usernameInput(),
+      {
+        type: 'input',
+        name: 'password',
+        input_type: 'password',
+        required: true,
+        label: { key: 'field.new_password', text: 'New password' },
+        hint: { key: 'hint.password_length', text: 'Use 15 to 128 characters.', context: PASSWORD_LENGTH },
+        attributes: { autocomplete: 'new-password', minlength: '15', maxlength: '128' },
+        messages: options.errors ?? [],
+      },
+      { type: 'button', name: 'action', value: 'submit', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
+      ...extra,
+    ],
+    messages: [],
+  });
+}
+
+/** The step `code` after "Text me a code": the masked phone number and the code field. */
+export function smsCode(withError = false) {
+  return flowOf('flw_signin', 'sign_in', {
+    name: 'code',
+    nodes: [
+      {
+        type: 'text',
+        name: 'code_sent',
+        text: { key: 'info.code_sent', text: 'We sent a code to +44 •••••••• 00.', type: 'info', context: { address: '+44 •••••••• 00' } },
+      },
+      {
+        type: 'input',
+        name: 'code',
+        input_type: 'code',
+        required: true,
+        label: { key: 'field.code', text: 'Code' },
+        attributes: { autocomplete: 'one-time-code', inputmode: 'numeric', maxlength: '6' },
+        messages: withError ? [{ key: 'error.code_invalid', text: 'The code is not correct.', type: 'error' }] : [],
+      },
+      { type: 'button', name: 'action', value: 'resend', label: { key: 'button.resend', text: 'Send a new code' }, messages: [] },
+    ],
+    messages: [],
+  });
+}
+
+/** The step `step_up` of a step_up flow that also offers the password (record 0032, item 51). */
+export function stepUpWithPassword() {
+  const flow = stepUp();
+  const nodes = flow.step.nodes;
+  const cancel = nodes.at(-1)!;
+  return {
+    ...flow,
+    step: {
+      ...flow.step,
+      nodes: [
+        ...nodes.slice(0, -1),
+        { type: 'button', name: 'method', value: 'password', group: 'password', label: { key: 'button.password', text: 'Sign in with a password' }, messages: [] },
+        cancel,
+      ],
+    },
+  };
+}
+
+/** A completed flow of the type, with a session and the return URL. */
+export function completedFlow(id: string, type: string, redirectTo: string | null = null) {
+  return { id, type, state: 'completed', client_id: 'cli_sample', step: null, result: { type: 'session', redirect_to: redirectTo } };
 }

@@ -2,7 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'lit';
 import { FlowClient, type Flow, type Step } from '@oathid/flow';
 import '../src/index';
-import { createTranslator, renderNodes, safeImageSrc, safeLinkUrl, type OathIDFlowElement, type RenderContext } from '../src/index';
+import {
+  collectValues,
+  createTranslator,
+  DEFAULT_TEXTS,
+  renderNodes,
+  safeImageSrc,
+  safeLinkUrl,
+  type OathIDFlowElement,
+  type RenderContext,
+} from '../src/index';
 
 /* A 1x1 PNG image. */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -71,6 +80,8 @@ describe('safe sources and links', () => {
     expect(safeLinkUrl('javascript:alert(1)')).toBeUndefined();
     expect(safeLinkUrl('ftp://example.com/')).toBeUndefined();
     expect(safeLinkUrl('https://login.example.com/x')).toBe('https://login.example.com/x');
+    expect(safeLinkUrl('http://[::1]:8000/x')).toBe('http://[::1]:8000/x');
+    expect(safeLinkUrl('http://[::2]:8000/x')).toBeUndefined();
   });
 });
 
@@ -138,38 +149,153 @@ describe('image node', () => {
   });
 });
 
+/* The provider values of the contract, with a connection name for each. */
+const PROVIDERS: Array<[string, string]> = [
+  ['google', 'Google'],
+  ['apple', 'Apple'],
+  ['microsoft', 'Microsoft'],
+  ['facebook', 'Facebook'],
+  ['github', 'GitHub'],
+  ['oidc', 'Acme ID'],
+  ['oauth2', 'Example OAuth'],
+  ['saml', 'Acme Corp'],
+];
+
+const identifierInput = {
+  type: 'input',
+  name: 'identifier',
+  input_type: 'email',
+  required: true,
+  label: { key: 'field.identifier', text: 'Email address' },
+  messages: [],
+};
+const emailCodeButton = { type: 'button', name: 'method', value: 'email_code', label: { key: 'button.email_code', text: 'Email me a code' } };
+
 describe('redirect node', () => {
-  it('renders a link to the provider with the name of the provider', () => {
+  it('renders a link to the start URL with the name of the connection', () => {
     const link = renderStep([redirectNode()]).querySelector('a')!;
     expect(link.getAttribute('href')).toBe('https://login.example.com/t/dev/v1/flows/flw_1/connections/con_google');
     expect(link.textContent!.trim()).toBe('Continue with Google');
     expect(link.dataset.provider).toBe('google');
+    expect(link.dataset.connection).toBe('con_google');
   });
 
-  it('puts the provider name into a translated text', () => {
+  it('opens the URL in the same window', () => {
+    const link = renderStep([redirectNode()]).querySelector('a')!;
+    expect(link.hasAttribute('target')).toBe(false);
+    expect(link.hasAttribute('download')).toBe(false);
+  });
+
+  it.each(PROVIDERS)('renders the provider %s with the name of its connection', (provider, name) => {
+    const node = redirectNode({
+      value: `con_${provider}`,
+      provider,
+      label: { key: 'button.connection', text: `Continue with ${name}`, context: { name } },
+    });
+    const link = renderStep([node]).querySelector('a')!;
+    expect(link.textContent!.trim()).toBe(`Continue with ${name}`);
+    expect(link.dataset.provider).toBe(provider);
+    expect(link.dataset.connection).toBe(`con_${provider}`);
+  });
+
+  it('renders a provider that it does not know, with no icon and with the label', () => {
+    const node = redirectNode({ provider: 'linkedin', label: { key: 'button.connection', text: 'Continue with LinkedIn', context: { name: 'LinkedIn' } } });
+    const link = renderStep([node]).querySelector('a')!;
+    expect(link.textContent!.trim()).toBe('Continue with LinkedIn');
+    expect(link.dataset.provider).toBe('linkedin');
+    expect(link.querySelector('img, svg')).toBeNull();
+  });
+
+  it('puts the name of the connection into a translated text', () => {
     const t = createTranslator({ lang: 'de', translations: { de: { 'button.connection': 'Weiter mit {name}' } } });
     const link = renderStep([redirectNode()], ctx({ t })).querySelector('a')!;
     expect(link.textContent!.trim()).toBe('Weiter mit Google');
   });
 
-  it('uses the default text with the provider if the label is missing', () => {
-    const link = renderStep([redirectNode({ label: undefined })]).querySelector('a')!;
-    expect(link.textContent!.trim()).toBe('Continue with google');
+  it('has the English default text of the key button.connection, and not the key of release 0.3.0', () => {
+    expect(DEFAULT_TEXTS['button.connection']).toBe('Continue with {name}');
+    expect(DEFAULT_TEXTS['button.redirect']).toBeUndefined();
+    const link = renderStep([redirectNode({ label: { key: 'button.connection', context: { name: 'Acme Corp' } } })]).querySelector('a')!;
+    expect(link.textContent!.trim()).toBe('Continue with Acme Corp');
   });
 
-  it('shows nothing if the URL is not safe', () => {
-    expect(renderStep([redirectNode({ url: 'javascript:alert(1)' })]).querySelector('a')).toBeNull();
-    expect(renderStep([redirectNode({ url: 'http://evil.example.com/' })]).querySelector('a')).toBeNull();
+  it('uses the name of a provider preset if the label is missing', () => {
+    for (const [provider, name] of PROVIDERS.slice(0, 5)) {
+      const link = renderStep([redirectNode({ provider, label: undefined })]).querySelector('a')!;
+      expect(link.textContent!.trim(), provider).toBe(`Continue with ${name}`);
+    }
+  });
+
+  it('puts the name of a preset into a translation if the label has no name', () => {
+    const t = createTranslator({ lang: 'de', translations: { de: { 'button.connection': 'Weiter mit {name}' } } });
+    const label = { key: 'button.connection', text: 'Continue with Google' };
+    const link = renderStep([redirectNode({ label })], ctx({ t })).querySelector('a')!;
+    expect(link.textContent!.trim()).toBe('Weiter mit Google');
+  });
+
+  it('shows the server text, and not a placeholder, if the label has no name and the provider is not a preset', () => {
+    const t = createTranslator({ lang: 'de', translations: { de: { 'button.connection': 'Weiter mit {name}' } } });
+    const label = { key: 'button.connection', text: 'Continue with Acme Corp' };
+    const link = renderStep([redirectNode({ provider: 'saml', label })], ctx({ t })).querySelector('a')!;
+    expect(link.textContent!.trim()).toBe('Continue with Acme Corp');
+    const noText = renderStep([redirectNode({ provider: 'saml', label: { key: 'button.connection' } })], ctx({ t })).querySelector('a')!;
+    expect(noText.textContent!.trim()).toBe('Continue with single sign-on');
+  });
+
+  it('uses a default text if the label is missing and the provider is not a preset', () => {
+    for (const provider of ['oidc', 'oauth2', 'saml', 'linkedin', 'constructor', '']) {
+      const link = renderStep([redirectNode({ provider, label: undefined })]).querySelector('a')!;
+      expect(link.textContent!.trim(), provider).toBe('Continue with single sign-on');
+    }
+  });
+
+  it('accepts an https URL, and an http URL on localhost, 127.0.0.1 and [::1] only', () => {
+    const accepted = [
+      'https://login.example.com/v1/flows/flw_1/connections/con_1',
+      'http://localhost:8000/v1/flows/flw_1/connections/con_1',
+      'http://127.0.0.1:8000/v1/flows/flw_1/connections/con_1',
+      'http://[::1]:8000/v1/flows/flw_1/connections/con_1',
+    ];
+    for (const url of accepted) {
+      expect(renderStep([redirectNode({ url })]).querySelector('a')?.getAttribute('href'), url).toBe(url);
+    }
+  });
+
+  it('shows no link if the URL is not safe', () => {
+    const refused = [
+      'javascript:alert(1)',
+      'data:text/html;base64,PGgxPg==',
+      'http://evil.example.com/v1/flows/flw_1/connections/con_1',
+      'http://localhost.evil.example.com/x',
+      'http://127.0.0.2/x',
+      'ftp://login.example.com/x',
+      '//login.example.com/x',
+      '/v1/flows/flw_1/connections/con_1',
+      '',
+      42,
+      undefined,
+    ];
+    for (const url of refused) {
+      const root = renderStep([redirectNode({ url })]);
+      expect(root.querySelector('a'), String(url)).toBeNull();
+      expect(root.textContent!.trim(), String(url)).toBe('');
+    }
   });
 
   it('is not a submit control, thus it does not change the primary button of the step', () => {
-    const root = renderStep([
-      redirectNode(),
-      { type: 'input', name: 'identifier', input_type: 'email', required: true, label: { key: 'field.identifier', text: 'Email address' }, messages: [] },
-      { type: 'button', name: 'method', value: 'email_code', label: { key: 'button.email_code', text: 'Email me a code' } },
-    ]);
+    const root = renderStep([redirectNode(), identifierInput, emailCodeButton]);
     expect(root.querySelector('a')!.className).toContain('oathid-button-secondary');
     expect(root.querySelector('button')!.className).toContain('oathid-button-primary');
+  });
+
+  it('is not a value of the submit', () => {
+    const step = { name: 'identifier', nodes: [identifierInput, emailCodeButton, redirectNode(), redirectNode({ value: 'con_saml', provider: 'saml' })], messages: [] } as Step;
+    const form = document.createElement('form');
+    document.body.append(form);
+    render(renderNodes(step, ctx()), form);
+    form.querySelector<HTMLInputElement>('input[name="identifier"]')!.value = 'ada@example.com';
+    const submitter = form.querySelector<HTMLButtonElement>('button[name="method"]')!;
+    expect(collectValues(step, form, submitter)).toEqual({ identifier: 'ada@example.com', method: 'email_code' });
   });
 });
 

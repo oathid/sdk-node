@@ -10,6 +10,51 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-15
+
+### Added
+
+- The sign-in screens show the passwords and the SMS codes of Preview 3. The identifier
+  field is an email address field, a phone number field or a field for the two, as the
+  server sends it. The step `password` shows the identifier as a read-only username field
+  and a password field with a control that shows the password. It also has a link to the
+  account recovery. The step `password_create` shows the length of a new password as a
+  hint. A submit hides a shown password again.
+- An input node with a `hint` shows the hint below its label. The field refers to the hint
+  and to its errors with `aria-describedby`.
+- The account page shows the section of the password, with the buttons that set, change
+  and remove a password.
+
+## [0.17.0] - 2026-12-15
+
+### Changed
+
+- `@oathid/elements` shows the `redirect` node of the Preview 3 contract. The link text is
+  the label `button.connection` ("Continue with {name}") with the name of the connection.
+  The key `button.connection` replaces the key `button.redirect` of release 0.3.0. Move a
+  translation or a theme override of `button.redirect` to `button.connection`, and use the
+  placeholder `{name}`.
+- The link of a `redirect` node opens its URL in the same window. It has the attributes
+  `data-provider` and `data-connection`, for the icon of a theme. The renderer shows no
+  brand logos. A node without a label gets the name of a provider preset, else the new
+  text `button.connection_default` ("Continue with single sign-on").
+- The renderer accepts an `http` URL on `[::1]` for development, in addition to
+  `localhost` and `127.0.0.1`. This rule applies to the `redirect` and `image` nodes and
+  to the legal links of a theme.
+
+## [0.16.0] - 2026-12-15
+
+### Added
+
+- `@oathid/flow` has the types of part B of the Preview 3 contract. The generated types
+  (`FlowApi`) have the steps `connection`, `connection_return`, `profile` and
+  `link_connection`, the group `connection` of the step `settings` and the method
+  `magic_link`. They also have the types of `POST /v1/links` (`LinkRequest`, `LinkPreview`
+  and `LinkResult`), and the members `client_id` and `return_to` of `Problem`. The
+  `redirect` node also occurs in native mode, and the text of `RedirectNode` tells this.
+- The admin app accepts the flow method `magic_link` of the Preview 3 contract. The flow
+  definition page shows its name if a flow definition has it.
+
 ## [0.15.0] - 2026-12-15
 
 ### Added
@@ -262,7 +307,10 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/oathid/sdk-node/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/oathid/sdk-node/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/oathid/sdk-node/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/oathid/sdk-node/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/oathid/sdk-node/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/oathid/sdk-node/compare/v0.13.0...v0.13.1

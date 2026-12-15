@@ -91,6 +91,9 @@ const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 /* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
 const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
 
+/* The step of the password of a known identifier. It shows the link "Forgot your password?". */
+const PASSWORD_STEP = 'password';
+
 /* The flow types that only the server starts. The end session endpoint starts a `logout` flow. */
 const SERVER_STARTED_FLOWS = new Set(['logout']);
 
@@ -139,7 +142,8 @@ export function safeRedirect(url: string | null | undefined, base?: string): str
  *
  * Attributes: `flow` (the flow ID), `flow-type`, `base-url`, `client-id`, `return-to`,
  * `auto-start` (start a flow if `flow` is empty), `no-redirect`, `no-theme` and
- * `recovery-href` (the link to the account recovery of a `sign_in` flow).
+ * `recovery-href` (the link to the account recovery of a `sign_in` flow, and of the
+ * `password` step in each flow).
  *
  * Events: `oathid-flow-start` and `oathid-flow-change` (a new flow ID), `oathid-step`
  * (a new step), and `oathid-complete` (the flow has a result; cancel the event to stop the redirect).
@@ -166,6 +170,7 @@ export class OathIDFlowElement extends LitElement {
     banner: { state: true },
     notice: { state: true },
     messageGroup: { state: true },
+    revealed: { state: true },
   };
 
   flowId = '';
@@ -195,8 +200,9 @@ export class OathIDFlowElement extends LitElement {
   logoAlt = '';
   /**
    * The link to the account recovery, for example `/recovery`. A `sign_in` flow shows it as
-   * a next action. The link gets the client, the return URL and the locale of the flow.
-   * Without this attribute, the screen shows no link to the recovery.
+   * a next action. The `password` step of each flow shows it as "Forgot your password?".
+   * The link gets the client, the return URL and the locale of the flow. Without this
+   * attribute, the screen shows no link to the recovery.
    */
   recoveryHref = '';
   theme: Theme | null = null;
@@ -211,6 +217,11 @@ export class OathIDFlowElement extends LitElement {
    * step and the error banner. An empty string is the block of the nodes without a group.
    */
   protected messageGroup: string | undefined;
+  /**
+   * The IDs of the password fields that show their value. A new step hides each password.
+   * The component keeps no password: the value stays in the field only.
+   */
+  protected revealed: ReadonlySet<string> = new Set();
   /** The group of the submit in progress. */
   protected submitGroup: string | undefined;
   /** The section (`data-section`) that gets the focus after the next render. */
@@ -454,6 +465,7 @@ export class OathIDFlowElement extends LitElement {
     const key = `${flow.id}:${flow.step.name}`;
     if (key !== this.lastStepKey) {
       this.lastStepKey = key;
+      this.revealed = new Set();
       this.focusAfterRender = 'step';
       this.emit('oathid-step', { flow });
     } else if (group !== undefined && stepBlocks(flow.step).some((b) => b.group === group) && stepGroups(flow.step).length) {
@@ -628,12 +640,29 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
+  /*
+   * Hide each password of the form before a submit. A password manager then sees a password
+   * field, and a failed submit does not show the password.
+   */
+  private hidePasswords(form: HTMLFormElement): void {
+    if (!this.revealed.size) {
+      return;
+    }
+    for (const input of Array.from(form.querySelectorAll<HTMLInputElement>('input'))) {
+      if (this.revealed.has(input.id)) {
+        input.type = 'password';
+      }
+    }
+    this.revealed = new Set();
+  }
+
   private onSubmit(event: SubmitEvent): void {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     if (!this.flow?.step || this.busy) {
       return;
     }
+    this.hidePasswords(form);
     void this.submitValues(collectValues(this.flow.step, form, event.submitter));
   }
 
@@ -643,6 +672,7 @@ export class OathIDFlowElement extends LitElement {
     if (!this.flow?.step || this.busy) {
       return;
     }
+    this.hidePasswords(form);
     void this.submitValues(collectValues(this.flow.step, form, event.submitter, group), group);
   }
 
@@ -668,6 +698,15 @@ export class OathIDFlowElement extends LitElement {
       this.passkeyBusy = false;
       this.requestUpdate();
     }
+  }
+
+  /** Show or hide the value of a password field. The control keeps the focus. */
+  protected toggleReveal(id: string): void {
+    const next = new Set(this.revealed);
+    if (!next.delete(id)) {
+      next.add(id);
+    }
+    this.revealed = next;
   }
 
   /** Copy a text to the clipboard, and announce the result in the live region. */
@@ -788,9 +827,18 @@ export class OathIDFlowElement extends LitElement {
    * recovery, and only if the `recovery-href` attribute is set.
    */
   protected recoveryTarget(): string | undefined {
+    return (this.flow?.type ?? this.flowType) === 'sign_in' ? this.recoveryUrl() : undefined;
+  }
+
+  /**
+   * The link to the account recovery for each flow type, or undefined. The `password` step
+   * shows it as "Forgot your password?", also in a `step_up` or `settings` flow. The link
+   * must have the `recovery-href` attribute and a client.
+   */
+  protected recoveryUrl(): string | undefined {
     /* The recovery needs a client: without it, the recovery screen cannot start a flow. */
     const clientId = this.knownClientId();
-    if (!this.recoveryHref || !clientId || (this.flow?.type ?? this.flowType) !== 'sign_in') {
+    if (!this.recoveryHref || !clientId) {
       return undefined;
     }
     /* The server is the authority for the locale. Only a test locale of the page stays. */
@@ -1000,6 +1048,8 @@ export class OathIDFlowElement extends LitElement {
       passkeySupported: this.passkeySupported,
       onPasskey: (node) => void this.onPasskey(node),
       onCopy: (text) => void this.copyText(text),
+      revealed: this.revealed,
+      onReveal: (id) => this.toggleReveal(id),
     };
   }
 
@@ -1020,9 +1070,23 @@ export class OathIDFlowElement extends LitElement {
     `;
   }
 
-  /* The recovery link below the form of a step. A banner with the recovery or a step after the sign-in has none. */
+  /*
+   * The recovery link below the form of a step. A banner with the recovery or a step after the sign-in has none.
+   * The `password` step has the link "Forgot your password?" in place of the general link.
+   */
   private renderStepRecovery(step: Step): TemplateResult | typeof nothing {
-    return this.banner?.recovery || SIGNED_IN_STEPS.has(step.name) ? nothing : this.renderRecoveryLink('text');
+    if (this.banner?.recovery) {
+      return nothing;
+    }
+    if (step.name === PASSWORD_STEP) {
+      const target = this.recoveryUrl();
+      return target
+        ? html`<p class="oathid-alt-action">
+            <a data-action="forgot_password" href=${target}>${this.t('link.forgot_password')}</a>
+          </p>`
+        : nothing;
+    }
+    return SIGNED_IN_STEPS.has(step.name) ? nothing : this.renderRecoveryLink('text');
   }
 
   /** Render the blocks of a step with groups, each with its own form. */
