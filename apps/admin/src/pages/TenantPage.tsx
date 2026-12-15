@@ -26,9 +26,9 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
           <Properties
             items={[
               [t('col.id'), <code key="id">{tenant.id}</code>],
-              [t('col.name'), <Data key="name">{formatValue(tenant.name)}</Data>],
-              [t('col.slug'), <Data key="slug">{formatValue(tenant.slug)}</Data>],
-              [t('col.domain'), <Data key="domain">{formatValue(tenant.domain)}</Data>],
+              [t('col.name'), <Data key="name" className="break">{formatValue(tenant.name)}</Data>],
+              [t('col.slug'), <Data key="slug" className="break">{formatValue(tenant.slug)}</Data>],
+              [t('col.domain'), <Data key="domain" className="break">{formatValue(tenant.domain)}</Data>],
               [t('col.issuer'), <Data key="issuer" className="break">{formatValue(tenant.issuer)}</Data>],
               [t('col.uiUrl'), <Data key="ui" className="break">{formatValue(tenant.ui_url)}</Data>],
               [t('col.created'), <Time key="created" value={tenant.created_at} />],

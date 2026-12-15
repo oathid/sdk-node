@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pressTab, tabTo } from '../support/account-ui';
 import { admin } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
@@ -56,6 +56,19 @@ async function openAdmin(page: Page, path: string): Promise<void> {
 /** Waits until the page has no loading text. */
 async function settled(page: Page): Promise<void> {
   await expect(page.locator('main p.status:not(:empty)')).toHaveCount(0);
+}
+
+/**
+ * Pushes Shift+Tab until the element has the focus: the focus goes back to an earlier control.
+ * After the last control, Firefox moves the focus to the browser, thus Tab does not come back.
+ */
+async function shiftTabTo(page: Page, target: Locator, max = MANY_TABS): Promise<void> {
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press(process.platform === 'darwin' && webkit ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  }
+  await expect(target).toBeFocused();
 }
 
 /** Tells if the page holds the value: in the document, in a field, in the storage or in the URL. */
@@ -182,8 +195,8 @@ test('a person sets, changes and deletes a secret with the keyboard only, and th
   await expect(page.getByRole('status').filter({ hasText: `The secret ${name} is set.` })).toBeVisible();
   expect(await pageHolds(page, changed), 'the page holds the new value of the secret').toBe(false);
 
-  // The delete, after a confirmation.
-  await tabTo(page, page.getByRole('button', { name: `Delete ${name}` }), MANY_TABS);
+  // The delete, after a confirmation. The list is above the form, thus the focus goes back.
+  await shiftTabTo(page, page.getByRole('button', { name: `Delete ${name}` }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Delete this secret?')).toBeFocused();
   expect(await axeViolations(page), 'WCAG 2.2 AA violations with the confirmation').toEqual([]);
