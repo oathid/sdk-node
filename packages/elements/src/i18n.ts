@@ -93,6 +93,15 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'link.forgot_password': 'Forgot your password?',
   'button.password_show': 'Show the password',
   'title.account.password': 'Password',
+  /*
+   * The linked accounts of the account page (Flow API, Preview 3, the group `connection` of
+   * the step `settings`). The context has `name`, the name of the connection.
+   * `title.account.connection` is a heading that only the UI shows.
+   */
+  'button.connection_link': 'Link {name}',
+  'success.connection_linked': '{name} is linked.',
+  'error.connection_linked_other': 'This {name} account belongs to a different account.',
+  'title.account.connection': 'Linked accounts',
   /* The label keys of the logout flow (Flow API, Preview 2). */
   'info.logout_request': 'Do you want to sign out?',
   'info.logout_client': '{client_name} asks to sign you out.',
