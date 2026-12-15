@@ -15,6 +15,7 @@ import {
   type TextNode,
   type UnknownNode,
 } from '@oathid/flow';
+import { withCredentialDates } from './credential-dates';
 import { OathIDFlowElement } from './flow-element';
 import { DEFAULT_TEXTS, isTestLocale } from './i18n';
 import { isKnownNode, nodeGroup, stepBlocks, stepGroups, type StepBlock } from './render';
@@ -59,9 +60,6 @@ const CONNECTION_GROUP = 'connection';
  * browser back to the account page, thus the page reads the flow again with these messages.
  */
 const CONNECTION_RESULTS = new Set(['success.connection_linked', 'error.connection_linked_other', 'error.connection_failed']);
-
-/* A time of the server in the RFC 3339 format, for example `2026-12-01T08:00:00Z`. */
-const RFC3339_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i;
 
 /* Save a file through a temporary download link. */
 function saveFile(host: HTMLElement, data: Blob, filename: string): void {
@@ -1008,29 +1006,6 @@ function isConnectionReturn(step: Step): boolean {
     (step.messages ?? []).some((m) => CONNECTION_RESULTS.has(m.key)) &&
     step.nodes.some((node) => isKnownNode(node) && nodeGroup(node) === CONNECTION_GROUP)
   );
-}
-
-/**
- * Put a date for the locale into the text of each credential (key `info.credential`) of a
- * step. The server gives `created_at` in the context as an RFC 3339 time, and the English
- * text of the label contains that time. The function puts `format(created_at)` into the
- * context, and the default text with its placeholders into the label. Thus the translator
- * puts the formatted date into the text of each language. A label with a `created_at`
- * value that is not an RFC 3339 time stays unchanged.
- */
-export function withCredentialDates(step: Step, format: (iso: string) => string): Step {
-  let changed = false;
-  const nodes = step.nodes.map((node): FlowNode | UnknownNode => {
-    const text = node.type === 'text' ? (node as TextNode).text : undefined;
-    const created = text?.context?.created_at;
-    if (!text || text.key !== 'info.credential' || typeof created !== 'string' || !RFC3339_TIME.test(created)) {
-      return node;
-    }
-    changed = true;
-    const label = { ...text, text: DEFAULT_TEXTS['info.credential']!, context: { ...text.context, created_at: format(created) } };
-    return { ...(node as TextNode), text: label };
-  });
-  return changed ? { ...step, nodes } : step;
 }
 
 /* A remove or revoke button of a list item is a secondary action, if the server gives no variant. */

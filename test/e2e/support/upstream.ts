@@ -44,10 +44,16 @@ interface UpstreamFlow {
 
 /** Gives the upstream tenant. The first run makes it. The tenants of the Admin API stay. */
 async function upstreamTenant(): Promise<Tenant> {
-  const list = await admin<{ data: Tenant[] }>('/tenants?limit=200');
-  if (list.status !== 200) throw new Error(`GET /admin/v1/tenants: HTTP ${list.status}`);
-  const found = list.body.data.find((t) => t.slug === UPSTREAM_SLUG);
-  if (found) return found;
+  let cursor: string | null = null;
+  do {
+    const page: { status: number; body: { data: Tenant[]; next_cursor: string | null } } = await admin(
+      `/tenants?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+    );
+    if (page.status !== 200) throw new Error(`GET /admin/v1/tenants: HTTP ${page.status}`);
+    const found = page.body.data.find((t) => t.slug === UPSTREAM_SLUG);
+    if (found) return found;
+    cursor = page.body.next_cursor;
+  } while (cursor);
   const res = await admin<Tenant>('/tenants', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
@@ -57,13 +63,25 @@ async function upstreamTenant(): Promise<Tenant> {
   return res.body;
 }
 
-/** Removes the connections of the dev tenant with the name prefix, for example of earlier runs that stopped before their end. */
+/* The name of the client of a connection at the upstream tenant. */
+const clientName = (connectionName: string) => `Downstream ${connectionName}`;
+
+/**
+ * Removes the connections of the dev tenant with the name prefix, and their clients at the
+ * upstream tenant. For example, an earlier run stopped before its end.
+ */
 export async function removeConnections(namePrefix: string): Promise<void> {
   const tenantId = await devTenantId();
   const list = await admin<{ data: UpstreamConnection[] }>(`/tenants/${tenantId}/connections?limit=200`);
   if (list.status !== 200) throw new Error(`GET connections: HTTP ${list.status}`);
   for (const old of list.body.data.filter((c) => c.name.startsWith(namePrefix))) {
     await admin(`/tenants/${tenantId}/connections/${old.id}`, { method: 'DELETE' });
+  }
+  const upstream = await upstreamTenant();
+  const clients = await admin<{ data: Array<{ id: string; name: string }> }>(`/tenants/${upstream.id}/clients?limit=200`);
+  if (clients.status !== 200) throw new Error(`GET clients of the upstream tenant: HTTP ${clients.status}`);
+  for (const old of clients.body.data.filter((c) => c.name.startsWith(clientName(namePrefix)))) {
+    await admin(`/tenants/${upstream.id}/clients/${old.id}`, { method: 'DELETE' });
   }
 }
 
@@ -116,7 +134,7 @@ export class Upstream {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({
-        name: `Downstream ${name}`,
+        name: clientName(name),
         first_party: true,
         redirect_uris: [connection.callback_url],
         grant_types: ['authorization_code'],
@@ -128,15 +146,24 @@ export class Upstream {
       await admin(`/tenants/${devTenant}/connections/${connection.id}`, { method: 'DELETE' });
       throw new Error(`POST clients of the upstream tenant: HTTP ${client.status} ${JSON.stringify(client.body)}`);
     }
-    const patched = await admin(`/tenants/${devTenant}/connections/${connection.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/merge-patch+json', 'If-Match': created.headers.get('etag') ?? '"v1"' },
-      body: JSON.stringify({ client_id: client.body.id, client_secret: client.body.client_secret }),
-    });
     const upstream = new Upstream(connection, tenant, client.body.id);
-    if (patched.status !== 200) {
-      await upstream.remove();
-      throw new Error(`PATCH connection ${connection.id}: HTTP ${patched.status} ${JSON.stringify(patched.body)}`);
+    const path = `/tenants/${devTenant}/connections/${connection.id}`;
+    const etag = created.headers.get('etag') ?? (await admin(path)).headers.get('etag');
+    const patched = etag
+      ? await admin(path, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/merge-patch+json', 'If-Match': etag },
+          body: JSON.stringify({ client_id: client.body.id, client_secret: client.body.client_secret }),
+        })
+      : undefined;
+    if (patched?.status !== 200) {
+      /* Keep the cause of the failure. The connections of the name prefix go at the start of the next run. */
+      await upstream.remove().catch(() => undefined);
+      throw new Error(
+        patched
+          ? `PATCH connection ${connection.id}: HTTP ${patched.status} ${JSON.stringify(patched.body)}`
+          : `The connection ${connection.id} has no ETag: the test cannot send If-Match`,
+      );
     }
     return upstream;
   }

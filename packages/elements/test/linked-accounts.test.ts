@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FlowClient, type Flow, type Message, type Step, type TextNode } from '@oathid/flow';
 import '../src/index';
-import { withCredentialDates, type OathIDAccountElement } from '../src/index';
+import { type OathIDAccountElement } from '../src/index';
+import { withCredentialDates } from '../src/credential-dates';
 
 /* The linked accounts of the account page (oathid/sdk-node#13): the group `connection` of the step `settings`. */
 
@@ -119,11 +120,21 @@ describe('withCredentialDates', () => {
     expect(withCredentialDates(original, format)).toBe(original);
   });
 
-  it('accepts a time with fractions of a second and an offset', () => {
-    for (const time of ['2026-12-05T12:00:00.123456Z', '2026-12-05T13:00:00+01:00', '2026-12-05t12:00z']) {
+  it('accepts a time with fractions of a second and an offset, but not lowercase letters', () => {
+    for (const time of ['2026-12-05T12:00:00.123456Z', '2026-12-05T13:00:00+01:00', '2026-12-05T12:00Z']) {
       const step = withCredentialDates({ name: 'settings', nodes: [credentialText('crd_x', 'X', time)] }, format);
       expect((step.nodes[0] as TextNode).text!.context!.created_at, time).toBe(`date(${time})`);
     }
+    /* Some engines do not parse a time with lowercase letters. */
+    const lower: Step = { name: 'settings', nodes: [credentialText('crd_x', 'X', '2026-12-05t12:00z')] };
+    expect(withCredentialDates(lower, format)).toBe(lower);
+  });
+
+  it('keeps a text of the server that is not the English default text, for example a translation', () => {
+    const node = credentialText('crd_x', 'Google', LINKED_AT);
+    node.text = { ...node.text!, text: `Google, hinzugefügt am ${LINKED_AT}` };
+    const step: Step = { name: 'settings', nodes: [node] };
+    expect(withCredentialDates(step, format)).toBe(step);
   });
 });
 

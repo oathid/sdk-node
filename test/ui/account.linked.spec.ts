@@ -21,6 +21,9 @@ import { ACCOUNT_URL } from './servers';
  * account page with the flow. The server does the same after the callback of the provider.
  */
 
+/* The texts of the dates do not depend on the time zone of the test computer. */
+test.use({ timezoneId: 'UTC' });
+
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 const ACCOUNT = '/account?client_id=cli_sample';
