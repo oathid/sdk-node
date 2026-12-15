@@ -103,7 +103,7 @@ export interface RequestOptions {
   query?: ListQuery | undefined;
   body?: unknown;
   /** The media type of the body. The default is application/json. */
-  contentType?: 'application/json' | 'application/merge-patch+json';
+  contentType?: 'application/json' | 'application/merge-patch+json' | 'application/x-ndjson';
   /** One key for each submit attempt. The client makes one if it is not given. */
   idempotencyKey?: string;
   /** The ETag of the resource for an update. The client sends it in If-Match. */
@@ -157,10 +157,11 @@ export async function apiRequestTagged<T>(path: string, options: RequestOptions 
   const key = options.apiKey ?? getApiKey();
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
   if (key) headers.Authorization = `Bearer ${key}`;
-  let body: string | undefined;
+  let body: BodyInit | undefined;
   if (options.body !== undefined) {
     headers['Content-Type'] = options.contentType ?? 'application/json';
-    body = JSON.stringify(options.body);
+    // A file goes as it is, for example the NDJSON file of an identity import.
+    body = options.body instanceof Blob ? options.body : JSON.stringify(options.body);
   }
   if (method === 'POST') {
     headers['Idempotency-Key'] = options.idempotencyKey ?? crypto.randomUUID();

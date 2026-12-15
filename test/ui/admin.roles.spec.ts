@@ -59,8 +59,10 @@ interface Expected {
 }
 
 const CONFIG = ['Themes', 'Risk policy', 'Flow definitions', 'Webhooks'];
-const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG];
-const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG];
+// Connections and identity imports (oathid/sdk-node#15). The tests of admin.connections.spec.ts examine the actions of each role on these pages.
+const UPSTREAM = ['Connections', 'Identity imports'];
+const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM];
+const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM];
 const NO_API_KEYS = ['#/api-keys', '#/api-keys/new'];
 
 const EXPECTED: Record<Role, Expected> = {
@@ -121,6 +123,12 @@ const EXPECTED: Record<Role, Expected> = {
       `${T}/webhooks`,
       `${T}/webhooks/new`,
       `${T}/webhooks/whk_01JCRM`,
+      `${T}/connections`,
+      `${T}/connections/new`,
+      `${T}/connections/con_01JGOOGLE`,
+      `${T}/identity-imports`,
+      `${T}/identity-imports/new`,
+      `${T}/identity-imports/imp_01JDONE`,
       ...NO_API_KEYS,
     ],
   },
@@ -142,6 +150,8 @@ const EXPECTED: Record<Role, Expected> = {
       `${T}/schemas/new`,
       `${T}/themes/new`,
       `${T}/webhooks/new`,
+      `${T}/connections/new`,
+      `${T}/identity-imports/new`,
       ...NO_API_KEYS,
     ],
   },
