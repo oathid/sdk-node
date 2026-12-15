@@ -59,7 +59,7 @@ function mockFlows(first: unknown, next: Reply[] = [], options: MockOptions = {}
   };
 }
 
-/** Press Tab until the locator has the focus. Fail if it does not get the focus. */
+/** Move the focus with the Tab key until the locator has the focus. The test stops if the locator does not get it. */
 async function tabTo(page: Page, target: Locator, maxTabs = 20): Promise<void> {
   for (let i = 0; i < maxTabs; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) {

@@ -90,7 +90,7 @@ const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 /* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
 const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
 
-/* The step that asks for the password of a known identifier. It shows the link "Forgot your password?". */
+/* The step of the password of a known identifier. It shows the link "Forgot your password?". */
 const PASSWORD_STEP = 'password';
 
 /* The flow types that only the server starts. The end session endpoint starts a `logout` flow. */
@@ -795,8 +795,8 @@ export class OathIDFlowElement extends LitElement {
 
   /**
    * The link to the account recovery for each flow type, or undefined. The `password` step
-   * shows it as "Forgot your password?", also in a `step_up` or `settings` flow. It needs
-   * the `recovery-href` attribute and a client.
+   * shows it as "Forgot your password?", also in a `step_up` or `settings` flow. The link
+   * must have the `recovery-href` attribute and a client.
    */
   protected recoveryUrl(): string | undefined {
     /* The recovery needs a client: without it, the recovery screen cannot start a flow. */

@@ -33,7 +33,7 @@ export interface AccountState {
   passwords?: boolean;
 }
 
-/** The password of the mocks of the account page. Another value is an incorrect password. */
+/** The password of the mocks of the account page. A different value is an incorrect password. */
 export const ACCOUNT_PASSWORD = 'correct-horse-battery-staple';
 
 /* The group `password` of the settings step: the password with "Remove" and "Change the password", or "Set a password". */
