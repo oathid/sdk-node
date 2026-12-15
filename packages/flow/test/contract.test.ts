@@ -8,6 +8,8 @@ import type {
   IdentityExport,
   InputNode,
   Label,
+  LinkPreview,
+  LinkResult,
   PasskeyCreationOptionsJSON,
   PasskeyRequestOptionsJSON,
   FlowResult,
@@ -98,6 +100,17 @@ export const preview3 = {
   /* The known providers of the SDK type are the providers of the server, in the two directions. */
   redirectProviders: (v: FlowApi.RedirectNode['provider']): KnownValues<RedirectNode['provider']> => v,
   redirectProvidersBack: (v: KnownValues<RedirectNode['provider']>): FlowApi.RedirectNode['provider'] => v,
+};
+
+/* Preview 3, part B: the magic link (POST /v1/links) and the members of its problem flow_expired. */
+export const preview3Links = {
+  linkPreview: (v: FlowApi.LinkPreview): LinkPreview => v,
+  linkResult: (v: FlowApi.LinkResult): LinkResult => v,
+  linkRequest: (token: string, confirm?: boolean): FlowApi.LinkRequest => ({ token, ...(confirm ? { confirm } : {}) }),
+  problemClient: (v: FlowApi.Problem): Problem['client_id'] => v.client_id,
+  problemReturnTo: (v: FlowApi.Problem): Problem['return_to'] => v.return_to,
+  problemClientBack: (v: Problem['client_id']): FlowApi.Problem['client_id'] => v,
+  problemReturnToBack: (v: Problem['return_to']): FlowApi.Problem['return_to'] => v,
 };
 
 describe('contract with flow.yaml', () => {

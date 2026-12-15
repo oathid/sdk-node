@@ -129,6 +129,35 @@ describe('FlowClient in browser mode', () => {
     }
   });
 
+  it('previews the token of a magic link without the confirmation, with the cookies and without a CSRF token', async () => {
+    const fetch = mockFetch(json({ address: 'a...@example.com', flow_type: 'sign_in' }));
+    const client = new FlowClient({ baseUrl: 'http://localhost:8000', fetch });
+    expect(await client.previewLink('dG9rZW4')).toEqual({ address: 'a...@example.com', flow_type: 'sign_in' });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('http://localhost:8000/v1/links');
+    expect(init?.method).toBe('POST');
+    expect(init?.credentials).toBe('include');
+    expect(headersOf(init)['Content-Type']).toBe('application/json');
+    expect(headersOf(init)[CSRF_HEADER]).toBeUndefined();
+    expect(JSON.parse(init?.body as string)).toEqual({ token: 'dG9rZW4' });
+  });
+
+  it('uses the token of a magic link with confirm = true, and gives the flow', async () => {
+    const fetch = mockFetch(json({ flow_id: 'flw_01JF6R', flow_type: 'registration' }));
+    const client = new FlowClient({ fetch });
+    expect(await client.useLink('dG9rZW4')).toEqual({ flow_id: 'flw_01JF6R', flow_type: 'registration' });
+    expect(JSON.parse(fetch.mock.calls[0]![1]?.body as string)).toEqual({ token: 'dG9rZW4', confirm: true });
+  });
+
+  it('gives a FlowExpiredError with the client and the return URL of an expired link', async () => {
+    const body = { type: 'about:blank', title: 'The link expired.', status: 410, code: 'flow_expired', client_id: 'cli_sample', return_to: 'https://app.example.com/' };
+    const fetch = mockFetch(new Response(JSON.stringify(body), { status: 410, headers: { 'Content-Type': 'application/problem+json' } }));
+    const error = await new FlowClient({ fetch }).useLink('dG9rZW4').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FlowExpiredError);
+    expect((error as FlowExpiredError).problem.client_id).toBe('cli_sample');
+    expect((error as FlowExpiredError).problem.return_to).toBe('https://app.example.com/');
+  });
+
   it('throws a NetworkError when fetch fails', async () => {
     const client = new FlowClient({ fetch: mockFetch(new TypeError('Failed to fetch')) });
     await expect(client.get('flw_1')).rejects.toBeInstanceOf(NetworkError);
