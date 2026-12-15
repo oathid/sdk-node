@@ -160,6 +160,13 @@ describe('fieldError', () => {
     expect(fieldError(field('retry'), false)).toBeUndefined();
   });
 
+  it('accepts a number with an exponent, and refuses a URL without a host', () => {
+    expect(fieldError(field('rate'), '1e2')).toBeUndefined();
+    expect(fieldError(field('rate'), '1e-7')).toBe('The minimum is 0.5.');
+    expect(fieldError(field('url'), 'sms.example.com:8443/send')).toBe('Type a full URL, for example https://sms.example.com/send.');
+    expect(fieldError(field('url'), 'ldaps://ldap.example.com')).toBeUndefined();
+  });
+
   it('counts the length in code points, as JSON Schema does', () => {
     const sender = { ...field('sender'), pattern: undefined };
     expect(fieldError(sender, 'ab😀')).toBeUndefined();
@@ -303,6 +310,20 @@ describe('modulesPatch', () => {
     });
     const values = { ...moduleValues(SLOTS, stored), 'config-sms.provider-contact': '', 'config-sms.provider-sender': 'Acme' };
     expect(modulesPatch(SLOTS, stored, values)).toEqual({ settings: { module_config: { 'sms.provider': { contact: null, sender: 'Acme' } } } });
+  });
+
+  it('keeps a stored value that the person did not change, also a value of a different type', () => {
+    const stored = tenant({
+      modules: { 'sms.provider': 'sms.http' },
+      module_config: { 'sms.provider': { url: 'https://a.example.com', region: 'us', token: 'tok', retry: 'yes', sender: 42, rate: 1e-7 } },
+    });
+    const values = moduleValues(SLOTS, stored);
+    expect(values['config-sms.provider-rate']).toBe('1e-7');
+    expect(modulesPatch(SLOTS, stored, values)).toEqual({});
+    // A change of a different field sends only that field.
+    expect(modulesPatch(SLOTS, stored, { ...values, 'config-sms.provider-region': 'eu' })).toEqual({
+      settings: { module_config: { 'sms.provider': { region: 'eu' } } },
+    });
   });
 
   it('keeps a stored member with the value of the default', () => {

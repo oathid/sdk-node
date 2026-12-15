@@ -11,7 +11,7 @@ const seg = encodeURIComponent;
 const SECRET_PAGE = '200';
 
 /** The maximum count of pages of secrets that the select of a secret loads. */
-const MAX_SECRET_PAGES = 10;
+const MAX_SECRET_PAGES = 50;
 
 export const modulesApi = {
   /** The modules of the binary. The list has no pages. */

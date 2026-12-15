@@ -270,7 +270,8 @@ export function modulePointers(slots: readonly Slot[]): Record<string, string> {
 }
 
 const INTEGER = /^-?\d+$/;
-const NUMBER = /^-?\d+(\.\d+)?$/;
+/** A JSON number. JavaScript shows a very small or a very large number with an exponent, for example 1e-7. */
+const NUMBER = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
 /** The JSON value of a text field, or undefined if the text is not a value of the type. */
@@ -293,9 +294,10 @@ function matches(pattern: string, value: string): boolean {
   }
 }
 
+/** An absolute URL with a host. Thus "sms.example.com:8443/send" is not a URL with the scheme "sms.example.com". */
 function isUri(value: string): boolean {
   try {
-    return new URL(value).protocol !== '';
+    return new URL(value).host !== '';
   } catch {
     return false;
   }
@@ -377,10 +379,18 @@ function slotConfig(slot: Slot, values: ModuleValues, tenant: Tenant): Record<st
   // The catalog does not have the module: keep its stored configuration.
   if (!module) return { ...base };
   const { fields } = schemaForm(module.config_schema);
+  // The values of the form for the stored configuration. A field with the same value did not change.
+  const shown = same ? configValues(slot.slot, module, base) : {};
   const config: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(base)) if (!fields.some((f) => f.name === name)) config[name] = value;
   for (const field of fields) {
-    const value = memberValue(field, values[configFieldId(slot.slot, field.name)], base);
+    const id = configFieldId(slot.slot, field.name);
+    if (same && values[id] === shown[id]) {
+      // The person did not change the field: keep the stored value as it is, also a value of a different type.
+      if (Object.hasOwn(base, field.name)) config[field.name] = base[field.name];
+      continue;
+    }
+    const value = memberValue(field, values[id], base);
     if (value !== undefined) config[field.name] = value;
   }
   return config;
@@ -414,10 +424,10 @@ export function constraintHint(field: SchemaField): string {
   if (field.kind === 'number') parts.push(t('schemaField.hint.number'));
   if (field.minimum !== undefined) parts.push(t('schemaField.hint.minimum', { minimum: formatNumber(field.minimum) }));
   if (field.maximum !== undefined) parts.push(t('schemaField.hint.maximum', { maximum: formatNumber(field.maximum) }));
-  if (field.minLength !== undefined && field.kind === 'string') {
+  if (field.minLength !== undefined && (field.kind === 'string' || field.kind === 'secret')) {
     parts.push(t('schemaField.hint.minLength', { minLength: formatNumber(field.minLength) }));
   }
-  if (field.maxLength !== undefined && field.kind === 'string') {
+  if (field.maxLength !== undefined && (field.kind === 'string' || field.kind === 'secret')) {
     parts.push(t('schemaField.hint.maxLength', { maxLength: formatNumber(field.maxLength) }));
   }
   if (field.format === 'uri') parts.push(t('schemaField.hint.uri'));
