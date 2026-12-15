@@ -110,10 +110,13 @@ services:
   # The dev role: the role "all" with the dev seed. Only the dev role lets a
   # connection call an http issuer, for the upstream tenant of the connections
   # gate. The stack publishes the public listener at the same port, thus the
-  # browser and oathid get to that issuer at the same URL.
+  # browser and oathid get to that issuer at the same URL. A server before
+  # release 0.17.0 has no command "dev". For such a server, set
+  # OATHID_SERVER_COMMAND="serve --role=all --seed-dev". Then the connections
+  # gate cannot use the upstream tenant.
   oathid:
     image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:latest}
-    command: ["dev"]
+    command: ${OATHID_SERVER_COMMAND:-dev}
     environment: *oathid-env
     ports:
       - "127.0.0.1:8080:8080"

@@ -128,6 +128,7 @@ test('a person starts the sign-in through a connection with the keyboard only', 
 test.describe('a sign-in through an OIDC connection to a second tenant', () => {
   const UPSTREAM_SLUG = 'e2e-upstream';
   const upstreamIssuer = `${env.upstreamUrl}/t/${UPSTREAM_SLUG}`;
+  const CLIENT_PREFIX = 'E2E dev tenant ';
 
   interface Upstream {
     tenantId: string;
@@ -139,9 +140,12 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
 
   /** Gives the ID of the upstream tenant. It makes the tenant if it does not exist. */
   async function upstreamTenantId(): Promise<string> {
-    const list = await admin<{ data: Array<{ id: string; slug: string }> }>('/tenants?limit=200');
+    const list = await admin<{ data: Array<{ id: string; slug: string; issuer: string }> }>('/tenants?limit=200');
     if (list.status !== 200) throw new Error(`GET /tenants: HTTP ${list.status}`);
     const found = list.body.data.find((t) => t.slug === UPSTREAM_SLUG);
+    if (found && found.issuer !== upstreamIssuer) {
+      throw new Error(`The tenant ${UPSTREAM_SLUG} has the issuer ${found.issuer}, not ${upstreamIssuer}. Delete the tenant, or set OATHID_UPSTREAM_URL.`);
+    }
     if (found) return found.id;
     const res = await admin<{ id: string }>('/tenants', {
       method: 'POST',
@@ -152,10 +156,19 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
     return res.body.id;
   }
 
+  /** Removes the clients of earlier runs that stopped before their end. */
+  async function removeOldClients(tenantId: string): Promise<void> {
+    const list = await admin<{ data: Array<{ id: string; name: string }> }>(`/tenants/${tenantId}/clients?limit=200`);
+    if (list.status !== 200) throw new Error(`GET clients of the upstream tenant: HTTP ${list.status}`);
+    for (const old of list.body.data.filter((c) => c.name.startsWith(CLIENT_PREFIX))) {
+      await admin(`/tenants/${tenantId}/clients/${old.id}`, { method: 'DELETE' });
+    }
+  }
+
   /** Skips the test if the runner cannot get to the published listener of oathid. */
   async function requireUpstreamListener(): Promise<void> {
     const reachable = await fetch(`${env.upstreamUrl}/health/live`, { signal: AbortSignal.timeout(5_000) }).then(
-      (res) => res.status < 500,
+      (res) => res.ok,
       () => false,
     );
     test.skip(
@@ -169,6 +182,7 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
     await requireUpstreamListener();
     const devTenant = await devTenantId();
     const tenantId = await upstreamTenantId();
+    await removeOldClients(tenantId);
 
     // 1. The connection of the dev tenant. The client of the provider does not exist at this time.
     const created = await admin<Connection>(`/tenants/${devTenant}/connections`, {
@@ -193,7 +207,7 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({
-        name: `E2E dev tenant ${env.runId}`,
+        name: `${CLIENT_PREFIX}${env.runId}`,
         first_party: true,
         redirect_uris: [created.body.callback_url],
         grant_types: ['authorization_code'],
