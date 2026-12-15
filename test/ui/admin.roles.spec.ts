@@ -1,0 +1,537 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  API_KEY,
+  mockRolesApi,
+  OTHER_TENANT_ID,
+  principal,
+  problem,
+  refused,
+  roleScreen,
+  ROLES,
+  settled,
+  signIn,
+  STORAGE_KEY,
+  TENANT_ID,
+  type Role,
+} from './admin-roles-fixtures';
+import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
+import { emulateForcedColors, pressTab } from './browsers';
+import { describeScreenGates } from './screen-gates';
+
+// The admin app shows only the actions that the role of the API key can do
+// (oathid/sdk-node#16). The tests mock GET /me for each role. The mock refuses each request
+// that the role cannot do, from x-oathid-roles of openapi/admin.yaml. Each test makes sure
+// that the app sent no such request. The keyboard tests use Tab (pressTab), Enter and
+// typed text only, no click().
+
+const h1 = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
+const T = `#/tenants/${TENANT_ID}`;
+
+/* The labels of the roles in the header. */
+const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Owner',
+  tenant_admin: 'Tenant admin',
+  support_agent: 'Support agent',
+  auditor: 'Auditor',
+};
+
+/* The expected actions of each role, from x-oathid-roles of admin.yaml. */
+interface Expected {
+  /** listTenants: the start page lists the tenants. Else it shows a form for a tenant ID. */
+  listTenants: boolean;
+  createTenant: boolean;
+  /** The links of the navigation on the start page. */
+  startNav: string[];
+  /** The links of the navigation on a page of the tenant. */
+  nav: string[];
+  /** The links of "Manage this tenant" on the tenant page, or null if the role cannot open the tenant page. */
+  manage: string[] | null;
+  createClient: boolean;
+  createIdentity: boolean;
+  /** The schemas and the signing keys: null if the role cannot open them, else the permitted changes. */
+  keys: { createSchema: boolean; rotateKeys: boolean } | null;
+  /** The list of the API keys: the owner only. */
+  apiKeys: boolean;
+  /** Themes, risk policy, flow definitions and webhooks: null if the role cannot open them, else if it can change them. */
+  config: { change: boolean } | null;
+  /** The pages that the role cannot open. */
+  noAccess: string[];
+}
+
+const CONFIG = ['Themes', 'Risk policy', 'Flow definitions', 'Webhooks'];
+// Connections and identity imports (oathid/sdk-node#15). The tests of admin.connections.spec.ts examine the actions of each role on these pages.
+const UPSTREAM = ['Connections', 'Identity imports'];
+const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM];
+const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM];
+const NO_API_KEYS = ['#/api-keys', '#/api-keys/new'];
+
+const EXPECTED: Record<Role, Expected> = {
+  owner: {
+    listTenants: true,
+    createTenant: true,
+    startNav: ['Tenants', 'API keys'],
+    nav: ['Tenants', 'API keys', ...TENANT_NAV],
+    manage: MANAGE,
+    createClient: true,
+    createIdentity: true,
+    keys: { createSchema: true, rotateKeys: true },
+    apiKeys: true,
+    config: { change: true },
+    noAccess: [],
+  },
+  tenant_admin: {
+    listTenants: true,
+    createTenant: false,
+    startNav: ['Tenants'],
+    nav: ['Tenants', ...TENANT_NAV],
+    manage: MANAGE,
+    createClient: true,
+    createIdentity: true,
+    keys: { createSchema: true, rotateKeys: true },
+    apiKeys: false,
+    config: { change: true },
+    noAccess: ['#/tenants/new', ...NO_API_KEYS],
+  },
+  support_agent: {
+    listTenants: false,
+    createTenant: false,
+    startNav: ['Tenants'],
+    nav: ['Tenants', 'Identities', 'Audit events'],
+    manage: null,
+    createClient: false,
+    createIdentity: false,
+    keys: null,
+    apiKeys: false,
+    config: null,
+    noAccess: [
+      '#/tenants/new',
+      T,
+      `${T}/clients`,
+      `${T}/clients/new`,
+      `${T}/clients/cli_web01`,
+      `${T}/identities/new`,
+      `${T}/schemas`,
+      `${T}/schemas/new`,
+      `${T}/schemas/sch_default`,
+      `${T}/keys`,
+      `${T}/themes`,
+      `${T}/themes/new`,
+      `${T}/themes/thm_01JDEFAULT`,
+      `${T}/risk-policy`,
+      `${T}/flow-definitions`,
+      `${T}/flow-definitions/sign_in`,
+      `${T}/webhooks`,
+      `${T}/webhooks/new`,
+      `${T}/webhooks/whk_01JCRM`,
+      `${T}/connections`,
+      `${T}/connections/new`,
+      `${T}/connections/con_01JGOOGLE`,
+      `${T}/identity-imports`,
+      `${T}/identity-imports/new`,
+      `${T}/identity-imports/imp_01JDONE`,
+      ...NO_API_KEYS,
+    ],
+  },
+  auditor: {
+    listTenants: true,
+    createTenant: false,
+    startNav: ['Tenants'],
+    nav: ['Tenants', ...TENANT_NAV],
+    manage: MANAGE,
+    createClient: false,
+    createIdentity: false,
+    keys: { createSchema: false, rotateKeys: false },
+    apiKeys: false,
+    config: { change: false },
+    noAccess: [
+      '#/tenants/new',
+      `${T}/clients/new`,
+      `${T}/identities/new`,
+      `${T}/schemas/new`,
+      `${T}/themes/new`,
+      `${T}/webhooks/new`,
+      `${T}/connections/new`,
+      `${T}/identity-imports/new`,
+      ...NO_API_KEYS,
+    ],
+  },
+};
+
+/** Open a page of the app (a change of the hash) and wait until it has its contents. */
+async function go(page: Page, hash: string): Promise<void> {
+  await page.goto(`/${hash}`);
+  await expect(page.locator('main h1')).toBeVisible();
+  await settled(page);
+}
+
+async function expectHeader(page: Page, name: string, role: string): Promise<void> {
+  const header = page.getByRole('banner');
+  await expect(header.locator('.principal dt')).toHaveText(['API key', 'Role']);
+  await expect(header.locator('.principal dd')).toHaveText([name, role]);
+}
+
+/** An item page shows its edit form if the role can change the item, else its values without a form. */
+async function expectEditable(page: Page, heading: string, change: boolean): Promise<void> {
+  const main = page.locator('main');
+  await expect(main.getByRole('heading', { name: heading })).toHaveCount(change ? 1 : 0);
+  await expect(main.getByRole('button', { name: 'Save changes' })).toHaveCount(change ? 1 : 0);
+  await expect(main.getByRole('heading', { name: 'Current values' })).toHaveCount(change ? 0 : 1);
+}
+
+/** Push the Tab key until the element has the focus. */
+async function tabTo(page: Page, target: Locator, max = 40): Promise<void> {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    await pressTab(page);
+  }
+  await expect(target).toBeFocused();
+}
+
+test.describe('the actions of each role', () => {
+  for (const role of ROLES) {
+    const expected = EXPECTED[role];
+
+    test(`${role}: the app shows only the permitted actions, and sends no refused request`, async ({ page }) => {
+      await signIn(page);
+      const requests = await mockRolesApi(page, principal(role));
+      const main = page.locator('main');
+      const nav = page.getByRole('navigation', { name: 'Main' });
+
+      // The start page.
+      await go(page, '#/tenants');
+      await expect(h1(page, 'Tenants')).toBeVisible();
+      await expectHeader(page, principal(role).name, ROLE_LABELS[role]);
+      await expect(nav.getByRole('link')).toHaveText(expected.startNav);
+      if (expected.listTenants) {
+        await expect(main.getByRole('table', { name: 'Tenants' }).getByRole('link', { name: 'Acme Corp' })).toBeVisible();
+      } else {
+        await expect(main.getByRole('table')).toHaveCount(0);
+        await expect(main.getByRole('form', { name: 'Open a tenant' })).toBeVisible();
+      }
+      await expect(main.getByRole('link', { name: 'Create tenant' })).toHaveCount(expected.createTenant ? 1 : 0);
+      await expectNoAxeViolations(page);
+
+      // The identities of the tenant: each role can open this page.
+      await go(page, `${T}/identities`);
+      await expect(h1(page, 'Identities')).toBeVisible();
+      await expect(nav.getByRole('link')).toHaveText(expected.nav);
+      await expect(main.getByRole('link', { name: 'Create identity' })).toHaveCount(expected.createIdentity ? 1 : 0);
+      await expect(main.getByRole('link', { name: 'ada@example.com' })).toBeVisible();
+
+      // The identity: each role can read the credentials and the sessions.
+      await go(page, `${T}/identities/idn_01JADA`);
+      await expect(page.getByRole('table', { name: 'Credentials' })).toBeVisible();
+      await expect(page.getByRole('table', { name: 'Sessions' })).toBeVisible();
+      await expect(main.getByRole('button')).toHaveCount(0);
+
+      // The audit events: each role can read them.
+      await go(page, `${T}/audit-events`);
+      await expect(page.getByRole('table', { name: 'Audit events' })).toBeVisible();
+
+      // The tenant page and the clients, if the role can open them.
+      if (expected.manage) {
+        await go(page, T);
+        await expect(h1(page, 'Acme Corp')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Manage this tenant' }).getByRole('link')).toHaveText(expected.manage);
+        await go(page, `${T}/clients`);
+        await expect(main.getByRole('link', { name: 'Acme web shop' })).toBeVisible();
+        await expect(main.getByRole('link', { name: 'Create client' })).toHaveCount(expected.createClient ? 1 : 0);
+      }
+
+      // The schemas and the signing keys, if the role can open them.
+      if (expected.keys) {
+        await go(page, `${T}/schemas`);
+        await expect(main.getByRole('link', { name: 'Default' })).toBeVisible();
+        await expect(main.getByRole('link', { name: 'Create schema' })).toHaveCount(expected.keys.createSchema ? 1 : 0);
+        await go(page, `${T}/schemas/sch_default`);
+        await expect(main.getByRole('link', { name: 'Create a new schema' })).toHaveCount(expected.keys.createSchema ? 1 : 0);
+        await go(page, `${T}/keys`);
+        await expect(page.getByRole('table', { name: 'Signing keys' })).toBeVisible();
+        await expect(main.getByRole('button', { name: 'Rotate keys' })).toHaveCount(expected.keys.rotateKeys ? 1 : 0);
+        await expect(main.getByRole('heading', { name: 'Key rotation' })).toHaveCount(expected.keys.rotateKeys ? 1 : 0);
+      }
+
+      // Themes, risk policy, flow definitions and webhooks, if the role can open them.
+      if (expected.config) {
+        const change = expected.config.change;
+        await go(page, `${T}/themes`);
+        await expect(main.getByRole('link', { name: 'Acme default' })).toBeVisible();
+        await expect(main.getByRole('link', { name: 'Create theme' })).toHaveCount(change ? 1 : 0);
+        await go(page, `${T}/themes/thm_01JDEFAULT`);
+        await expectEditable(page, 'Edit the theme', change);
+        await expect(main.getByRole('button', { name: 'Delete theme' })).toHaveCount(change ? 1 : 0);
+        await go(page, `${T}/risk-policy`);
+        await expectEditable(page, 'Edit the risk policy', change);
+        await go(page, `${T}/flow-definitions`);
+        await expect(main.getByRole('link', { name: 'Sign-in' })).toBeVisible();
+        await go(page, `${T}/flow-definitions/sign_in`);
+        await expectEditable(page, 'Edit the flow definition', change);
+        await go(page, `${T}/webhooks`);
+        await expect(main.getByRole('link', { name: 'https://crm.example.com/hooks/oathid' })).toBeVisible();
+        await expect(main.getByRole('link', { name: 'Create webhook' })).toHaveCount(change ? 1 : 0);
+        await go(page, `${T}/webhooks/whk_01JCRM`);
+        await expectEditable(page, 'Edit the webhook', change);
+        await expect(main.getByRole('button', { name: 'Send a test event' })).toHaveCount(change ? 1 : 0);
+        await expect(main.getByRole('button', { name: 'Delete webhook' })).toHaveCount(change ? 1 : 0);
+      }
+
+      // The API keys: the owner only.
+      if (expected.apiKeys) {
+        await go(page, '#/api-keys');
+        await expect(main.getByRole('link', { name: 'Create API key' })).toBeVisible();
+        await expect(main.getByRole('button', { name: /^Revoke/ })).toHaveCount(1);
+      }
+
+      expect(refused(requests), 'requests that the role cannot do').toEqual([]);
+    });
+
+    test(`${role}: each page that the role cannot open shows a page without access, with a link to the start page`, async ({ page }) => {
+      test.skip(expected.noAccess.length === 0, 'The owner can open each page.');
+      await signIn(page);
+      const requests = await mockRolesApi(page, principal(role));
+      for (const hash of expected.noAccess) {
+        await go(page, hash);
+        await expect(h1(page, 'No access to this page'), hash).toBeVisible();
+        await expect(page.getByRole('main').getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', '#/tenants');
+      }
+      await expect(page).toHaveTitle('No access to this page - OathID Admin');
+      await expectNoAxeViolations(page);
+      await expectKeyboardFocusVisible(page);
+      expect(refused(requests), 'requests that the role cannot do').toEqual([]);
+    });
+  }
+
+  test('the mock refuses a request that the role cannot do: the guard of the tests above can fail', async ({ page }) => {
+    await signIn(page);
+    const requests = await mockRolesApi(page, principal('support_agent'));
+    await go(page, '#/tenants');
+    const status = await page.evaluate(async (key) => {
+      const res = await fetch('/admin/v1/tenants?limit=1', { headers: { Authorization: `Bearer ${key}` } });
+      return res.status;
+    }, API_KEY);
+    expect(status).toBe(403);
+    expect(refused(requests)).toEqual(['GET /tenants (listTenants)']);
+  });
+});
+
+test.describe('a key with assigned tenants', () => {
+  test('the start page of a support agent links each assigned tenant to its identities', async ({ page }) => {
+    await signIn(page);
+    const requests = await mockRolesApi(page, principal('support_agent', [TENANT_ID, OTHER_TENANT_ID]));
+    await go(page, '#/tenants');
+    const tenants = page.getByRole('list', { name: 'Tenants of the API key' });
+    await expect(tenants.getByRole('link')).toHaveText([TENANT_ID, OTHER_TENANT_ID]);
+    await expect(tenants.getByRole('link', { name: TENANT_ID })).toHaveAttribute('href', `${T}/identities`);
+    await expect(page.getByRole('main').getByRole('form')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+    expect(refused(requests)).toEqual([]);
+  });
+
+  test('a tenant that the key does not have shows no actions', async ({ page }) => {
+    await signIn(page);
+    const requests = await mockRolesApi(page, principal('tenant_admin', [TENANT_ID]));
+    await go(page, `#/tenants/${OTHER_TENANT_ID}/clients`);
+    await expect(h1(page, 'No access to this page')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Tenants']);
+    await expect(page.locator('.nav-tenant')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('list')).toHaveCount(1);
+    await go(page, `${T}/clients`);
+    await expect(page.getByRole('link', { name: 'Create client' })).toBeVisible();
+    expect(refused(requests)).toEqual([]);
+  });
+});
+
+test.describe('keyboard only', () => {
+  test('a support agent signs in, and opens the identities of a tenant', async ({ page }) => {
+    const requests = await mockRolesApi(page, principal('support_agent', [TENANT_ID]));
+    await page.goto('/#/sign-in');
+    await expect(h1(page, 'Sign in')).toBeVisible();
+    await tabTo(page, page.getByLabel('API key'));
+    await page.keyboard.type(API_KEY);
+    await page.keyboard.press('Enter');
+    await expect(h1(page, 'Tenants')).toBeFocused();
+    await expectHeader(page, 'support agent desk', 'Support agent');
+
+    await tabTo(page, page.getByRole('link', { name: TENANT_ID }));
+    await page.keyboard.press('Enter');
+    await expect(h1(page, 'Identities')).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`${T}/identities$`));
+    await expect(page.getByRole('link', { name: 'Create identity' })).toHaveCount(0);
+    expect(refused(requests)).toEqual([]);
+  });
+
+  test('a support agent with access to all tenants types the ID of a tenant', async ({ page }) => {
+    await signIn(page);
+    const requests = await mockRolesApi(page, principal('support_agent'));
+    await go(page, '#/tenants');
+    await expectKeyboardFocusVisible(page);
+    const field = page.getByLabel('Tenant ID');
+    await tabTo(page, field);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Type a tenant ID.')).toBeVisible();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toHaveAttribute('aria-describedby', /tenant-id-error/);
+    await expect(field).toBeFocused();
+    await expectNoAxeViolations(page);
+
+    await page.keyboard.type(` ${TENANT_ID} `);
+    await page.keyboard.press('Enter');
+    await expect(h1(page, 'Identities')).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`${T}/identities$`));
+    expect(refused(requests)).toEqual([]);
+  });
+});
+
+test.describe('the credential of the session', () => {
+  test('the app keeps the credential in memory only, and reads it again after a reload', async ({ page }) => {
+    const requests = await mockRolesApi(page, principal('auditor'));
+    await page.goto('/#/sign-in');
+    await page.getByLabel('API key').fill(API_KEY);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(h1(page, 'Tenants')).toBeVisible();
+    await expectHeader(page, 'auditor desk', 'Auditor');
+    const storage = await page.evaluate(() => ({
+      session: Object.keys(sessionStorage),
+      local: localStorage.length,
+      text: JSON.stringify({ ...sessionStorage }),
+    }));
+    expect(storage.session).toEqual([STORAGE_KEY]);
+    expect(storage.local).toBe(0);
+    expect(storage.text).not.toContain('auditor');
+    expect(requests.filter((r) => r.path === '/me')).toHaveLength(1);
+
+    await page.reload();
+    await expect(h1(page, 'Tenants')).toBeVisible();
+    await expectHeader(page, 'auditor desk', 'Auditor');
+    expect(requests.filter((r) => r.path === '/me')).toHaveLength(2);
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
+  });
+
+  test('if the app cannot read the credential, it shows no action, and the person can try again', async ({ page }) => {
+    await signIn(page);
+    const error = { status: 503, body: problem(503, 'The server is not available.', 'unavailable') };
+    const requests = await mockRolesApi(page, [error, principal('tenant_admin')]);
+    await page.goto('/#/tenants');
+    await expect(h1(page, 'Signing in')).toBeVisible();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Cannot load the role of the API key.');
+    await expect(alert).toContainText('unavailable');
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
+    expect(requests.filter((r) => r.path === '/tenants')).toHaveLength(0);
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+
+    await tabTo(page, page.getByRole('button', { name: 'Try again' }));
+    await page.keyboard.press('Enter');
+    await expect(h1(page, 'Tenants')).toBeFocused();
+    await expectHeader(page, 'tenant admin desk', 'Tenant admin');
+  });
+
+  test('the person can sign out while the app reads the credential', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, principal('owner'));
+    // GET /me gets no response: the app stays on the status page.
+    await page.route('**/admin/v1/me', () => undefined);
+    await page.goto('/#/tenants');
+    await expect(h1(page, 'Signing in')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Loading the role of the API key.');
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
+    await tabTo(page, page.getByRole('main').getByRole('button', { name: 'Sign out' }));
+    await page.keyboard.press('Enter');
+    await expect(h1(page, 'Sign in')).toBeFocused();
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  });
+
+  test('the person can sign out when the app cannot read the credential', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, { status: 500, body: problem(500, 'The server has a problem.', 'internal') });
+    await page.goto('/#/tenants');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
+    await expect(h1(page, 'Sign in')).toBeVisible();
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  });
+
+  test('a key that is not valid now goes back to the sign-in page', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, { status: 401, body: problem(401, 'The API key is revoked.', 'unauthenticated') });
+    await page.goto('/#/tenants');
+    await expect(h1(page, 'Sign in')).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('Sign in again.');
+  });
+
+  test('with a server without GET /me, the sign-in checks the key with a list, and the app shows all actions', async ({ page }) => {
+    const requests = await mockRolesApi(page, { status: 404, body: problem(404, 'Not found.', 'not_found') });
+    await page.goto('/#/sign-in');
+    await page.getByLabel('API key').fill(API_KEY);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(h1(page, 'Tenants')).toBeVisible();
+    expect(requests.some((r) => r.path === '/tenants' && r.method === 'GET')).toBe(true);
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toBeVisible();
+    await expect(page.getByRole('banner').locator('.principal')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  });
+
+  test('a hovered button keeps its contrast in the forced-colors mode', async ({ page }) => {
+    await emulateForcedColors(page);
+    await signIn(page);
+    await mockRolesApi(page, principal('support_agent'));
+    await go(page, '#/tenants');
+    await page.getByRole('button', { name: 'Open tenant' }).hover();
+    await expectNoAxeViolations(page);
+  });
+
+  test('a response of GET /me without a role stops the sign-in with an error', async ({ page }) => {
+    await mockRolesApi(page, { status: 200, body: undefined });
+    await page.goto('/#/sign-in');
+    await page.getByLabel('API key').fill(API_KEY);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('The sign-in failed.');
+    await expect(alert).toContainText('The response of the server does not give the role of the API key.');
+    await expect(h1(page, 'Sign in')).toBeVisible();
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  });
+
+  test('an unknown role shows its value, and gets no action', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, principal('staff'));
+    await go(page, '#/tenants');
+    await expectHeader(page, 'staff desk', 'staff');
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
+    await page.getByLabel('Tenant ID').fill(TENANT_ID);
+    await page.getByRole('button', { name: 'Open tenant' }).click();
+    await expect(page.getByText('The role of the API key does not give access to a page of this tenant.')).toBeVisible();
+  });
+});
+
+const formReady = async (page: Page) => {
+  await expect(page.locator('main form')).toBeVisible();
+};
+
+describeScreenGates('admin roles', [
+  roleScreen('tenant links of a support agent', '#/tenants', principal('support_agent', [TENANT_ID, OTHER_TENANT_ID]), async (page) => {
+    await expect(page.locator('main .link-list a').first()).toBeVisible();
+  }),
+  roleScreen('tenant ID form of a support agent', '#/tenants', principal('support_agent'), formReady),
+  roleScreen('tenant ID form with an error', '#/tenants', principal('support_agent'), async (page) => {
+    await page.locator('main form button[type="submit"]').click();
+    await expect(page.locator('#tenant-id-error')).toBeVisible();
+  }),
+  // The header with the role, the navigation without the hidden pages, and the page without access.
+  roleScreen('page without access of a support agent', `${T}/clients`, principal('support_agent'), async (page) => {
+    await expect(page.locator('main p a')).toBeVisible();
+    await expect(page.locator('header .principal')).toBeVisible();
+    await expect(page.locator('nav a')).toHaveCount(3);
+  }),
+  // The problem has no title: the server text is not a text of the app, thus en-XA cannot transform it.
+  // The values of an item without the edit form, for a role that cannot change the item.
+  roleScreen('read-only values of an auditor', `${T}/risk-policy`, principal('auditor'), async (page) => {
+    await expect(page.locator('main pre.json')).toBeVisible();
+  }),
+  roleScreen('error of the role check', '#/tenants', { status: 503, body: { status: 503, code: 'unavailable' } }, async (page) => {
+    await expect(page.locator('main [role="alert"]')).toBeVisible();
+  }),
+]);

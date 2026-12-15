@@ -1,4 +1,5 @@
 import type * as AdminApi from './generated/admin-api';
+import type { Principal } from './principal';
 import type {
   AuditEvent,
   Client,
@@ -43,6 +44,7 @@ import type { Connection, ConnectionCreate, ConnectionWrite, IdentityImport } fr
  */
 
 export const fromServer = {
+  principal: (v: AdminApi.Principal): Principal => v,
   tenant: (v: AdminApi.Tenant): Tenant => v,
   tenantList: (v: AdminApi.TenantList): ListResponse<Tenant> => v,
   client: (v: AdminApi.Client): Client => v,

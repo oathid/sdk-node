@@ -324,6 +324,8 @@ async function mockApi(page: Page, overrides: Override[] = []): Promise<Recorded
     }
 
     if (method === 'GET') {
+      // GET /me (oathid/sdk-node#16): an owner key. The tests of the other roles are in test/ui/admin.roles.spec.ts.
+      if (path === '/me') return fulfill(route, 200, { type: 'api_key', id: 'key_01JF6Y', name: 'Test owner', role: 'owner', tenant_ids: [] });
       if (parts.length === 1) return fulfill(route, 200, page2(tenants, url.searchParams, Number(url.searchParams.get('limit') ?? 50)));
       if (!tenant) return fulfill(route, 404, problem(404, 'The tenant does not exist.', 'not_found'));
       if (parts.length === 2) return fulfill(route, 200, tenant);
@@ -389,7 +391,7 @@ test.describe('signed out', () => {
     await expect(h1(page, 'Tenants')).toBeFocused();
     await expect(page).toHaveURL(/#\/tenants$/);
 
-    const validate = requests.find((r) => r.path === '/tenants' && r.query.get('limit') === '1');
+    const validate = requests.find((r) => r.path === '/me');
     expect(validate?.headers['authorization']).toBe(`Bearer ${API_KEY}`);
     const list = requests.filter((r) => r.path === '/tenants' && r.query.get('limit') === '50');
     expect(list.length).toBeGreaterThan(0);
@@ -422,7 +424,7 @@ test.describe('signed out', () => {
   });
 
   test('sign-in shows an error for a 403 key', async ({ page }) => {
-    await mockApi(page, [{ path: /^\/tenants$/, status: 403, body: problem(403, 'The key has no admin scope.', 'forbidden') }]);
+    await mockApi(page, [{ path: /^\/me$/, status: 403, body: problem(403, 'The key has no admin scope.', 'forbidden') }]);
     await page.goto('/#/sign-in');
     await page.getByLabel('API key').fill(API_KEY);
     await page.getByRole('button', { name: 'Sign in' }).click();

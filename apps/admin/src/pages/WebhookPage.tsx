@@ -4,6 +4,8 @@ import { useTaggedResource, type TaggedResource } from '../api/hooks';
 import type { Webhook } from '../api/types';
 import { Data, ErrorAlert, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { DeletedPanel, DeleteSection, SaveActions } from '../components/editing';
+import { Permitted, RouteLink } from '../components/Permitted';
+import { ReadOnlyValues } from '../components/ReadOnlyValues';
 import { useEditForm } from '../components/useEditForm';
 import {
   validateWebhook,
@@ -104,21 +106,27 @@ export function WebhookPage({ tenantId, webhookId }: { tenantId: string; webhook
             ]}
           />
           {/* The editor uses the first version. Then it keeps the versions of its saves and reloads. */}
-          <WebhookEditor tenantId={tenantId} resource={resource} initial={state.data} />
-          <TestEvent tenantId={tenantId} webhookId={hook.id} />
+          <Permitted operation="updateWebhook" tenantId={tenantId} fallback={<ReadOnlyValues id="webhook-values" value={hook} />}>
+            <WebhookEditor tenantId={tenantId} resource={resource} initial={state.data} />
+          </Permitted>
+          <Permitted operation="testWebhook" tenantId={tenantId}>
+            <TestEvent tenantId={tenantId} webhookId={hook.id} />
+          </Permitted>
           <OtherFields fields={unknownFields(hook, KNOWN)} />
-          <DeleteSection
-            id="webhook-delete"
-            heading={t('webhook.deleteHeading')}
-            text={t('webhook.deleteText')}
-            question={t('webhook.deleteQuestion', { url: hook.url || hook.id })}
-            button={t('webhook.delete')}
-            busy={t('webhook.deleting')}
-            onDelete={async () => {
-              await api.deleteWebhook(tenantId, hook.id);
-              setDeleted(true);
-            }}
-          />
+          <Permitted operation="deleteWebhook" tenantId={tenantId}>
+            <DeleteSection
+              id="webhook-delete"
+              heading={t('webhook.deleteHeading')}
+              text={t('webhook.deleteText')}
+              question={t('webhook.deleteQuestion', { url: hook.url || hook.id })}
+              button={t('webhook.delete')}
+              busy={t('webhook.deleting')}
+              onDelete={async () => {
+                await api.deleteWebhook(tenantId, hook.id);
+                setDeleted(true);
+              }}
+            />
+          </Permitted>
         </>
       )}
     </>

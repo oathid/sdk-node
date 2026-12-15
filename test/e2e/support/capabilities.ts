@@ -15,6 +15,9 @@ import { FlowClient, type ApiResponse } from './flow-api';
 //   not set  A gate runs if the server has the feature, and skips if not.
 //   1        Each gate runs. A gate does not pass if the server does not have its feature.
 //   0        Each gate of a Preview 2 server feature skips.
+//
+// The variable does not apply to the features of Preview 3 (PREVIEW3). Their gates run if
+// the server has the feature, and skip if not.
 
 const AAL2 = 'urn:oathid:aal2';
 
@@ -28,6 +31,7 @@ export type ServerFeature =
   | 'consent'
   | 'logout'
   | 'theme_dark'
+  | 'admin_principal'
   | 'connections'
   | 'identity_import';
 
@@ -42,9 +46,13 @@ const TITLES: Record<ServerFeature, string> = {
   consent: 'the consent of a third-party client (oathid/oathid#24)',
   logout: 'the logout flow (oathid/oathid#10)',
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
+  admin_principal: 'the credential of the request, GET /admin/v1/me (oathid/oathid#185, Preview 3)',
   connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
   identity_import: 'the identity import (oathid/oathid#42, Preview 3)',
 };
+
+/** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'identity_import']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -117,6 +125,13 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
       ? null
       : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
   },
+  // GET /me gives the role of the API key (Preview 3). An earlier server has no route: 404.
+  async admin_principal() {
+    const res = await admin<{ role?: unknown }>('/me');
+    return res.status === 200 && typeof res.body?.role === 'string'
+      ? null
+      : `GET /admin/v1/me gave HTTP ${res.status}${typeof res.body?.role === 'string' ? '' : ' without a role'}, not 200 with a role`;
+  },
   // The Admin API lists the connections of a tenant (Preview 3). An earlier server has no
   // route. It gives 404, and the body can be a text that is not JSON.
   async connections() {
@@ -154,7 +169,7 @@ function skipIfDisabled(): void {
 function apply(feature: ServerFeature, missing: string | null): void {
   if (missing === null) return;
   const text = `The server has no ${TITLES[feature]}: ${missing}.`;
-  if (preview2Mode() === 'all') {
+  if (preview2Mode() === 'all' && !PREVIEW3.has(feature)) {
     throw new Error(`OATHID_E2E_PREVIEW2=1, but the feature is missing. ${text}`);
   }
   test.skip(true, `${text} The gate runs when the server image of the stack has the feature.`);
@@ -166,7 +181,7 @@ function apply(feature: ServerFeature, missing: string | null): void {
  * Each process asks the server one time for each feature.
  */
 export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, 'consent'>>): Promise<void> {
-  skipIfDisabled();
+  if (features.some((feature) => !PREVIEW3.has(feature))) skipIfDisabled();
   for (const feature of features) {
     let result = results.get(feature);
     if (!result) {

@@ -3,7 +3,8 @@
  *
  * Input: the copy of the contract in openapi/ (record 0016). `yarn sync:api` updates the
  * copy from an oathid/oathid checkout. OATHID_OPENAPI_DIR sets a different folder.
- * Output: one file of types for each document.
+ * Output: one file of types for each document. For admin.yaml, also the roles that can use
+ * each operation (the extension x-oathid-roles).
  * With --check, the script makes the types in memory and compares them with the files.
  *
  * The script converts the subset of JSON Schema that the documents use. Do not change
@@ -34,8 +35,14 @@ interface Schema {
   description?: string;
 }
 
+interface OpenApiOperation {
+  operationId?: string;
+  'x-oathid-roles'?: unknown;
+}
+
 interface OpenApiDocument {
   info?: { title?: string; version?: string };
+  paths?: Record<string, Record<string, OpenApiOperation | unknown>>;
   components?: { schemas?: Record<string, Schema> };
 }
 
@@ -272,6 +279,70 @@ function themeOutputs(doc: OpenApiDocument): Array<{ output: string; text: strin
   ];
 }
 
+/*
+ * The extension x-oathid-roles of admin.yaml gives the roles that can use each operation.
+ * The admin app hides the actions that the role of the API key cannot do. The script stops
+ * with an error if an operation has no operationId or no roles, or if a role is not in
+ * the schema Role.
+ */
+const ADMIN_ROLES = 'apps/admin/src/api/generated/admin-roles.ts';
+const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
+
+function rolesOutput(doc: OpenApiDocument): { output: string; text: string } {
+  const roles = doc.components?.schemas?.Role?.enum;
+  if (!Array.isArray(roles) || roles.length === 0 || !roles.every((r) => typeof r === 'string')) {
+    throw new Error('admin.yaml: the schema Role must have an enum of strings.');
+  }
+  const operations: Array<{ id: string; method: string; path: string; roles: string[] }> = [];
+  for (const [path, item] of Object.entries(doc.paths ?? {})) {
+    for (const [method, value] of Object.entries(item ?? {})) {
+      if (!HTTP_METHODS.includes(method)) {
+        continue;
+      }
+      const operation = (value ?? {}) as OpenApiOperation;
+      const where = `admin.yaml: ${method.toUpperCase()} ${path}`;
+      const id = operation.operationId;
+      if (typeof id !== 'string' || !IDENT.test(id)) {
+        throw new Error(`${where} has no operationId.`);
+      }
+      if (operations.some((o) => o.id === id)) {
+        throw new Error(`${where}: the operationId ${id} is not unique.`);
+      }
+      const allowed = operation['x-oathid-roles'];
+      if (!Array.isArray(allowed) || allowed.length === 0) {
+        throw new Error(`${where} (${id}) has no x-oathid-roles.`);
+      }
+      for (const role of allowed) {
+        if (!roles.includes(role)) {
+          throw new Error(`${where} (${id}): x-oathid-roles has the role ${JSON.stringify(role)}, which is not in the schema Role.`);
+        }
+      }
+      operations.push({ id, method: method.toUpperCase(), path, roles: allowed as string[] });
+    }
+  }
+  operations.sort((a, b) => a.id.localeCompare(b.id, 'en'));
+  const lines = [
+    '/*',
+    ` * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit ${sourceCommit() ?? 'unknown'})`,
+    ' * by scripts/generate-api-types.ts. Do not change this file by hand.',
+    ' */',
+    "import type { Role } from './admin-api';",
+    '',
+    '/** The roles of an API key, in the sequence of the schema Role. */',
+    `export const ROLES: readonly Role[] = [${roles.map((r) => JSON.stringify(r)).join(', ')}];`,
+    '',
+    '/** The operationId of each operation of the Admin API. */',
+    'export type OperationId =',
+    ...operations.map((o, i) => `  | ${JSON.stringify(o.id)}${i === operations.length - 1 ? ';' : ''}`),
+    '',
+    '/** The roles that can use each operation (x-oathid-roles). The Admin API refuses the other roles with 403. */',
+    'export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {',
+    ...operations.map((o) => `  /** ${o.method} ${o.path} */\n  ${o.id}: [${o.roles.map((r) => JSON.stringify(r)).join(', ')}],`),
+    '};',
+  ];
+  return { output: ADMIN_ROLES, text: `${lines.join('\n')}\n` };
+}
+
 const outputs: Array<{ output: string; text: string; source: string }> = [];
 for (const target of TARGETS) {
   const source = join(inputDir, target.input);
@@ -281,6 +352,9 @@ for (const target of TARGETS) {
     for (const extra of themeOutputs(doc)) {
       outputs.push({ ...extra, source });
     }
+  }
+  if (target.input === 'admin.yaml') {
+    outputs.push({ ...rolesOutput(doc), source });
   }
 }
 
