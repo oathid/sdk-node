@@ -360,6 +360,8 @@ export class OathIDFlowElement extends LitElement {
       if (this.flowId) {
         flow = await this.client.get(this.flowId);
       } else if (this.linkError === LINK_EXPIRED) {
+        /* No flow: the theme of the client of the query applies. */
+        void this.loadTheme({});
         this.end(LINK_EXPIRED_TEXT);
         return;
       } else if (this.autoStart) {
@@ -502,7 +504,7 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
-  private async loadTheme(flow: Flow): Promise<void> {
+  private async loadTheme(flow: Pick<Flow, 'client_id'>): Promise<void> {
     if (this.noTheme || this.theme) {
       return;
     }
