@@ -40,6 +40,7 @@ import {
   type StepBlock,
 } from './render';
 import { installStyles } from './styles';
+import { connectionAutoOpenUrl } from './connections';
 import { applyTheme, colorMode } from '@oathid/theme';
 
 type Status = 'loading' | 'ready' | 'complete' | 'ended';
@@ -180,6 +181,10 @@ export class OathIDFlowElement extends LitElement {
    * the server does not support it.
    */
   locale = '';
+  /**
+   * Do not leave the page without a click: no redirect after the result, and no automatic
+   * open of the start URL of the step `connection`. The screen shows a link in each case.
+   */
   noRedirect = false;
   noTheme = false;
   /** The default logo. The logo of the theme of the tenant replaces it. */
@@ -600,12 +605,26 @@ export class OathIDFlowElement extends LitElement {
     try {
       const next = await this.client.submit(flow, values);
       this.handleFlow(next);
+      this.openConnection(flow.step.name, next);
     } catch (error) {
       /* A reload after an error (for example step_mismatch) is not the result of this submit. */
       this.submitGroup = undefined;
       this.handleError(error);
     } finally {
       this.busy = false;
+    }
+  }
+
+  /**
+   * Open the start URL of the step `connection` in the same window, if the submit of the
+   * step `identifier` gave that step (see `connectionAutoOpenUrl`). The screen also shows
+   * the link of the connection. Thus the person can select it if the browser does not
+   * open the URL.
+   */
+  protected openConnection(submittedStep: string, next: Flow): void {
+    const url = this.noRedirect ? undefined : connectionAutoOpenUrl(submittedStep, next);
+    if (url) {
+      globalThis.location?.assign(url);
     }
   }
 

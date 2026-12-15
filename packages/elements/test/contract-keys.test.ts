@@ -9,6 +9,19 @@ import { DEFAULT_TEXTS } from '../src/i18n';
  * default text with the same placeholders. Add each new key of the contract to this list.
  */
 const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
+  /* The upstream sign-in, the step profile and the link of a connection (Preview 3, part B). */
+  'button.change_identifier': 'Use a different email address',
+  'button.connection_link': 'Link {name}',
+  'error.connection_account_exists': 'An account with this email address exists. Sign in with a different method.',
+  'error.connection_failed': 'The sign-in with {name} did not complete. Try again or use a different method.',
+  'error.connection_traits_missing': '{name} did not give the data that your account must have.',
+  'error.connection_unavailable': 'This app cannot open the sign-in of your organization.',
+  'info.connection_domain': 'Your organization uses {name} for the sign-in.',
+  'info.connection_link': 'Link the {name} account {account} to your account? Then you can sign in with {name}.',
+  'info.connection_link_hint': 'Sign in with your other method. Then you can link {name}.',
+  'info.profile': 'Complete your profile to continue.',
+  'success.connection_linked': '{name} is linked.',
+  /* Release 0.1 and Preview 2. */
   'button.accept': 'Allow',
   'button.back_to_app': 'Back to the app',
   'button.cancel': 'Cancel',
