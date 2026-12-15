@@ -27,7 +27,9 @@ export type ServerFeature =
   | 'step_up'
   | 'consent'
   | 'logout'
-  | 'theme_dark';
+  | 'theme_dark'
+  | 'connections'
+  | 'identity_import';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -40,6 +42,8 @@ const TITLES: Record<ServerFeature, string> = {
   consent: 'the consent of a third-party client (oathid/oathid#24)',
   logout: 'the logout flow (oathid/oathid#10)',
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
+  connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
+  identity_import: 'the identity import (oathid/oathid#42, Preview 3)',
 };
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
@@ -112,6 +116,24 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
     return res.status === 400 && pointers.some((p) => p.startsWith('/tokens_dark'))
       ? null
       : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
+  },
+  // The Admin API lists the connections of a tenant (Preview 3). An earlier server has no
+  // route. It gives 404, and the body can be a text that is not JSON.
+  async connections() {
+    const path = `/tenants/${await devTenantId()}/connections?limit=1`;
+    const res = await admin<{ data?: unknown }>(path).catch(() => undefined);
+    return res?.status === 200 && Array.isArray(res.body?.data)
+      ? null
+      : `GET /admin/v1/tenants/{tenant_id}/connections gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}, not 200 with a list`;
+  },
+  // The Admin API lists the identity import jobs of a tenant (Preview 3). An earlier server
+  // has no route: 404.
+  async identity_import() {
+    const path = `/tenants/${await devTenantId()}/identity-imports?limit=1`;
+    const res = await admin<{ data?: unknown }>(path).catch(() => undefined);
+    return res?.status === 200 && Array.isArray(res.body?.data)
+      ? null
+      : `GET /admin/v1/tenants/{tenant_id}/identity-imports gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}, not 200 with a list`;
   },
 };
 
