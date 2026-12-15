@@ -10,6 +10,21 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-15
+
+### Added
+
+- The sign-in screens show the passwords and the SMS codes of Preview 3. The identifier
+  field is an email address field, a phone number field or a field for the two, as the
+  server sends it. The step `password` shows the identifier as a read-only username field
+  and a password field with a control that shows the password. It also has a link to the
+  account recovery. The step `password_create` shows the length of a new password as a
+  hint. A submit hides a shown password again.
+- An input node with a `hint` shows the hint below its label. The field refers to the hint
+  and to its errors with `aria-describedby`.
+- The account page shows the section of the password, with the buttons that set, change
+  and remove a password.
+
 ## [0.17.0] - 2026-12-15
 
 ### Changed
@@ -292,7 +307,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/oathid/sdk-node/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/oathid/sdk-node/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/oathid/sdk-node/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/oathid/sdk-node/compare/v0.14.0...v0.15.0
