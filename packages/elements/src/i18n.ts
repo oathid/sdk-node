@@ -28,11 +28,14 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.registration_failed': 'The registration failed. Try again later.',
   'error.registration_denied': 'The registration is not permitted.',
   'error.token_denied': 'The token issue is not permitted.',
-  /* The label keys of the image and redirect nodes (Flow API 1.0). */
+  /* The label keys of the image node (Flow API 1.0). */
   'image.default': 'Image from the server',
   'image.totp_qr': 'QR code with the key for the authenticator app',
   'label.totp_secret': 'Setup key',
-  'button.redirect': 'Continue with {provider}',
+  /* The label key of the redirect node (Preview 3). The context has `name`, the name of the connection. */
+  'button.connection': 'Continue with {name}',
+  /* The text of a redirect node without a label and without a provider preset. Only the UI shows it. */
+  'button.connection_default': 'Continue with single sign-on',
   /* The keys of the consent step of a third-party client (Flow API, Preview 2). */
   'info.consent_request': '{client_name} wants access to your account.',
   'scope.openid': 'Your account ID',
@@ -61,6 +64,35 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'button.cancel': 'Cancel',
   'error.acr_unavailable':
     'You cannot confirm the sign-in at the level that the app asks for. Add a passkey or an authenticator app in your account settings.',
+  /*
+   * The passwords and the SMS codes (Flow API, Preview 3). The hints and the length error
+   * have `min` and `max` in their context. `link.forgot_password` and `button.password_show`
+   * are texts that only the UI shows. `title.account.password` is the heading of the
+   * account page.
+   */
+  'field.identifier_phone': 'Phone number',
+  'field.identifier_any': 'Email address or phone number',
+  'hint.identifier_phone': 'Use the international format, for example +44 20 7946 0000.',
+  'error.phone_invalid': 'Enter the phone number in the international format, for example +44 20 7946 0000.',
+  'error.identifier_any_invalid': 'Enter a valid email address or phone number.',
+  'error.phone_country': 'You cannot use a phone number from this country.',
+  'button.password': 'Sign in with a password',
+  'button.password_register': 'Register with a password',
+  'button.sms_code': 'Text me a code',
+  'field.password': 'Password',
+  'field.new_password': 'New password',
+  'hint.password_length': 'Use {min} to {max} characters.',
+  'error.password_invalid': 'The identifier or the password is not correct.',
+  'error.sign_in_unavailable': 'You cannot sign in at this time. Try again later.',
+  'error.password_length': 'Use {min} to {max} characters.',
+  'error.password_breached': 'This password is in a list of breached passwords. Use a different password.',
+  'error.password_identifier': 'Do not use your email address or phone number in the password.',
+  'button.password_set': 'Set a password',
+  'button.password_change': 'Change the password',
+  'success.password_saved': 'The password is saved.',
+  'link.forgot_password': 'Forgot your password?',
+  'button.password_show': 'Show the password',
+  'title.account.password': 'Password',
   /* The label keys of the logout flow (Flow API, Preview 2). */
   'info.logout_request': 'Do you want to sign out?',
   'info.logout_client': '{client_name} asks to sign you out.',
