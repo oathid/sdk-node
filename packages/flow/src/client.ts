@@ -1,3 +1,4 @@
+import { CONNECTION_RETURN_STEP, parseConnectionReturn, type ConnectionReturn } from './connections';
 import { CsrfInvalidError, NetworkError, OathIDError, errorFromResponse } from './errors';
 import { createPkcePair, type PkcePair } from './pkce';
 import { newTraceId, traceparent } from './trace';
@@ -80,10 +81,22 @@ export interface DataExport {
   filename: string;
 }
 
-/** The result of `startNative`: the flow and the PKCE pair. Keep the verifier for the token request. */
+/**
+ * The result of `startNative`: the flow and the PKCE pair. Keep the verifier for the token
+ * request, and for the step `connection_return` of an upstream sign-in.
+ */
 export interface NativeStart {
   flow: Flow;
   pkce: PkcePair;
+}
+
+/** The options of `completeConnection`. */
+export interface CompleteConnectionOptions {
+  /**
+   * The PKCE verifier of the `code_challenge` of the start of the flow. The default is the
+   * verifier of `startNative()` or of `setCodeVerifier()`.
+   */
+  codeVerifier?: string;
 }
 
 function isFlow(value: unknown): value is Flow {
@@ -105,6 +118,7 @@ export class FlowClient {
   private readonly traceIds = new Map<string, string>();
   private readonly csrfTokens = new Map<string, string>();
   private readonly flowTokens = new Map<string, string>();
+  private readonly codeVerifiers = new Map<string, string>();
   private sessionCsrfToken: string | undefined;
 
   constructor(options: FlowClientOptions = {}) {
@@ -151,7 +165,44 @@ export class FlowClient {
       code_challenge: pkce.challenge,
       code_challenge_method: pkce.method,
     });
+    if (isFlow(flow)) {
+      this.codeVerifiers.set(flow.id, pkce.verifier);
+    }
     return { flow, pkce };
+  }
+
+  /**
+   * Native mode: continue a flow after an upstream sign-in. The app opens the start URL of
+   * a `redirect` node in the system browser (see `connectionStartUrl`). Then OathID sends
+   * the browser to the `return_to` of the flow. Give that return URI to this function:
+   *
+   * - With `code`: the function submits the step `connection_return` with `code` and the
+   *   PKCE `code_verifier` of the start of the flow.
+   * - With `error` (for example `connection_failed`): the function reads the flow. The step
+   *   `identifier` then has the step message `error.connection_failed`.
+   *
+   * The function returns the next flow: the next step or the result. If the person closes
+   * the system browser, submit `action` = `cancel` in the step `connection_return`.
+   */
+  async completeConnection(returnUri: string | URL | ConnectionReturn, options: CompleteConnectionOptions = {}): Promise<Flow> {
+    if (this.mode !== 'native') {
+      throw new OathIDError('native_only', 'Only a native flow gets a return URI. A browser flow returns to the UI.');
+    }
+    const parsed = typeof returnUri === 'object' && 'flowId' in returnUri ? returnUri : parseConnectionReturn(returnUri);
+    if (!parsed?.flowId) {
+      throw new OathIDError('connection_return_invalid', 'The return URI must have the query parameter flow, with code or error.');
+    }
+    if (parsed.error || !parsed.code) {
+      return this.get(parsed.flowId);
+    }
+    const codeVerifier = options.codeVerifier ?? this.codeVerifiers.get(parsed.flowId);
+    if (!codeVerifier) {
+      throw new OathIDError(
+        'pkce_required',
+        'The step connection_return needs the PKCE verifier of the start of the flow. Use setCodeVerifier().',
+      );
+    }
+    return this.submit({ id: parsed.flowId, step: CONNECTION_RETURN_STEP }, { code: parsed.code, code_verifier: codeVerifier });
   }
 
   /** Read the current state of a flow. */
@@ -191,6 +242,7 @@ export class FlowClient {
     await this.request<void>('DELETE', `/v1/flows/${encodeURIComponent(flowId)}`, { flowId, csrf: true });
     this.csrfTokens.delete(flowId);
     this.flowTokens.delete(flowId);
+    this.codeVerifiers.delete(flowId);
   }
 
   /**
@@ -330,6 +382,19 @@ export class FlowClient {
   /** Native mode: read the flow token of a flow. */
   getFlowToken(flowId: string): string | undefined {
     return this.flowTokens.get(flowId);
+  }
+
+  /**
+   * Native mode: give the PKCE verifier of a flow, for example after the app restarts while
+   * the system browser shows the provider. `completeConnection` sends it.
+   */
+  setCodeVerifier(flowId: string, verifier: string): void {
+    this.codeVerifiers.set(flowId, verifier);
+  }
+
+  /** Native mode: read the PKCE verifier of a flow. */
+  getCodeVerifier(flowId: string): string | undefined {
+    return this.codeVerifiers.get(flowId);
   }
 
   private remember(flow: Flow): void {
