@@ -241,6 +241,8 @@ export class OathIDFlowElement extends LitElement {
   private passkeyBusy = false;
   private lastStepKey = '';
   protected focusAfterRender: 'step' | 'error' | 'title' | undefined;
+  /* True after a response with an error for the same step: the next render clears the password fields. */
+  private clearPasswords = false;
   private endedText = '';
   private loadSeq = 0;
   /* True if the last start of a new flow did not complete. Then "Try again" starts a new flow again. */
@@ -317,6 +319,12 @@ export class OathIDFlowElement extends LitElement {
     /* An empty flow ID starts a flow in firstUpdated(), if auto-start is set. */
     if (changed.has('flowId') && this.flowId && this.flow?.id !== this.flowId) {
       void this.load();
+    }
+    if (this.clearPasswords) {
+      this.clearPasswords = false;
+      for (const input of Array.from(this.querySelectorAll<HTMLInputElement>('input[type="password"]'))) {
+        input.value = '';
+      }
     }
     this.applyFocus();
     void this.armConditional();
@@ -472,7 +480,8 @@ export class OathIDFlowElement extends LitElement {
     }
     this.status = 'ready';
     const key = `${flow.id}:${flow.step.name}`;
-    if (key !== this.lastStepKey) {
+    const sameStep = key === this.lastStepKey;
+    if (!sameStep) {
       this.lastStepKey = key;
       this.revealed = new Set();
       this.focusAfterRender = 'step';
@@ -486,6 +495,10 @@ export class OathIDFlowElement extends LitElement {
       this.focusAfterRender = 'step';
     } else if (hasErrors(flow)) {
       this.focusAfterRender = 'error';
+    }
+    if (sameStep && hasErrors(flow)) {
+      /* The same step with an error, for example an incorrect password: the person types the password again. */
+      this.clearPasswords = true;
     }
   }
 
