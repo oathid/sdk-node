@@ -146,7 +146,11 @@ if (route.kind === 'redirect') {
   }
   /* The logout screen ignores auto-start: only the end session endpoint starts a logout flow. */
   element.setAttribute('auto-start', '');
-  if (route.tag === 'oathid-sign-in') {
+  /*
+   * The sign-in screen links to the recovery. The `password` step also shows the link
+   * "Forgot your password?" in a step_up flow and on the account page.
+   */
+  if (route.tag === 'oathid-sign-in' || route.tag === 'oathid-step-up' || route.tag === 'oathid-account') {
     element.setAttribute('recovery-href', RECOVERY_PATH);
   }
   if (route.tag === 'oathid-logout' && hasAccountPage) {

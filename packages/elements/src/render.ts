@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { keyed } from 'lit/directives/keyed.js';
 import {
   passkeyCeremony,
   type ButtonNode,
@@ -34,6 +35,13 @@ export interface RenderContext {
    * button secondary) then use these nodes.
    */
   stepNodes?: Array<FlowNode | UnknownNode>;
+  /** The IDs of the password fields that show their value. */
+  revealed?: ReadonlySet<string>;
+  /**
+   * Show or hide the value of a password field, by the ID of the field. Without this
+   * function, a password field has no control that shows the password.
+   */
+  onReveal?: (id: string) => void;
 }
 
 /* Attributes from the server that the renderer copies to an input. Other attributes are ignored. */
@@ -100,29 +108,87 @@ function attr(node: InputNode, name: (typeof INPUT_ATTRIBUTES)[number]): string 
   return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
 }
 
-function defaultAutocomplete(node: InputNode): string | undefined {
-  if (node.input_type === 'code') {
-    return 'one-time-code';
+/* The step of a new password. Its password field gets `new-password` if the server sends no autocomplete value. */
+const PASSWORD_CREATE_STEP = 'password_create';
+
+function defaultAutocomplete(node: InputNode, stepName: string): string | undefined {
+  switch (node.input_type) {
+    case 'code':
+      return 'one-time-code';
+    case 'email':
+      return 'email';
+    case 'tel':
+      return 'tel';
+    case 'password':
+      return stepName === PASSWORD_CREATE_STEP ? 'new-password' : 'current-password';
+    default:
+      return undefined;
   }
-  if (node.input_type === 'email') {
-    return 'email';
-  }
-  if (node.input_type === 'tel') {
-    return 'tel';
-  }
-  return undefined;
 }
 
-function renderInput(node: InputNode, ctx: RenderContext): TemplateResult {
-  const type = inputType(node);
-  const value = node.value;
+/**
+ * Return true if a hidden input can be the username of a password, for example in the
+ * steps `password` and `password_create`. The server gives it `autocomplete` = `username`
+ * and the identifier as its value. In a step with a password field, the renderer shows it
+ * as a read-only username field. Thus a password manager keeps the identifier and the
+ * password as a pair. In a different step, it stays a hidden input.
+ */
+export function isUsernameField(node: InputNode): boolean {
+  const autocomplete = attr(node, 'autocomplete');
+  return (
+    node.input_type === 'hidden' &&
+    typeof node.value === 'string' &&
+    node.value !== '' &&
+    !!autocomplete &&
+    autocomplete.split(/\s+/).includes('username')
+  );
+}
+
+/** Return the IDs for `aria-describedby`: the hint first, then the messages. */
+function describedBy(hintId: string | undefined, messagesId: string, node: InputNode): string | undefined {
+  const ids = [hintId, node.messages?.length ? messagesId : undefined].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+}
+
+function renderHint(id: string | undefined, node: InputNode, ctx: RenderContext): TemplateResult | typeof nothing {
+  return id && node.hint ? html`<p class="oathid-field-hint" id=${id}>${ctx.t(node.hint)}</p>` : nothing;
+}
+
+/*
+ * The control that shows the value of a password field. Its label does not change, and
+ * `aria-pressed` gives its state.
+ */
+function renderReveal(id: string, revealed: boolean, ctx: RenderContext): TemplateResult | typeof nothing {
+  const onReveal = ctx.onReveal;
+  if (!onReveal) {
+    return nothing;
+  }
+  return html`<button
+    type="button"
+    class="oathid-button oathid-button-secondary oathid-reveal"
+    aria-controls=${id}
+    aria-pressed=${revealed ? 'true' : 'false'}
+    @click=${() => onReveal(id)}
+  >
+    ${ctx.t('button.password_show')}
+  </button>`;
+}
+
+/* The data of the step that an input needs. `username`: show a hidden input as the read-only username field. */
+interface InputPlace {
+  stepName: string;
+  username: boolean;
+}
+
+function renderInput(node: InputNode, ctx: RenderContext, { stepName, username }: InputPlace): TemplateResult {
+  const type = username ? 'text' : inputType(node);
   if (type === 'hidden') {
-    return html`<input type="hidden" name=${node.name} .value=${value == null ? '' : String(value)} />`;
+    return html`<input type="hidden" name=${node.name} .value=${node.value == null ? '' : String(node.value)} />`;
   }
   const id = fieldId(ctx.idPrefix, node.name);
   const messagesId = `${id}-messages`;
+  const hintId = node.hint ? `${id}-hint` : undefined;
   const hasError = (node.messages ?? []).some((m) => m.type === 'error');
-  const describedBy = node.messages?.length ? messagesId : undefined;
   const label = ctx.t(node.label ?? { key: `field.${node.name}`, text: node.name });
 
   if (type === 'checkbox') {
@@ -131,38 +197,49 @@ function renderInput(node: InputNode, ctx: RenderContext): TemplateResult {
         type="checkbox"
         id=${id}
         name=${node.name}
-        .checked=${value === true || value === 'true'}
+        .checked=${node.value === true || node.value === 'true'}
         ?required=${!!node.required}
         aria-invalid=${hasError ? 'true' : 'false'}
-        aria-describedby=${ifDefined(describedBy)}
+        aria-describedby=${ifDefined(describedBy(hintId, messagesId, node))}
       />
       <label for=${id}>${label}</label>
-      ${renderFieldMessages(messagesId, node.messages, ctx.t)}
+      ${renderHint(hintId, node, ctx)} ${renderFieldMessages(messagesId, node.messages, ctx.t)}
     </div>`;
   }
 
   const isCode = node.input_type === 'code';
+  const isPassword = type === 'password';
+  /* A password field never shows a value from the server, a URL or a storage. */
+  const value = isPassword || node.value == null ? '' : String(node.value);
+  const revealed = isPassword && !!ctx.onReveal && !!ctx.revealed?.has(id);
+  /* A value that is not words: no capital letters, and no spell check (also for a password that shows as text). */
+  const literal = type === 'email' || type === 'tel' || isPassword || isCode || username || node.name === 'identifier';
+  /* A phone number, and a field that can have a phone number, is left to right also in a right-to-left page. */
+  const leftToRight = type === 'tel' || username || (node.name === 'identifier' && type === 'text');
   return html`<div class="oathid-field">
     <label for=${id}>${label}</label>
+    ${renderHint(hintId, node, ctx)}
     <input
-      type=${type}
+      type=${revealed ? 'text' : type}
       id=${id}
       name=${node.name}
-      .value=${value == null ? '' : String(value)}
-      ?required=${!!node.required}
-      autocomplete=${ifDefined(attr(node, 'autocomplete') ?? defaultAutocomplete(node))}
+      .value=${value}
+      ?required=${!!node.required && !username}
+      ?readonly=${username}
+      dir=${ifDefined(leftToRight ? 'ltr' : undefined)}
+      autocomplete=${ifDefined(username ? 'username' : (attr(node, 'autocomplete') ?? defaultAutocomplete(node, stepName)))}
       inputmode=${ifDefined(attr(node, 'inputmode') ?? (isCode ? 'numeric' : undefined))}
       maxlength=${ifDefined(attr(node, 'maxlength'))}
       minlength=${ifDefined(attr(node, 'minlength'))}
       pattern=${ifDefined(attr(node, 'pattern'))}
       placeholder=${ifDefined(attr(node, 'placeholder'))}
-      autocapitalize=${ifDefined(attr(node, 'autocapitalize') ?? (type === 'email' || isCode ? 'off' : undefined))}
-      spellcheck=${ifDefined(attr(node, 'spellcheck') ?? (type === 'email' || isCode ? 'false' : undefined))}
+      autocapitalize=${ifDefined(attr(node, 'autocapitalize') ?? (literal ? 'off' : undefined))}
+      spellcheck=${ifDefined(attr(node, 'spellcheck') ?? (literal ? 'false' : undefined))}
       enterkeyhint=${ifDefined(attr(node, 'enterkeyhint'))}
       aria-invalid=${hasError ? 'true' : 'false'}
-      aria-describedby=${ifDefined(describedBy)}
+      aria-describedby=${ifDefined(describedBy(hintId, messagesId, node))}
     />
-    ${renderFieldMessages(messagesId, node.messages, ctx.t)}
+    ${isPassword ? renderReveal(id, revealed, ctx) : nothing} ${renderFieldMessages(messagesId, node.messages, ctx.t)}
   </div>`;
 }
 
@@ -525,6 +602,7 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const stepNodes = (ctx.stepNodes ?? step.nodes).filter(isKnownNode);
   const stepHasField = stepNodes.some((n) => n.type === 'input' && n.input_type !== 'hidden');
   const hasCodeField = stepNodes.some((n) => n.type === 'input' && n.input_type === 'code');
+  const hasPasswordField = stepNodes.some((n) => n.type === 'input' && n.input_type === 'password');
   const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryInStep(n as ButtonNode, hasCodeField));
   const lastField = nodes.findLastIndex((n) => n.type === 'input' && n.input_type !== 'hidden');
   let needsContinue = hasField && !hasPrimaryButton;
@@ -562,7 +640,11 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
     const afterFields = index > lastField;
     switch (node.type) {
       case 'input':
-        return renderInput(node as InputNode, ctx);
+        /* A new step gets new fields. Thus a field never keeps a value that the person typed in a different step. */
+        return html`${keyed(
+          `${step.name}\u0000${node.name}`,
+          renderInput(node as InputNode, ctx, { stepName: step.name, username: hasPasswordField && isUsernameField(node as InputNode) }),
+        )}`;
       case 'button': {
         const button = node as ButtonNode;
         const before = needsContinue && afterFields ? continueButton() : nothing;

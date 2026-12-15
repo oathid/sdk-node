@@ -64,6 +64,35 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'button.cancel': 'Cancel',
   'error.acr_unavailable':
     'You cannot confirm the sign-in at the level that the app asks for. Add a passkey or an authenticator app in your account settings.',
+  /*
+   * The passwords and the SMS codes (Flow API, Preview 3). The hints and the length error
+   * have `min` and `max` in their context. `link.forgot_password` and `button.password_show`
+   * are texts that only the UI shows. `title.account.password` is the heading of the
+   * account page.
+   */
+  'field.identifier_phone': 'Phone number',
+  'field.identifier_any': 'Email address or phone number',
+  'hint.identifier_phone': 'Use the international format, for example +44 20 7946 0000.',
+  'error.phone_invalid': 'Enter the phone number in the international format, for example +44 20 7946 0000.',
+  'error.identifier_any_invalid': 'Enter a valid email address or phone number.',
+  'error.phone_country': 'You cannot use a phone number from this country.',
+  'button.password': 'Sign in with a password',
+  'button.password_register': 'Register with a password',
+  'button.sms_code': 'Text me a code',
+  'field.password': 'Password',
+  'field.new_password': 'New password',
+  'hint.password_length': 'Use {min} to {max} characters.',
+  'error.password_invalid': 'The identifier or the password is not correct.',
+  'error.sign_in_unavailable': 'You cannot sign in at this time. Try again later.',
+  'error.password_length': 'Use {min} to {max} characters.',
+  'error.password_breached': 'This password is in a list of breached passwords. Use a different password.',
+  'error.password_identifier': 'Do not use your email address or phone number in the password.',
+  'button.password_set': 'Set a password',
+  'button.password_change': 'Change the password',
+  'success.password_saved': 'The password is saved.',
+  'link.forgot_password': 'Forgot your password?',
+  'button.password_show': 'Show the password',
+  'title.account.password': 'Password',
   /* The label keys of the logout flow (Flow API, Preview 2). */
   'info.logout_request': 'Do you want to sign out?',
   'info.logout_client': '{client_name} asks to sign you out.',

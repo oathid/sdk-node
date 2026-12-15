@@ -39,6 +39,10 @@ export const STYLES = `
 .oathid-root form { display: flex; flex-direction: column; gap: 1rem; margin: 0; }
 .oathid-root .oathid-field { display: flex; flex-direction: column; gap: 0.375rem; }
 .oathid-root .oathid-field label { font-weight: 600; }
+.oathid-root .oathid-field-hint { margin: 0; color: ${v('color-muted')}; font-size: 0.9375rem; }
+.oathid-root .oathid-field input[readonly] { background: ${v('color-background')}; }
+.oathid-root .oathid-button.oathid-reveal { align-self: flex-start; inline-size: auto; min-block-size: 2.25rem; padding-block: 0.25rem; font-weight: 500; }
+.oathid-root .oathid-reveal[aria-pressed="true"] { color: ${v('color-primary-contrast')}; background: ${v('color-primary')}; }
 .oathid-root .oathid-required { font-weight: 400; color: ${v('color-muted')}; }
 .oathid-root .oathid-check { flex-direction: row; align-items: flex-start; gap: 0.5rem; }
 .oathid-root .oathid-check label { font-weight: 400; }
@@ -149,6 +153,7 @@ export const STYLES = `
   .oathid-root .oathid-badge { border: 1px solid CanvasText; }
   .oathid-root .oathid-section-title:focus-visible, .oathid-root .oathid-device-confirm-text:focus-visible { outline: 3px solid Highlight; }
   .oathid-root .oathid-button { border: 2px solid ButtonText; forced-color-adjust: auto; }
+  .oathid-root .oathid-reveal[aria-pressed="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
   .oathid-root input[aria-invalid="true"] { border: 2px solid Mark; }
   .oathid-root input:focus-visible, .oathid-root button:focus-visible, .oathid-root a:focus-visible,
   .oathid-root .oathid-title:focus-visible { outline: 3px solid Highlight; }

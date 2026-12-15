@@ -12,6 +12,7 @@ import {
   type AccountMockOptions,
 } from './account-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
+import { ACCOUNT_URL } from './servers';
 
 /* The account page (oathid/sdk-node#7): the settings flow and the session endpoints. */
 
@@ -123,7 +124,7 @@ test.describe('account page', () => {
     await page.waitForURL(/\/sign-in\?/);
     const url = new URL(page.url());
     expect(url.searchParams.get('client_id')).toBe('cli_sample');
-    expect(url.searchParams.get('return_to')).toBe('http://localhost:4173/account?client_id=cli_sample');
+    expect(url.searchParams.get('return_to')).toBe(`${ACCOUNT_URL}/account?client_id=cli_sample`);
   });
 
   test('a person changes the name and saves it with the keyboard only', async ({ page }) => {
@@ -233,7 +234,7 @@ test.describe('account page', () => {
     const signIn = page.getByRole('link', { name: 'Sign in' });
     const href = new URL((await signIn.getAttribute('href'))!);
     expect(href.pathname).toBe('/sign-in');
-    expect(href.searchParams.get('return_to')).toBe('http://localhost:4173/account?client_id=cli_sample');
+    expect(href.searchParams.get('return_to')).toBe(`${ACCOUNT_URL}/account?client_id=cli_sample`);
     expect(recorded.signOuts).toEqual([{ csrf: 'c2Vzc2lvbi1jc3Jm' }]);
   });
 
@@ -268,7 +269,7 @@ test.describe('account page', () => {
       mode: 'browser',
       client_id: 'cli_sample',
       max_age: 300,
-      return_to: 'http://localhost:4173/account?client_id=cli_sample&export=1',
+      return_to: `${ACCOUNT_URL}/account?client_id=cli_sample&export=1`,
     });
     const code = page.getByLabel('Code from the authenticator app');
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
