@@ -451,7 +451,7 @@ export interface Module extends ApiObject {
 
 /**
  * The body of a tenant update: a JSON Merge Patch (RFC 7396). The modules page sends only the
- * members `modules` and `module_config` of the settings. A null value of a slot in
+ * members `settings.modules` and `settings.module_config`. A null value of a slot in
  * `module_config` removes the configuration of the slot.
  */
 export interface TenantPatch {

@@ -24,14 +24,15 @@ import { flowDefinitionRequest, toValues as flowValues } from '../src/pages/Flow
 import { MAX_SECRET_BYTES, validateSecret } from '../src/pages/SecretsPage';
 import { parseHash, routeHref } from '../src/router';
 
-// The form of a module configuration from its JSON Schema (oathid/sdk-node#79), the merge
-// patch of the tenant, the tenant warnings, the secret form and the new flow members.
+// The tests of oathid/sdk-node#79: the form of a module configuration from its JSON Schema,
+// and the merge patch of the tenant. Also the tenant warnings, the secret form and the new
+// members of the flow definitions.
 
 /** A schema with each keyword that the form supports, a secret, and two members that it does not support. */
 const HTTP_SCHEMA = {
   type: 'object',
   properties: {
-    url: { type: 'string', format: 'uri', title: 'Endpoint URL', description: 'The URL of the SMS gateway.' },
+    url: { type: 'string', format: 'uri', title: 'Endpoint URL', description: 'The URL of the SMS gateway.', 'x-oathid-host': true },
     sender: { type: 'string', minLength: 3, maxLength: 11, pattern: '^[A-Za-z0-9]+$', default: 'OathID' },
     contact: { type: 'string', format: 'email' },
     timeout_ms: { type: 'integer', minimum: 100, maximum: 10000, default: 2000 },
@@ -109,7 +110,8 @@ describe('schemaForm', () => {
   });
 
   it('reads each keyword', () => {
-    expect(field('url')).toMatchObject({ required: true, format: 'uri', title: 'Endpoint URL', description: 'The URL of the SMS gateway.' });
+    expect(field('url')).toMatchObject({ required: true, format: 'uri', host: true, title: 'Endpoint URL', description: 'The URL of the SMS gateway.' });
+    expect(field('contact').host).toBe(false);
     expect(field('sender')).toMatchObject({ required: false, minLength: 3, maxLength: 11, pattern: '^[A-Za-z0-9]+$', default: 'OathID' });
     expect(field('contact').format).toBe('email');
     expect(field('timeout_ms')).toMatchObject({ minimum: 100, maximum: 10000, default: 2000 });
@@ -227,6 +229,9 @@ describe('the slots and the values of the form', () => {
   it('gives a hint from the keywords of a member', () => {
     expect(constraintHint(field('timeout_ms'))).toBe('A whole number. The minimum is 100. The maximum is 10,000. Default: 2,000.');
     expect(constraintHint(field('token'))).toBe('The name of a secret of the tenant. The configuration holds the name only.');
+    expect(constraintHint(field('url'))).toBe(
+      'A full URL, for example https://sms.example.com/send. The module connects only to the host of this value. The server refuses a loopback, link-local or private address.',
+    );
   });
 });
 
@@ -331,7 +336,10 @@ describe('the secret form', () => {
     expect(validateSecret({ name: '1token', value: 'x' }).name).toBeDefined();
     expect(validateSecret({ name: `a${'b'.repeat(63)}`, value: 'x' }).name).toBeDefined();
     expect(validateSecret({ name: 'sms_api.token-2', value: 'x' })).toEqual({});
+    // The limit counts the bytes of the UTF-8 value, not the characters.
     expect(validateSecret({ name: 'a', value: 'é'.repeat(MAX_SECRET_BYTES / 2 + 1) }).value).toBe('The maximum is 8 KiB.');
+    expect(validateSecret({ name: 'a', value: 'é'.repeat(MAX_SECRET_BYTES / 2) })).toEqual({});
+    expect(validateSecret({ name: 'a', value: 'x'.repeat(MAX_SECRET_BYTES + 1) }).value).toBe('The maximum is 8 KiB.');
   });
 });
 

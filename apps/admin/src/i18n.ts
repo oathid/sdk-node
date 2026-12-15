@@ -723,6 +723,8 @@ const en: Record<string, string> = {
   'schemaField.hint.maxLength': 'Use {maxLength} characters or fewer.',
   'schemaField.hint.uri': 'A full URL, for example https://sms.example.com/send.',
   'schemaField.hint.email': 'An email address.',
+  'schemaField.hint.host':
+    'The module connects only to the host of this value. The server refuses a loopback, link-local or private address.',
   'schemaField.hint.secret': 'The name of a secret of the tenant. The configuration holds the name only.',
   'schemaField.hint.default': 'Default: {value}.',
   'schemaField.error.select': 'Select a value.',
@@ -784,7 +786,7 @@ const en: Record<string, string> = {
   'flowDefinition.profileStep': 'Profile step',
   'flowDefinition.profileStepHint': 'The step asks for the necessary traits of the identity schema that the identity does not have.',
   'flowDefinition.profileStep.unset': 'Not set: the built-in behavior',
-  'flowDefinition.profileStep.missing_traits': 'After each sign-in and registration with a missing trait',
+  'flowDefinition.profileStep.missing_traits': 'When a trait is missing, after each sign-in and registration',
   'flowDefinition.profileStep.registration': 'After a registration only',
 };
 

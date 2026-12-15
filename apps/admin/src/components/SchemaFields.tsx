@@ -134,7 +134,8 @@ export function SchemaFieldInput({ id, field, value, onChange, error, secretName
       </select>
     );
   } else {
-    const inputMode = field.kind === 'integer' ? 'numeric' : field.kind === 'number' ? 'decimal' : field.format === 'uri' ? 'url' : undefined;
+    const inputMode =
+      field.kind === 'integer' ? 'numeric' : field.kind === 'number' ? 'decimal' : field.format === 'uri' || field.host ? 'url' : undefined;
     control = (
       <input
         id={id}

@@ -32,9 +32,9 @@ import {
   type Slot,
 } from '../module-config';
 
-// The modules page of a tenant (oathid/sdk-node#79): the module of each slot of the interface
-// catalog, and a form for the configuration of the module from its JSON Schema. The save is
-// one JSON Merge Patch of the tenant with If-Match.
+// The modules page of a tenant (oathid/sdk-node#79). It shows the module of each slot of the
+// interface catalog. It makes a form for the configuration of the module from its JSON Schema.
+// The save is one JSON Merge Patch of the tenant with If-Match.
 
 type Form = EditForm<ModuleValues, Tenant>;
 

@@ -3,7 +3,8 @@
 // `GET /modules`). The form supports these keywords: type (string, integer, number, boolean),
 // enum, format (uri, email), minimum, maximum, minLength, maxLength, pattern, default, title,
 // description and required, with one level of properties. A member with
-// "x-oathid-secret": true holds the name of a tenant secret, never a value.
+// "x-oathid-secret": true holds the name of a tenant secret, never a value. A member with
+// "x-oathid-host": true holds the endpoint of the module: the core lets the module connect only to its host.
 // No React here, thus the unit tests can examine it.
 import { mergePatchOf } from './api/merge-patch';
 import type { Module, Tenant, TenantPatch } from './api/types';
@@ -36,6 +37,8 @@ export interface SchemaField {
   minLength: number | undefined;
   maxLength: number | undefined;
   pattern: string | undefined;
+  /** True for the endpoint of the module ("x-oathid-host"). The module connects only to its host. */
+  host: boolean;
   /** The default value of the schema, if it agrees with the type of the member. */
   default: string | number | boolean | undefined;
 }
@@ -59,6 +62,7 @@ export interface Slot {
 export const KEY_DRIVER_SLOT = 'keys.driver';
 
 const SECRET_KEYWORD = 'x-oathid-secret';
+const HOST_KEYWORD = 'x-oathid-host';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -122,6 +126,7 @@ export function schemaForm(schema: unknown): SchemaForm {
       minLength: count(raw.minLength),
       maxLength: count(raw.maxLength),
       pattern: text(raw.pattern),
+      host: kind === 'string' && raw[HOST_KEYWORD] === true,
       default: fallback !== undefined && fallback !== null && agrees(fallback, type) ? (fallback as string | number | boolean) : undefined,
     });
   }
@@ -417,6 +422,7 @@ export function constraintHint(field: SchemaField): string {
   }
   if (field.format === 'uri') parts.push(t('schemaField.hint.uri'));
   if (field.format === 'email') parts.push(t('schemaField.hint.email'));
+  if (field.host) parts.push(t('schemaField.hint.host'));
   if (field.kind === 'secret') parts.push(t('schemaField.hint.secret'));
   if (field.default !== undefined && field.kind !== 'secret') {
     const value = typeof field.default === 'number' ? formatNumber(field.default) : String(field.default);
