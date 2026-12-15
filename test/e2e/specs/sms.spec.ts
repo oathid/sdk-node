@@ -22,10 +22,10 @@ import { env } from '../support/env';
 // its name has the run ID and the browser. The schema stays in the dev tenant, but no flow
 // definition uses it after the test.
 //
-// The test stack has no SMS receiver, and its server does not run in the dev role. Thus
-// the tenant has no SMS module, and the test sends no SMS. The region check of the server
-// occurs before the send. The test of the code step waits for a receiver in the stack
-// (oathid/oathid#191).
+// The test stack has no SMS receiver. Its server runs in the dev role, thus a tenant
+// without an SMS module uses sms.console: the server writes each SMS to its log. The test
+// sends no SMS, because the region check of the server occurs before the send. The test
+// of the code step waits for a receiver in the stack (oathid/oathid#191).
 
 test.beforeAll(() => requireServerFeatures('sms_code'));
 

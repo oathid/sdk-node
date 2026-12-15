@@ -479,6 +479,21 @@ function redirectText(node: RedirectNode, provider: string | undefined, ctx: Ren
   return ctx.t('button.connection_default');
 }
 
+/**
+ * Render a sequence of `redirect` nodes as one group of links. Each connection has one link
+ * (see `renderRedirect`). The text of each link has the name of the provider. Thus each
+ * link has its own accessible name. With `primary`, the links have the style of a primary
+ * action, for example in the step `connection` of the domain routing.
+ */
+function renderProviders(nodes: RedirectNode[], ctx: RenderContext, primary: boolean): TemplateResult | typeof nothing {
+  /* The renderer shows no link with a URL that is not safe. A group without links shows nothing. */
+  const links = nodes.map((node) => renderRedirect(node, ctx)).filter((link) => link !== nothing);
+  if (!links.length) {
+    return nothing;
+  }
+  return html`<div class="oathid-providers" role="group" data-primary=${primary ? 'true' : 'false'}>${links}</div>`;
+}
+
 /*
  * Button values of actions that do not send the fields of the step, for example "Send a
  * new code", or "Deny" in the `consent` step.
@@ -593,7 +608,8 @@ export function isSecondaryInStep(node: ButtonNode, hasCodeField: boolean): bool
  * A passkey button is a secondary action if the step has a code field (for example the
  * second factor: a TOTP code or a passkey), or if it has conditional mediation and a field.
  * Thus the submit of the code stays the primary action.
- * A sequence of scope texts (see `isScopeText`) shows as one list.
+ * A sequence of scope texts (see `isScopeText`) shows as one list. A sequence of
+ * `redirect` nodes shows as one group of links (see `renderProviders`).
  */
 export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const nodes = step.nodes.filter(isKnownNode);
@@ -620,20 +636,44 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   };
   const parts: unknown[] = [];
   let scopes: TextNode[] = [];
-  for (const [index, node] of nodes.entries()) {
-    if (isScopeText(node)) {
-      scopes.push(node);
-      continue;
-    }
+  let providers: RedirectNode[] = [];
+  /*
+   * In a step without a field and a primary action (the step `connection`), the link of a
+   * connection is the primary action. The rule uses the nodes of the full step, also in a
+   * form of one group.
+   */
+  const providersPrimary =
+    !stepHasField &&
+    !stepNodes.some((n) => n.type === 'button' && !isSecondaryInStep(n as ButtonNode, hasCodeField)) &&
+    !stepNodes.some((n) => n.type === 'passkey' && ctx.passkeySupported);
+  const flushScopes = () => {
     if (scopes.length) {
       parts.push(renderScopes(scopes, ctx));
       scopes = [];
     }
+  };
+  const flushProviders = () => {
+    if (providers.length) {
+      parts.push(renderProviders(providers, ctx, providersPrimary));
+      providers = [];
+    }
+  };
+  for (const [index, node] of nodes.entries()) {
+    if (isScopeText(node)) {
+      flushProviders();
+      scopes.push(node);
+      continue;
+    }
+    flushScopes();
+    if (node.type === 'redirect') {
+      providers.push(node as RedirectNode);
+      continue;
+    }
+    flushProviders();
     parts.push(renderNode(node, index));
   }
-  if (scopes.length) {
-    parts.push(renderScopes(scopes, ctx));
-  }
+  flushScopes();
+  flushProviders();
   return html`${parts}${needsContinue ? continueButton() : nothing}`;
 
   function renderNode(node: FlowNode, index: number): TemplateResult | typeof nothing {

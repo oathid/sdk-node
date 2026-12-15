@@ -106,6 +106,22 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.logout.flow_expired': 'This page expired. Go back to the app and sign out again.',
   'error.logout.flow_not_found': 'This link is not correct, or it expired. Go back to the app and sign out again.',
   'error.logout.flow_failed': 'The sign-out failed. Go back to the app and try again.',
+  /*
+   * The upstream sign-in (Flow API, Preview 3): the step messages of the step identifier after
+   * the return from a provider, the steps connection, profile and link_connection. The context
+   * has `name`, the name of the connection. `info.connection_link` also has `account`.
+   */
+  'error.connection_failed': 'The sign-in with {name} did not complete. Try again or use a different method.',
+  'error.connection_account_exists': 'An account with this email address exists. Sign in with a different method.',
+  'info.connection_link_hint': 'Sign in with your other method. Then you can link {name}.',
+  'error.connection_unavailable': 'This app cannot open the sign-in of your organization.',
+  'error.connection_traits_missing': '{name} did not give the data that your account must have.',
+  'info.connection_domain': 'Your organization uses {name} for the sign-in.',
+  'button.change_identifier': 'Use a different email address',
+  'info.profile': 'Complete your profile to continue.',
+  'info.connection_link': 'Link the {name} account {account} to your account? Then you can sign in with {name}.',
+  'button.connection_link': 'Link {name}',
+  'success.connection_linked': '{name} is linked.',
   /* The texts that the UI shows itself. */
   'title.sign_in': 'Sign in',
   'title.registration': 'Register',

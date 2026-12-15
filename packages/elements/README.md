@@ -87,6 +87,12 @@ use only the Flow API, through `@oathid/flow`.
   "You are signed out."
 - The `oathid-complete` event occurs when the flow has a result. Cancel the event to
   stop the redirect.
+- A sequence of `redirect` nodes shows as one group of links (`role="group"`). In the
+  step `connection` of the domain routing, the link is the primary action. The screen
+  opens the start URL of that step without a click only in the response of the submit of
+  the step `identifier`. After "Back" or a reload, the screen reads the flow at the step
+  `connection` and waits until the person selects the link.
+  With `no-redirect`, the screen opens no URL without a click.
 
 ## License
 
