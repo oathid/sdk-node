@@ -17,8 +17,11 @@ import { serverLogText, serviceLogText } from '../support/server-log';
 // the person opens the link again, the sign-in page shows the error. Each step on the
 // second device uses the keyboard only.
 
-/** The link of the email: `{issuer}/v1/links/{token}`. */
-const LINK_PATTERN = /(https?:\/\/[^\s"'<>]+\/v1\/links\/[A-Za-z0-9_-]+)/;
+/**
+ * The link of the email: `{issuer}/v1/links/{token}`. The token is the flow ID, a dot and 43
+ * characters of base64url.
+ */
+const LINK_PATTERN = /(https?:\/\/[^\s"'<>]+?\/v1\/links\/flw_[0-9A-Za-z]+\.[A-Za-z0-9_-]{43})/;
 
 /** Gives the status of GET /v1/session with the cookies of a page: 200 with a session, else 401. */
 async function sessionStatus(page: Page): Promise<number> {
