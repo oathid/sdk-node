@@ -25,11 +25,22 @@ import { ACCOUNT_URL } from './servers';
 /*
  * The upstream providers on the sign-in screen (oathid/sdk-node#12). The tests mock the
  * Flow API, the start URL of a connection, the provider and the callback. The start URL
- * sends the browser to the provider (303). The provider page has a link to the callback,
- * and the callback sends the browser back to the UI path of the flow (303), as OathID does.
+ * sends the browser to the provider. The provider page has a link to the callback, and
+ * the callback sends the browser back to the UI path of the flow, as OathID does.
  */
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+/*
+ * The server sends a 303. WebKit cannot fulfill a route with a redirect status. Thus the
+ * mock gives a page that replaces itself with the target. As with a 303, the history
+ * of the tab gets no entry for the start URL or the callback.
+ */
+const redirectTo = (location: string) => ({
+  status: 200,
+  contentType: 'text/html',
+  body: `<!doctype html><html lang="en"><title>Redirect</title><script>location.replace(${JSON.stringify(location)});</script></html>`,
+});
 
 /* The provider is not real: its host is in the reserved domain "example" (RFC 2606). */
 const PROVIDER = 'https://idp.example';
@@ -65,7 +76,7 @@ async function mockServer(page: Page, init: Partial<MockServer> & { flow: unknow
     const url = route.request().url();
     server.starts.push(url);
     const connection = url.split('/').pop()!;
-    return route.fulfill({ status: 303, headers: { location: `${PROVIDER}/authorize?connection=${connection}&state=st1` } });
+    return route.fulfill(redirectTo(`${PROVIDER}/authorize?connection=${connection}&state=st1`));
   });
   await page.route(`${PROVIDER}/**`, (route) => {
     const connection = new URL(route.request().url()).searchParams.get('connection') ?? 'con_google';
@@ -78,9 +89,17 @@ async function mockServer(page: Page, init: Partial<MockServer> & { flow: unknow
   });
   await page.route('**/v1/connections/*/callback**', (route) => {
     server.flow = server.afterCallback;
-    return route.fulfill({ status: 303, headers: { location: `${ACCOUNT_URL}${server.returnPath}` } });
+    return route.fulfill(redirectTo(`${ACCOUNT_URL}${server.returnPath}`));
   });
   return server;
+}
+
+/**
+ * The UI path of a flow. The account app can add the client to the query (`client_id`),
+ * thus the pattern accepts more parameters after the flow ID.
+ */
+function uiPath(route: string, flowId: string): RegExp {
+  return new RegExp(`/${route}\\?flow=${flowId}(&|$)`);
 }
 
 /** Press Tab until the target has the focus. */
@@ -211,7 +230,7 @@ test.describe('the providers of the step identifier', () => {
     expect(server.starts).toEqual([startUrl('con_google')]);
     await tabTo(page, page.getByRole('link', { name: 'Approve' }));
     await page.keyboard.press('Enter');
-    await page.waitForURL(`**/sign-in?flow=${FLOW_ID}`);
+    await page.waitForURL(uiPath('sign-in', FLOW_ID));
     await expect(page.getByRole('status').filter({ hasText: 'You are signed in.' })).toBeVisible();
     await expectStepFocus(page);
     expect(server.bodies).toEqual([]);
@@ -229,7 +248,7 @@ test.describe('the providers of the step identifier', () => {
     await page.keyboard.press('Enter');
     await tabTo(page, page.getByRole('link', { name: 'Approve' }));
     await page.keyboard.press('Enter');
-    await page.waitForURL(`**/registration?flow=${REGISTRATION_ID}`);
+    await page.waitForURL(uiPath('registration', REGISTRATION_ID));
     await expect(page.getByRole('status').filter({ hasText: 'You are signed in.' })).toBeVisible();
     expect(server.starts).toEqual([startUrl('con_github', REGISTRATION_ID)]);
   });
@@ -244,7 +263,7 @@ test.describe('the providers of the step identifier', () => {
     await page.keyboard.press('Enter');
     await tabTo(page, page.getByRole('link', { name: 'Approve' }));
     await page.keyboard.press('Enter');
-    await page.waitForURL(`**/sign-in?flow=${FLOW_ID}`);
+    await page.waitForURL(uiPath('sign-in', FLOW_ID));
     await expect(page.getByRole('alert')).toHaveText('The sign-in with Google did not complete. Try again or use a different method.');
     await expectStepFocus(page);
     /* The person tries again. This time the provider completes the sign-in. */
@@ -292,7 +311,7 @@ test.describe('the step connection of the domain routing', () => {
 
     /* The browser button "Back". The flow is at the step connection. */
     await page.goBack();
-    await page.waitForURL(`**/sign-in?flow=${FLOW_ID}`);
+    await page.waitForURL(uiPath('sign-in', FLOW_ID));
     await expect(page.getByText('Your organization uses Acme Corp for the sign-in.')).toBeVisible();
     const link = page.getByRole('group').getByRole('link', { name: 'Continue with Acme Corp' });
     await expect(link).toBeVisible();
@@ -351,7 +370,7 @@ test.describe('the step profile', () => {
     await page.keyboard.press('Enter');
     await tabTo(page, page.getByRole('link', { name: 'Approve' }));
     await page.keyboard.press('Enter');
-    await page.waitForURL(`**/sign-in?flow=${FLOW_ID}`);
+    await page.waitForURL(uiPath('sign-in', FLOW_ID));
     await expect(page.getByText('Complete your profile to continue.')).toBeVisible();
     await expectStepFocus(page);
 
@@ -403,7 +422,7 @@ test.describe('the step link_connection', () => {
     await page.keyboard.press('Enter');
     await tabTo(page, page.getByRole('link', { name: 'Approve' }));
     await page.keyboard.press('Enter');
-    await page.waitForURL(`**/sign-in?flow=${FLOW_ID}`);
+    await page.waitForURL(uiPath('sign-in', FLOW_ID));
 
     await expect(page.getByRole('alert')).toHaveText('An account with this email address exists. Sign in with a different method.');
     await expect(page.getByText('Sign in with your other method. Then you can link Google.')).toBeVisible();
