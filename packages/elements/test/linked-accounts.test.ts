@@ -38,7 +38,7 @@ const linkNode = (id: string, name: string, provider: string, url = START_URL) =
   label: { key: 'button.connection_link', text: `Link ${name}`, context: { name } },
 });
 
-/* The settings step: the passkeys, the linked accounts (Google is linked, GitHub is not) and "Done". */
+/* The step `settings`: the passkeys, the linked accounts (Google is linked, GitHub is not) and "Done". */
 function settingsStep(messages: Message[] = [], connection = true): Step {
   return {
     name: 'settings',

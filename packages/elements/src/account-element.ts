@@ -52,7 +52,7 @@ const EXPORT_SECTION = 'export';
 /* The query marker of the return from the step_up flow of an export. */
 const EXPORT_MARKER = 'export';
 
-/* The group of the linked accounts in the settings step (Preview 3). */
+/* The group of the linked accounts in the step `settings` (Preview 3). */
 const CONNECTION_GROUP = 'connection';
 /*
  * The step messages of the return from a provider after "Link {name}". OathID sends the
@@ -262,7 +262,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
   }
 
   /**
-   * The settings step as the page shows it. The text of each credential gets the date in the
+   * The step `settings` as the page shows it. The text of each credential gets the date in the
    * format of the locale (see `withCredentialDates`).
    *
    * In a browser without WebAuthn, the renderer shows no button "Add a passkey" and no button
@@ -279,7 +279,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     return this.passkeySupported ? dated : this.withoutPasskeyOffers(dated);
   }
 
-  /* The settings step in a browser without WebAuthn. See displayStep. */
+  /* The step `settings` in a browser without WebAuthn. See displayStep. */
   private withoutPasskeyOffers(shown: Step): Step {
     const key = this.flowTextKey('info.passkey_unsupported');
     const notice = (k: string, fallback: string): Message => ({ key: k, text: DEFAULT_TEXTS[k] ?? DEFAULT_TEXTS[fallback]!, type: 'info' });
