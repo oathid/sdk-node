@@ -39,6 +39,9 @@ interface FlowDefinition {
   [member: string]: unknown;
 }
 
+/** A flow definition without schema_id uses the default schema of the tenant. */
+const DEFAULT_SCHEMA_ID = 'sch_default';
+
 /** The traits of the gate: an email address and a phone number. Each is an identifier. */
 const PHONE_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -60,6 +63,7 @@ test('the identifier field takes a phone number, and a phone number of a differe
   const definition = await admin<FlowDefinition>(flowPath);
   expect(definition.status).toBe(200);
   const { type: _type, updated_at: _updated, ...original } = definition.body;
+  const originalSchemaId = original.schema_id ?? DEFAULT_SCHEMA_ID;
   const schema = await admin<{ id: string }>(`${tenantPath}/schemas`, {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
@@ -103,15 +107,14 @@ test('the identifier field takes a phone number, and a phone number of a differe
     await expect(field).toBeFocused();
     await expect(page.getByText('You cannot use a phone number from this country.')).toBeVisible();
   } finally {
+    // The restore always sends schema_id. Thus sign_in cannot keep the schema of the test.
     const now = await admin(flowPath);
     const restored = await admin<FlowDefinition>(flowPath, {
       method: 'PUT',
       headers: { 'If-Match': now.headers.get('etag') ?? '' },
-      body: JSON.stringify(original),
+      body: JSON.stringify({ ...original, schema_id: originalSchemaId }),
     });
     expect(restored.status, `PUT sign_in (restore): ${JSON.stringify(restored.body)}`).toBe(200);
-    expect(restored.body.methods, 'the methods of sign_in after the restore').toEqual(original.methods);
-    expect(restored.body.schema_id, 'the schema of sign_in after the restore').not.toBe(schema.body.id);
     const current = await admin(tenantPath);
     const reset = await admin(tenantPath, {
       method: 'PATCH',
@@ -119,5 +122,8 @@ test('the identifier field takes a phone number, and a phone number of a differe
       body: JSON.stringify({ settings: { sms_countries: countries } }),
     });
     expect(reset.status, 'PATCH the tenant (restore)').toBe(200);
+    // These checks come after the restore of the tenant. Thus an error of a check does not stop that restore.
+    expect(restored.body.methods, 'the methods of sign_in after the restore').toEqual(original.methods);
+    expect(restored.body.schema_id, 'the schema of sign_in after the restore').toBe(originalSchemaId);
   }
 });
