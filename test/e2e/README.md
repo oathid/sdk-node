@@ -18,10 +18,11 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | An end session request without `id_token_hint` shows the logout screen. The confirmation with the keyboard ends the session, and "Cancel" keeps it. It skips if the server has no logout flow. | `yarn workspace @oathid/e2e e2e:logout` | `specs/logout.spec.ts` | Chromium, Firefox and WebKit |
 | The Admin API refuses a theme with too little contrast. The account app applies the dark colors of a theme in the dark mode, and the admin app follows the dark mode. The two tests of the dark colors skip if the server has no dark colors. | `yarn workspace @oathid/e2e e2e:theme` | `specs/theme.spec.ts` | Chromium, Firefox and WebKit |
 | The admin pages of the configuration resources and the keys. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-*.spec.ts` | Chromium, Firefox and WebKit |
+| Passwords: a person registers with a password and signs out on the logout screen. Then the person signs in to the sample app with the password, with the keyboard only. The test adds the method `password` to the flow definitions `sign_in` and `registration`, and restores them at the end. The SMS test: the identifier field takes a phone number. A phone number of a region that is not in `sms_countries` gets an error. The test stack has no SMS receiver, thus the test sends no SMS. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:methods` | `specs/password.spec.ts`, `specs/sms.spec.ts` | Chromium, Firefox and WebKit |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
 
-`yarn workspace @oathid/e2e e2e` runs the thirteen Playwright gates in Chromium, in this
+`yarn workspace @oathid/e2e e2e` runs the fourteen Playwright gates in Chromium, in this
 sequence. The attack simulator runs last, because its last attack blocks the IP address
 of the test computer for some minutes.
 
@@ -45,6 +46,8 @@ the counts of the risk rules.
 | Consent | The Admin API makes a client without the first-party flag. Release 0.1 refuses it with `consent_not_supported`. | `consent`, `account` (consents) |
 | Logout flow | The end session endpoint without `id_token_hint` sends the browser to `/logout?flow=` | `logout` |
 | Dark colors | The theme schema of the Admin API has `tokens_dark`: an incorrect value gets an error at `/tokens_dark` | `theme` (dark colors) |
+| Passwords (Preview 3) | A flow definition with the method `password` gets no `invalid_enum` error at `/methods/0`. The probe sends no `enabled`, thus the definition does not change. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `methods` (passwords) |
+| SMS codes (Preview 3) | A flow definition with the method `sms_code` gets no `invalid_enum` error at `/methods/0`, as for the passwords | `methods` (SMS codes) |
 
 Set `OATHID_E2E_PREVIEW2=1` for a server that must have all features, for example the
 server of a Preview 2 release. Then a gate does not pass if the server does not have its
@@ -58,9 +61,9 @@ project:
 
 | Browser | Projects | Command |
 |---|---|---|
-| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `account`, `logout`, `theme`, `admin`, `attacks` | `yarn workspace @oathid/e2e e2e` |
-| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox`, `account-firefox`, `logout-firefox`, `theme-firefox`, `admin-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
-| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit`, `account-webkit`, `logout-webkit`, `theme-webkit`, `admin-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
+| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `account`, `logout`, `theme`, `admin`, `methods`, `attacks` | `yarn workspace @oathid/e2e e2e` |
+| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox`, `account-firefox`, `logout-firefox`, `theme-firefox`, `admin-firefox`, `methods-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
+| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit`, `account-webkit`, `logout-webkit`, `theme-webkit`, `admin-webkit`, `methods-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
 
 To run one gate in one browser, give its project:
 

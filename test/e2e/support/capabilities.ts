@@ -15,6 +15,9 @@ import { FlowClient, type ApiResponse } from './flow-api';
 //   not set  A gate runs if the server has the feature, and skips if not.
 //   1        Each gate runs. A gate does not pass if the server does not have its feature.
 //   0        Each gate of a Preview 2 server feature skips.
+//
+// The variable does not apply to the features of Preview 3 (PREVIEW3). Their gates run if
+// the server has the feature, and skip if not.
 
 const AAL2 = 'urn:oathid:aal2';
 
@@ -27,7 +30,9 @@ export type ServerFeature =
   | 'step_up'
   | 'consent'
   | 'logout'
-  | 'theme_dark';
+  | 'theme_dark'
+  | 'password'
+  | 'sms_code';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -40,7 +45,12 @@ const TITLES: Record<ServerFeature, string> = {
   consent: 'the consent of a third-party client (oathid/oathid#24)',
   logout: 'the logout flow (oathid/oathid#10)',
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
+  password: 'the passwords (oathid/oathid#34, Preview 3)',
+  sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
 };
+
+/** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['password', 'sms_code']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -113,7 +123,28 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
       ? null
       : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
   },
+  password: () => flowMethodProbe('password'),
+  sms_code: () => flowMethodProbe('sms_code'),
 };
+
+/**
+ * A server with a flow method accepts it in the `methods` of a flow definition. The probe
+ * sends a definition without `enabled`. Thus each server refuses the body before it reads
+ * the ETag of `If-Match`, and the definition does not change. A server without the method
+ * also gives the error `invalid_enum` at `/methods/0`.
+ */
+async function flowMethodProbe(method: string): Promise<string | null> {
+  const res = await admin<{ errors?: Array<{ pointer?: string; code?: string }> }>(`/tenants/${await devTenantId()}/flow-definitions/sign_in`, {
+    method: 'PUT',
+    headers: { 'If-Match': '"probe"' },
+    body: JSON.stringify({ methods: [method] }),
+  }).catch(() => undefined);
+  const errors = res?.body?.errors ?? [];
+  const refused = errors.some((e) => e.pointer === '/methods/0' && e.code === 'invalid_enum');
+  return res?.status === 400 && errors.length > 0 && !refused
+    ? null
+    : `PUT /admin/v1/tenants/{tenant_id}/flow-definitions/sign_in with the method ${method} gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}${refused ? ' with invalid_enum at /methods/0' : ''}`;
+}
 
 const results = new Map<ServerFeature, Promise<string | null>>();
 
@@ -132,7 +163,7 @@ function skipIfDisabled(): void {
 function apply(feature: ServerFeature, missing: string | null): void {
   if (missing === null) return;
   const text = `The server has no ${TITLES[feature]}: ${missing}.`;
-  if (preview2Mode() === 'all') {
+  if (preview2Mode() === 'all' && !PREVIEW3.has(feature)) {
     throw new Error(`OATHID_E2E_PREVIEW2=1, but the feature is missing. ${text}`);
   }
   test.skip(true, `${text} The gate runs when the server image of the stack has the feature.`);
@@ -144,7 +175,7 @@ function apply(feature: ServerFeature, missing: string | null): void {
  * Each process asks the server one time for each feature.
  */
 export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, 'consent'>>): Promise<void> {
-  skipIfDisabled();
+  if (features.some((feature) => !PREVIEW3.has(feature))) skipIfDisabled();
   for (const feature of features) {
     let result = results.get(feature);
     if (!result) {
