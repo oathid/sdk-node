@@ -46,12 +46,12 @@ x-oathid-env: &oathid-env
   OATHID_RATE_LIMIT_FLOW: "0"
   OATHID_RATE_LIMIT_OAUTH: "0"
   OATHID_RATE_LIMIT_ADMIN: "0"
-  # The connections gate (test/e2e/specs/connections.spec.ts) uses a second tenant
-  # of this oathid as the OIDC provider, at http://localhost:8080/t/e2e-upstream.
-  # oathid calls that issuer on its own loopback address. If this variable does
-  # not have that address, oathid refuses the call. A server without connections
-  # ignores the variable.
-  OATHID_UPSTREAM_ALLOWED_NETWORKS: 127.0.0.1/32,::1/128
+  # The gates of the upstream connections use a second tenant of this oathid as
+  # the provider, at http://localhost:8080/t/e2e-upstream. oathid calls that
+  # issuer on its own loopback address, or on the network of this stack. If this
+  # variable does not have the address, oathid refuses the call. A server
+  # without connections ignores the variable.
+  OATHID_UPSTREAM_ALLOWED_NETWORKS: 127.0.0.1/32,::1/128,172.30.57.0/24
 
 services:
   postgres:

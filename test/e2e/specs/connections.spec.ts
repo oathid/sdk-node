@@ -128,6 +128,8 @@ test('a person starts the sign-in through a connection with the keyboard only', 
 test.describe('a sign-in through an OIDC connection to a second tenant', () => {
   const UPSTREAM_SLUG = 'e2e-upstream';
   const upstreamIssuer = `${env.upstreamUrl}/t/${UPSTREAM_SLUG}`;
+  /* The UI URL of the upstream tenant: a host in the reserved domain "example" (RFC 2606). A route of the page answers it. */
+  const UPSTREAM_UI = 'https://upstream-ui.example';
   const CLIENT_PREFIX = 'E2E dev tenant ';
 
   interface Upstream {
@@ -150,7 +152,7 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
     const res = await admin<{ id: string }>('/tenants', {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({ slug: UPSTREAM_SLUG, name: 'E2E upstream provider', issuer: upstreamIssuer }),
+      body: JSON.stringify({ slug: UPSTREAM_SLUG, name: 'E2E upstream provider', issuer: upstreamIssuer, ui_url: UPSTREAM_UI }),
     });
     if (res.status !== 201) throw new Error(`POST /tenants: HTTP ${res.status} ${JSON.stringify(res.body)}`);
     return res.body.id;
@@ -254,9 +256,9 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
    * tenant sends the browser to the callback URL of the connection.
    */
   async function signInAtUpstream(page: Page, email: string, inbox: Inbox): Promise<void> {
-    await page.waitForURL(`${upstreamIssuer}/sign-in?flow=*`);
+    await page.waitForURL(`${UPSTREAM_UI}/sign-in?flow=*`);
     const flowId = new URL(page.url()).searchParams.get('flow')!;
-    const headers = { Accept: 'application/json', Origin: new URL(upstreamIssuer).origin };
+    const headers = { Accept: 'application/json', Origin: UPSTREAM_UI };
     const read = await page.request.get(`${upstreamIssuer}/v1/flows/${flowId}`, { headers });
     expect(read.status(), 'GET the flow of the upstream tenant').toBe(200);
     let flow = (await read.json()) as UpstreamFlow;
@@ -295,7 +297,7 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
     const created = upstream!.connection;
     const email = personEmail('upstream-oidc', browserName);
     const inbox = await Inbox.open(email);
-    await page.route(`${upstreamIssuer}/sign-in**`, (route) =>
+    await page.route(`${UPSTREAM_UI}/**`, (route) =>
       route.fulfill({
         status: 200,
         contentType: 'text/html',
