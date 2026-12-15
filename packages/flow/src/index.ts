@@ -11,6 +11,7 @@ export * from './base64url';
 export * from './pkce';
 export * from './passkey';
 export * from './client';
+export * from './connections';
 export * from './trace';
 /** The types generated from api/openapi/flow.yaml. */
 export type * as FlowApi from './generated/flow-api';
