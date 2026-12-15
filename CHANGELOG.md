@@ -10,6 +10,36 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-14
+
+### Added
+
+- The admin app has pages for the themes, the risk policy, the flow definitions and the
+  webhooks of a tenant. The theme page edits the light colors, the dark colors, the other
+  tokens, the logo, the languages and the text overrides, and shows a preview. If the
+  Admin API refuses a theme with too little contrast, the page shows each color pair with
+  its contrast ratio. The webhook page sends a test event.
+- Each update in the admin app sends the `ETag` of the item in `If-Match`. If a different
+  person changed the item, the page keeps the input of the form and shows a reload action.
+- The admin app has pages for identity schemas, signing keys and API keys. Staff list,
+  create and read the schemas of a tenant. The read page shows the traits in a table and
+  the JSON of the schema as nested lists that a screen reader can read. Staff see the
+  current, next and previous signing keys, and rotate them after a confirmation that
+  tells the effect. An owner lists, creates and revokes API keys. The app shows a new
+  key one time only, with a copy button, and does not keep it.
+- `@oathid/flow` has the types of part A of the Preview 3 contract. An input node can have
+  a `hint`, for example the length of a new password. The generated types (`FlowApi`) have
+  the steps `password` and `password_create`, the `redirect` node and the hint.
+- The admin app accepts the flow methods `password` and `sms_code` of the Preview 3
+  contract. The flow definition page shows their names if a flow definition has them.
+
+### Changed
+
+- The type `RedirectNode` of `@oathid/flow` agrees with the Preview 3 contract. `provider`
+  is a string, for example `google` or `saml`. `value` is the connection ID, and
+  `label.context.name` is the name of the connection. `RedirectProvider` is a string type.
+  The renderer of `@oathid/elements` reads these members.
+
 ## [0.13.1] - 2026-12-14
 
 ### Fixed
@@ -218,7 +248,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/oathid/sdk-node/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/oathid/sdk-node/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/oathid/sdk-node/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/oathid/sdk-node/compare/v0.11.1...v0.12.0
