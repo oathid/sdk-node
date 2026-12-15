@@ -637,8 +637,15 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const parts: unknown[] = [];
   let scopes: TextNode[] = [];
   let providers: RedirectNode[] = [];
-  /* In a step without a field and a primary action (the step `connection`), the link of a connection is the primary action. */
-  const providersPrimary = !hasField && !hasPrimaryButton && !nodes.some((n) => n.type === 'passkey' && ctx.passkeySupported);
+  /*
+   * In a step without a field and a primary action (the step `connection`), the link of a
+   * connection is the primary action. The rule uses the nodes of the full step, also in a
+   * form of one group.
+   */
+  const providersPrimary =
+    !stepHasField &&
+    !stepNodes.some((n) => n.type === 'button' && !isSecondaryInStep(n as ButtonNode, hasCodeField)) &&
+    !stepNodes.some((n) => n.type === 'passkey' && ctx.passkeySupported);
   const flushScopes = () => {
     if (scopes.length) {
       parts.push(renderScopes(scopes, ctx));

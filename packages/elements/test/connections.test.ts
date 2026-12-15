@@ -208,6 +208,16 @@ describe('the group of the redirect nodes', () => {
     expect(form.querySelector('.oathid-providers')).toBeNull();
   });
 
+  it('keeps the links secondary in a form of one group, if the full step has a primary action', () => {
+    const step = {
+      name: 'identifier',
+      nodes: [...identifierNodes().map((n) => ({ ...n, group: 'default' })), { ...redirect('google', 'Google'), group: 'connection' }],
+      messages: [],
+    } as Step;
+    const form = renderStep({ ...step, nodes: step.nodes.filter((n) => n.group === 'connection') }, ctx({ stepNodes: step.nodes }));
+    expect(form.querySelector('.oathid-providers')!.getAttribute('data-primary')).toBe('false');
+  });
+
   it('makes the link the primary action of the step connection', () => {
     const form = renderStep(connectionStep());
     expect(form.querySelector('.oathid-text')!.textContent).toBe('Your organization uses Acme Corp for the sign-in.');
@@ -311,6 +321,21 @@ describe('the automatic open in the component', () => {
     el.querySelector<HTMLButtonElement>('button[name="method"]')!.click();
     await vi.waitFor(() => expect(el.querySelector(`a[href="${START}"]`)).not.toBeNull());
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe('the recovery link', () => {
+  it('is not on the steps after the sign-in: profile and link_connection', async () => {
+    for (const step of [profileStep(), linkStep()]) {
+      const { el } = await mount(fakeClient(async () => flow(step)), { 'recovery-href': '/recovery' });
+      expect(el.querySelector('[data-action="recovery"]'), step.name).toBeNull();
+      el.remove();
+    }
+  });
+
+  it('is on the step connection, before the sign-in', async () => {
+    const { el } = await mount(fakeClient(async () => flow(connectionStep())), { 'recovery-href': '/recovery' });
+    expect(el.querySelector('[data-action="recovery"]')).not.toBeNull();
   });
 });
 

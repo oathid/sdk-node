@@ -88,8 +88,11 @@ const RETRYABLE_END_TEXTS = new Set(['', 'error.network', 'error.unknown']);
 /* The end states of a sign-in flow that offer the account recovery. */
 const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 
-/* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
-const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
+/*
+ * The steps of a sign-in flow after the person is signed in. They do not offer the recovery.
+ * The steps `profile` and `link_connection` come after a sign-in (Preview 3).
+ */
+const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent', 'profile', 'link_connection']);
 
 /* The step of the password of a known identifier. It shows the link "Forgot your password?". */
 const PASSWORD_STEP = 'password';
@@ -634,7 +637,8 @@ export class OathIDFlowElement extends LitElement {
    * open the URL.
    */
   protected openConnection(submittedStep: string, next: Flow): void {
-    const url = this.noRedirect ? undefined : connectionAutoOpenUrl(submittedStep, next);
+    /* A screen that is not on the page opens no URL. */
+    const url = this.noRedirect || !this.isConnected ? undefined : connectionAutoOpenUrl(submittedStep, next);
     if (url) {
       globalThis.location?.assign(url);
     }
