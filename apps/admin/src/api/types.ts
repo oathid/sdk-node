@@ -445,6 +445,10 @@ export interface ConnectionAppleWrite {
 export interface ConnectionWrite {
   name?: string;
   enabled?: boolean;
+  /** If true, the step `identifier` has a button for the connection. */
+  button?: boolean;
+  /** Email domains: an email address with one of these domains goes to the connection. */
+  domains?: string[];
   trust_email_verified?: boolean;
   client_id?: string;
   /** Write only. A read gives `client_secret_set`. */
@@ -474,6 +478,8 @@ export interface ConnectionCreate extends ConnectionWrite {
 export interface ConnectionPatch {
   name?: string;
   enabled?: boolean;
+  button?: boolean;
+  domains?: string[];
   trust_email_verified?: boolean;
   client_id?: string | null;
   client_secret?: string;
@@ -494,6 +500,8 @@ export interface Connection extends ApiObject {
   preset: ConnectionPreset;
   name: string;
   enabled: boolean;
+  button: boolean;
+  domains: string[];
   trust_email_verified: boolean;
   client_id?: string;
   client_secret_set: boolean;

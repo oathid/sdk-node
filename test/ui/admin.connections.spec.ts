@@ -100,6 +100,7 @@ test.describe('connections', () => {
       preset: 'google',
       name: 'Google',
       enabled: false,
+      button: true,
       trust_email_verified: true,
       client_id: '1234-shop.apps.googleusercontent.com',
       client_secret: CLIENT_SECRET,
@@ -187,6 +188,7 @@ test.describe('connections', () => {
       preset: 'apple',
       name: 'Apple',
       enabled: false,
+      button: true,
       trust_email_verified: true,
       client_id: 'com.shop.web',
       apple: { team_id: 'SHOP123456', key_id: 'KEY1112223', private_key: PRIVATE_KEY },
@@ -204,7 +206,7 @@ test.describe('connections', () => {
     await expect(page.getByLabel('Client ID')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Metadata URL' })).toHaveValue('https://sso.acme.example.com/metadata');
     // A member that the app does not know shows in "Other fields".
-    await expect(page.getByRole('region', { name: 'Other fields' })).toContainText('"button": true');
+    await expect(page.getByRole('region', { name: 'Other fields' })).toContainText('"sort_order": 3');
 
     await tabTo(page, page.getByRole('radio', { name: 'Metadata URL' }));
     await page.keyboard.press('ArrowDown');
@@ -256,6 +258,54 @@ test.describe('connections', () => {
     // The form has no SAML field for an OIDC connection: the error shows in the problem.
     await expect(page.locator('#form-error')).toContainText('/saml: only a connection of the type saml has this member (not_permitted)');
     await expectNoAxeViolations(page);
+  });
+
+  test('a person adds an email domain with the keyboard only, and a domain of a different connection shows the 409 problem on the field', async ({ page }) => {
+    const api = await openPage(page, 'connections/con_01JSAML', {
+      overrides: [{ method: 'PATCH', path: /con_01JSAML$/, status: 409, times: 1, body: problem(409, 'The domain belongs to a different connection.', 'conflict') }],
+    });
+    const domains = page.getByLabel('Email domains');
+    await expect(domains).toHaveValue('acme.example.com');
+    await expect(page.getByLabel('Show a button on the sign-in screen')).not.toBeChecked();
+
+    await tabTo(page, domains);
+    await replaceText(page, 'acme.example.com\nShop.Example.com');
+    await tabTo(page, page.getByRole('button', { name: 'Save changes' }));
+    await page.keyboard.press('Enter');
+    await expect(domains).toBeFocused();
+    await expect(page.locator('#domains-error')).toHaveText(
+      'Error: A different connection of the tenant has one of these domains. A domain belongs to one connection only.',
+    );
+    await expect(page.locator('#form-error')).toContainText('409');
+    await expect(page.locator('#form-error')).toContainText('conflict');
+    await expectNoAxeViolations(page);
+    const [refused] = requestsOf(api, 'PATCH', `${CONNECTIONS}/con_01JSAML`);
+    expect(refused?.body).toEqual({ domains: ['acme.example.com', 'shop.example.com'] });
+
+    // The person removes the domain of the other connection, and saves again.
+    await tabTo(page, domains);
+    await replaceText(page, 'acme.example.com');
+    await tabTo(page, page.getByRole('button', { name: 'Save changes' }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status').filter({ hasText: 'The changes are saved.' })).toBeVisible();
+    expect(requestsOf(api, 'PATCH', `${CONNECTIONS}/con_01JSAML`)[1]?.body).toEqual({});
+  });
+
+  test('a connection without a button needs an email domain', async ({ page }) => {
+    const api = await openPage(page, 'connections/new');
+    await page.getByRole('radio', { name: 'Google' }).check();
+    await page.getByLabel('Show a button on the sign-in screen').uncheck();
+    await page.getByRole('button', { name: 'Create connection' }).press('Enter');
+    await expect(page.getByLabel('Show a button on the sign-in screen')).toBeFocused();
+    await expect(page.locator('#button-error')).toHaveText('Error: Show a button, or type one or more email domains.');
+    await page.getByLabel('Email domains').fill('ada@example.com');
+    await page.getByRole('button', { name: 'Create connection' }).press('Enter');
+    await expect(page.locator('#domains-error')).toHaveText('Error: Line 1: type a domain without @ and without spaces, for example example.com.');
+    expect(requestsOf(api, 'POST', CONNECTIONS)).toHaveLength(0);
+    await page.getByLabel('Email domains').fill('Example.com');
+    await page.getByRole('button', { name: 'Create connection' }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'The connection is created.' })).toBeFocused();
+    expect(requestsOf(api, 'POST', CONNECTIONS)[0]?.body).toMatchObject({ button: false, domains: ['example.com'] });
   });
 
   test('a 412 response keeps the input, and the reload action loads the current version', async ({ page }) => {
@@ -535,6 +585,15 @@ describeScreenGates('admin pages for connections and identity imports', [
       await expect(page.locator('#conflict-alert')).toBeVisible();
     },
     { overrides: [{ method: 'PATCH', path: /connections/, status: 412, body: problem(412, 'The resource changed.', 'precondition_failed') }] },
+  ),
+  adminScreen(
+    'connection with a domain of a different connection',
+    'connections/con_01JSAML',
+    async (page) => {
+      await page.locator('#name').press('Enter');
+      await expect(page.locator('#domains-error')).toBeVisible();
+    },
+    { overrides: [{ method: 'PATCH', path: /connections/, status: 409, body: problem(409, 'The domain belongs to a different connection.', 'conflict') }] },
   ),
   adminScreen('connection delete question', 'connections/con_01JGOOGLE', async (page) => {
     await page.locator('#connection-delete-heading ~ button').press('Enter');

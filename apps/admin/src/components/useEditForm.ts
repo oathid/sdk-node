@@ -13,6 +13,8 @@ interface EditFormOptions<V, T> {
   validate: (values: V) => Partial<Record<keyof V & string, string>>;
   /** Map JSON Pointer paths (without the first slash) to field ids. A form whose fields change gives a function of the values. */
   pointers: Record<string, keyof V & string> | ((values: V) => Record<string, keyof V & string>);
+  /** Map a problem code without pointers, for example "conflict", to a field and a text. */
+  problemFields?: Partial<Record<string, { field: keyof V & string; text: string }>>;
   /** Send the update. `base` is the version that the form edits, with its ETag for If-Match. */
   submit: (values: V, base: Tagged<T>) => Promise<Tagged<T>>;
   /** Load the current version of the resource, after a 412 response. */
@@ -56,7 +58,7 @@ export const CONFLICT_ALERT_ID = 'conflict-alert';
  * shows an alert with a reload action. The reload replaces the values with the current version.
  */
 export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T> {
-  const { initial, toValues, fields, validate, pointers, submit, reload, onVersion } = options;
+  const { initial, toValues, fields, validate, pointers, problemFields, submit, reload, onVersion } = options;
   const [base, setBase] = useState<Tagged<T>>(initial);
   const [values, setValues] = useState<V>(() => toValues(initial.data));
   const [errors, setErrors] = useState<Partial<Record<keyof V & string, string>>>({});
@@ -130,7 +132,7 @@ export function useEditForm<V, T>(options: EditFormOptions<V, T>): EditForm<V, T
           setFocusId(CONFLICT_ALERT_ID);
           return;
         }
-        const { fields: mapped, unmatched: rest } = mapProblem(error, pointersOf(values));
+        const { fields: mapped, unmatched: rest } = mapProblem(error, pointersOf(values), problemFields);
         setErrors(mapped);
         setUnmatched(rest);
         setApiError(error);

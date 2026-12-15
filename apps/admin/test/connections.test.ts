@@ -4,9 +4,11 @@ import {
   connectionCreateRequest,
   connectionPatch,
   connectionPointers,
+  connectionProblemFields,
   connectionToValues,
   EMPTY_CONNECTION_VALUES,
   formatMapping,
+  parseDomains,
   parseMapping,
   parseScopes,
   trustsEmailByDefault,
@@ -31,6 +33,8 @@ const google: Connection = {
   preset: 'google',
   name: 'Google',
   enabled: true,
+  button: true,
+  domains: [],
   trust_email_verified: true,
   client_id: 'client-1.apps.example.com',
   client_secret_set: true,
@@ -48,6 +52,8 @@ const apple: Connection = {
   preset: 'apple',
   name: 'Apple',
   enabled: false,
+  button: true,
+  domains: [],
   trust_email_verified: true,
   client_id: 'com.example.web',
   client_secret_set: false,
@@ -63,6 +69,8 @@ const saml: Connection = {
   preset: null,
   name: 'Corp SSO',
   enabled: true,
+  button: false,
+  domains: ['corp.example.com'],
   trust_email_verified: false,
   client_secret_set: false,
   saml: { idp_metadata_url: 'https://idp.example.com/metadata', entity_id: 'https://idp.example.com' },
@@ -95,11 +103,13 @@ describe('the connection form', () => {
       'type',
       'name',
       'enabled',
+      'button',
       'trust_email_verified',
       'saml_metadata_source',
       'saml_idp_metadata_url',
       'saml_entity_id',
       'mapping',
+      'domains',
     ]);
     const appleFields = visibleFields(values({ preset: 'apple', type: 'oidc' }), 'create');
     expect(appleFields).toContain('apple_private_key');
@@ -131,6 +141,7 @@ describe('the connection form', () => {
       preset: 'google',
       name: 'Google',
       enabled: false,
+      button: true,
       trust_email_verified: true,
       client_id: 'client-1',
       client_secret: 's3cret value',
@@ -141,7 +152,7 @@ describe('the connection form', () => {
 
   it('the create request of a generic connection has no preset, and a SAML connection sends one metadata source', () => {
     const generic = connectionCreateRequest(values({ type: 'oauth2', name: 'Shop', authorization_endpoint: 'https://a.example.com/auth' }));
-    expect(generic).toEqual({ type: 'oauth2', name: 'Shop', enabled: false, trust_email_verified: false, authorization_endpoint: 'https://a.example.com/auth' });
+    expect(generic).toEqual({ type: 'oauth2', name: 'Shop', enabled: false, button: true, trust_email_verified: false, authorization_endpoint: 'https://a.example.com/auth' });
     const xml = connectionCreateRequest(
       values({
         type: 'saml',
@@ -152,7 +163,7 @@ describe('the connection form', () => {
         client_secret: 'not for saml',
       }),
     );
-    expect(xml).toEqual({ type: 'saml', name: 'Corp', enabled: false, trust_email_verified: false, saml: { idp_metadata_xml: '<EntityDescriptor/>' } });
+    expect(xml).toEqual({ type: 'saml', name: 'Corp', enabled: false, button: true, trust_email_verified: false, saml: { idp_metadata_xml: '<EntityDescriptor/>' } });
   });
 
   it('the create request of the preset apple sends the private key and no client secret', () => {
@@ -213,6 +224,54 @@ describe('the connection form', () => {
       saml_idp_metadata_xml: 'Paste the metadata document.',
     });
     expect(validateConnection(values({ name: 'A', mapping: 'email' }), 'create')).toEqual({ mapping: 'Line 1: use the form trait=claim.' });
+  });
+
+  it('reads the email domains: lowercase, one on each line, without a duplicate', () => {
+    expect(parseDomains(' Example.COM \n\nstaff.example.com\r\nbücher.example')).toEqual({
+      ok: true,
+      domains: ['example.com', 'staff.example.com', 'bücher.example'],
+    });
+    expect(parseDomains('ada@example.com')).toEqual({ ok: false, error: 'Line 1: type a domain without @ and without spaces, for example example.com.' });
+    expect(parseDomains('example.com\nlocalhost')).toEqual({ ok: false, error: 'Line 2: type a domain without @ and without spaces, for example example.com.' });
+    expect(parseDomains('a.example\nA.example')).toEqual({ ok: false, error: 'Line 2: the domain a.example is already in the list.' });
+    expect(parseDomains('')).toEqual({ ok: true, domains: [] });
+  });
+
+  it('a connection needs the button or one or more email domains', () => {
+    expect(validateConnection(values({ name: 'A', button: false }), 'create')).toEqual({ button: 'Show a button, or type one or more email domains.' });
+    expect(validateConnection(values({ name: 'A', button: false, domains: 'example.com' }), 'create')).toEqual({});
+    expect(validateConnection(values({ name: 'A', domains: 'example.com/x' }), 'create')).toEqual({
+      domains: 'Line 1: type a domain without @ and without spaces, for example example.com.',
+    });
+  });
+
+  it('sends the domains in the create request and in the update patch', () => {
+    expect(connectionCreateRequest(values({ type: 'saml', name: 'Corp', button: false, domains: 'Corp.example.com', saml_idp_metadata_url: 'https://idp.example.com/m' }))).toEqual({
+      type: 'saml',
+      name: 'Corp',
+      enabled: false,
+      button: false,
+      domains: ['corp.example.com'],
+      trust_email_verified: false,
+      saml: { idp_metadata_url: 'https://idp.example.com/m' },
+    });
+    expect(connectionToValues(saml)).toMatchObject({ button: false, domains: 'corp.example.com' });
+    expect(connectionPatch(saml, { ...connectionToValues(saml), domains: 'corp.example.com\nstaff.example.com' })).toEqual({
+      domains: ['corp.example.com', 'staff.example.com'],
+    });
+    // The form removes each domain: the patch sends an empty list, the default of the Admin API.
+    expect(connectionPatch(saml, { ...connectionToValues(saml), button: true, domains: '' })).toEqual({ button: true, domains: [] });
+    // A connection of a server without the member button has the default true.
+    const { button: _button, domains: _domains, ...old } = google;
+    expect(connectionToValues(old as Connection)).toMatchObject({ button: true, domains: '' });
+    expect(connectionPatch(old as Connection, connectionToValues(old as Connection))).toEqual({});
+  });
+
+  it('puts the problem conflict of a domain on the domains field', () => {
+    expect(connectionProblemFields().conflict).toEqual({
+      field: 'domains',
+      text: 'A different connection of the tenant has one of these domains. A domain belongs to one connection only.',
+    });
   });
 
   it('reads and writes the trait map and the scopes', () => {

@@ -9,6 +9,7 @@ import { useCreateForm } from '../components/useCreateForm';
 import {
   connectionCreateRequest,
   connectionPointers,
+  connectionProblemFields,
   EMPTY_CONNECTION_VALUES,
   validateConnection,
   visibleFields,
@@ -26,6 +27,7 @@ export function ConnectionNewPage({ tenantId }: { tenantId: string }) {
     fields: (values) => visibleFields(values, 'create'),
     validate: (values) => validateConnection(values, 'create'),
     pointers: (values) => connectionPointers(visibleFields(values, 'create')),
+    problemFields: connectionProblemFields(),
     submit: (values, key) => connectionsApi.createConnection(tenantId, connectionCreateRequest(values), key),
   });
   const created = form.result;

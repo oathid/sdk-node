@@ -42,6 +42,10 @@ export interface ConnectionValues {
   type: ConnectionType;
   name: string;
   enabled: boolean;
+  /** Show a button for the connection in the step `identifier`. */
+  button: boolean;
+  /** The email domains, one on each line. */
+  domains: string;
   trust_email_verified: boolean;
   client_id: string;
   /** A new client secret. Empty: no secret (create), or keep the stored secret (update). */
@@ -73,6 +77,7 @@ export const CONNECTION_FIELDS: readonly ConnectionField[] = [
   'type',
   'name',
   'enabled',
+  'button',
   'trust_email_verified',
   'client_id',
   'client_secret',
@@ -89,6 +94,7 @@ export const CONNECTION_FIELDS: readonly ConnectionField[] = [
   'saml_idp_metadata_xml',
   'saml_entity_id',
   'mapping',
+  'domains',
 ];
 
 export const EMPTY_CONNECTION_VALUES: ConnectionValues = {
@@ -97,6 +103,8 @@ export const EMPTY_CONNECTION_VALUES: ConnectionValues = {
   name: '',
   // A new connection is not enabled: first give the callback URL to the provider.
   enabled: false,
+  button: true,
+  domains: '',
   trust_email_verified: false,
   client_id: '',
   client_secret: '',
@@ -205,6 +213,8 @@ const POINTERS: Record<string, ConnectionField> = {
   type: 'type',
   name: 'name',
   enabled: 'enabled',
+  button: 'button',
+  domains: 'domains',
   trust_email_verified: 'trust_email_verified',
   client_id: 'client_id',
   client_secret: 'client_secret',
@@ -230,6 +240,36 @@ const POINTERS: Record<string, ConnectionField> = {
  */
 export function connectionPointers(visible: readonly ConnectionField[]): Record<string, ConnectionField> {
   return Object.fromEntries(Object.entries(POINTERS).filter(([, field]) => visible.includes(field)));
+}
+
+/**
+ * The problem codes without a pointer. A domain of a different connection of the tenant gets
+ * `409` with the problem `conflict`.
+ */
+export function connectionProblemFields(): Record<string, { field: ConnectionField; text: string }> {
+  return { conflict: { field: 'domains', text: t('connectionForm.error.domainTaken') } };
+}
+
+export type DomainsResult = { ok: true; domains: string[] } | { ok: false; error: string };
+
+/** A domain has no space, no "@" and no "/", and has a dot between two labels. */
+const DOMAIN = /^[^\s@/.]+(\.[^\s@/.]+)+$/u;
+
+/**
+ * Read the email domains, one on each line. Empty lines are ignored. The Admin API stores each
+ * domain in lowercase, thus the form sends lowercase domains.
+ */
+export function parseDomains(text: string): DomainsResult {
+  const domains: string[] = [];
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    const domain = lines[index]!.trim().toLowerCase();
+    if (domain === '') continue;
+    if (!DOMAIN.test(domain)) return { ok: false, error: t('connectionForm.error.domainLine', { line: index + 1 }) };
+    if (domains.includes(domain)) return { ok: false, error: t('connectionForm.error.domainDuplicate', { line: index + 1, domain }) };
+    domains.push(domain);
+  }
+  return { ok: true, domains };
 }
 
 /** Split the scopes at spaces. */
@@ -296,6 +336,9 @@ export function validateConnection(values: ConnectionValues, mode: 'create' | 'u
   }
   const mapping = parseMapping(values.mapping);
   if (!mapping.ok) errors.mapping = mapping.error;
+  const domains = parseDomains(values.domains);
+  if (!domains.ok) errors.domains = domains.error;
+  else if (!values.button && domains.domains.length === 0) errors.button = t('connectionForm.error.buttonOrDomain');
   return errors;
 }
 
@@ -319,8 +362,11 @@ export function connectionMembers(values: ConnectionValues): ConnectionWrite {
   const members: ConnectionWrite = {
     name: values.name.trim(),
     enabled: values.enabled,
+    button: values.button,
     trust_email_verified: values.trust_email_verified,
   };
+  const domains = parseDomains(values.domains);
+  if (domains.ok && domains.domains.length) members.domains = domains.domains;
   if (type !== 'saml') {
     const scopes = parseScopes(values.scopes);
     Object.assign(
@@ -387,6 +433,9 @@ export function connectionToValues(connection: Connection): ConnectionValues {
     type,
     name: str(connection.name),
     enabled: connection.enabled === true,
+    // The default of the Admin API is true.
+    button: connection.button !== false,
+    domains: Array.isArray(connection.domains) ? connection.domains.filter((d) => typeof d === 'string').join('\n') : '',
     trust_email_verified: connection.trust_email_verified === true,
     client_id: str(connection.client_id),
     client_secret: '',
@@ -413,6 +462,8 @@ export function connectionToValues(connection: Connection): ConnectionValues {
  */
 export function connectionPatch(base: Connection, values: ConnectionValues): ConnectionPatch {
   const patch = mergePatchOf(connectionMembers(connectionToValues(base)), connectionMembers(values)) as ConnectionPatch;
+  // The form removed each domain: send an empty list, the default of the Admin API.
+  if ((patch as { domains?: unknown }).domains === null) patch.domains = [];
   const secret = usesClientSecret(values) ? newSecret(values.client_secret) : undefined;
   if (secret !== undefined) patch.client_secret = secret;
   const key = values.preset === 'apple' ? newSecret(values.apple_private_key) : undefined;

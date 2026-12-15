@@ -30,6 +30,8 @@ export function connectionFixtures(): Array<Record<string, unknown>> {
       preset: 'google',
       name: 'Google',
       enabled: true,
+      button: true,
+      domains: [],
       trust_email_verified: true,
       client_id: '1234-acme.apps.googleusercontent.com',
       client_secret_set: true,
@@ -46,6 +48,8 @@ export function connectionFixtures(): Array<Record<string, unknown>> {
       preset: 'apple',
       name: 'Apple',
       enabled: false,
+      button: true,
+      domains: [],
       trust_email_verified: true,
       client_id: 'com.acme.web',
       client_secret_set: false,
@@ -63,6 +67,8 @@ export function connectionFixtures(): Array<Record<string, unknown>> {
       preset: null,
       name: 'Acme staff SSO',
       enabled: true,
+      button: false,
+      domains: ['acme.example.com'],
       trust_email_verified: false,
       client_secret_set: false,
       saml: { idp_metadata_url: 'https://sso.acme.example.com/metadata', entity_id: 'https://sso.acme.example.com' },
@@ -72,7 +78,7 @@ export function connectionFixtures(): Array<Record<string, unknown>> {
       created_at: '2026-12-03T09:00:00Z',
       updated_at: '2026-12-03T09:00:00Z',
       // A member that the app does not know: the read page shows it in "Other fields".
-      button: true,
+      sort_order: 3,
     },
   ];
 }
@@ -294,6 +300,8 @@ export async function mockConnectionsApi(page: Page, options: MockOptions = {}):
         const connection = {
           id,
           preset: null,
+          button: true,
+          domains: [],
           scopes: [],
           mapping: { email: 'email', name: 'name' },
           ...withoutSecrets(input, {}),

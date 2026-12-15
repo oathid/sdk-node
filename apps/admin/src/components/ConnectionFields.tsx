@@ -165,6 +165,14 @@ export function ConnectionFields({ values, set, errors, mode, stored }: Connecti
           error={errors.enabled}
         />
         <CheckboxField
+          id="button"
+          label={t('connectionForm.button')}
+          checked={values.button}
+          onChange={set('button')}
+          hint={t('connectionForm.buttonHint')}
+          error={errors.button}
+        />
+        <CheckboxField
           id="trust_email_verified"
           label={t('connectionForm.trust')}
           checked={values.trust_email_verified}
@@ -383,10 +391,18 @@ export function ConnectionFields({ values, set, errors, mode, stored }: Connecti
         />
       </fieldset>
 
-      {/*
-        The email domains of a connection (the members button and domains) come with part B
-        of the contract (oathid/oathid#36). Put their section here, as one more fieldset.
-      */}
+      <fieldset className="field-group">
+        <legend>{t('connectionForm.domainsLegend')}</legend>
+        <TextAreaField
+          id="domains"
+          label={t('connectionForm.domains')}
+          value={values.domains}
+          onChange={set('domains')}
+          hint={t('connectionForm.domainsHint')}
+          error={errors.domains}
+          rows={3}
+        />
+      </fieldset>
     </>
   );
 }
