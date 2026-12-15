@@ -210,21 +210,25 @@ export function totpEnroll() {
   return { ...settingsTotpEnroll(), id: 'flw_totp', type: 'sign_in', csrf_token: 'Y3NyZi10b3Rw' };
 }
 
-/* The identifier step with two connections (Preview 3 contract: one redirect node for each connection). */
+/*
+ * The identifier step with two connections (Preview 3 contract): one redirect node for each
+ * connection, after the other nodes. The start URL has the issuer URL as its base:
+ * `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`.
+ */
 export function signInWithProviders(base = ACCOUNT_URL) {
   const identifier = signInIdentifier();
   const redirect = (provider: string, name: string) => ({
     type: 'redirect',
     name: 'connection',
     value: `con_${provider}`,
-    url: `${base}/upstream/${provider}?flow=flw_signin`,
+    url: `${base}/v1/flows/flw_signin/connections/con_${provider}`,
     provider,
     label: { key: 'button.connection', text: `Continue with ${name}`, context: { name } },
     messages: [],
   });
   return {
     ...identifier,
-    step: { ...identifier.step, nodes: [...identifier.step.nodes, redirect('google', 'Google'), redirect('github', 'GitHub')] },
+    step: { ...identifier.step, nodes: [...identifier.step.nodes, redirect('google', 'Google'), redirect('saml', 'Acme Corp')] },
   };
 }
 

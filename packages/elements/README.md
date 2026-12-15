@@ -24,8 +24,8 @@ use only the Flow API, through `@oathid/flow`.
 - The `image` node shows the image with the text alternative of its label. If the node
   has a `value`, for example the secret of a TOTP key, the renderer also shows it as text
   with a copy button. The image source must be a base64 `data:` URL of an image or an
-  `https` URL. For development, an `http` URL is permitted only on `localhost` and
-  `127.0.0.1`.
+  `https` URL. For development, an `http` URL is permitted only on `localhost`,
+  `127.0.0.1` and `[::1]`.
 - A `text` node with `values` (for example the recovery codes) shows the text, then the
   values as a list in a monospace font with `translate="no"`, and one copy button. The
   button copies all values, one value on each line. The component keeps the values
@@ -36,9 +36,16 @@ use only the Flow API, through `@oathid/flow`.
   = `recovery_code` is also a secondary action: it sends only its value.
 - `<oathid-step-up>` shows the `step_up` flow. A person with a session confirms that it
   is them with a second factor.
-- The `redirect` node shows a link to an upstream provider, with the name of the
-  provider. The URL must be an `https` URL, or an `http` URL on `localhost` or
-  `127.0.0.1`. The renderer does not show a node with a different URL.
+- The `redirect` node shows a link to the start URL of a connection (social sign-in,
+  OIDC or SAML 2.0), with the label `button.connection` ("Continue with {name}") and the
+  name of the connection. The link opens the URL in the same window. The node is not a
+  value of a submit. The URL must be an `https` URL, or an `http` URL on `localhost`,
+  `127.0.0.1` or `[::1]`. The renderer does not show a node with a different URL.
+- The renderer shows no brand logos. The link has the attributes `data-provider` (for
+  example `google` or `saml`) and `data-connection` (the connection ID). A theme can use
+  them to add an icon. A node without a label gets the name of a provider preset, for
+  example "Continue with Google". For the other providers, the text is
+  `button.connection_default` ("Continue with single sign-on").
 - The components are `<oathid-flow>`, `<oathid-sign-in>`, `<oathid-registration>`,
   `<oathid-verification>`, `<oathid-recovery>`, `<oathid-step-up>`, `<oathid-account>`,
   `<oathid-logout>` and `<oathid-error-screen>`.
