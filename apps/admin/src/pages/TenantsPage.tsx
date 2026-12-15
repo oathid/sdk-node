@@ -3,17 +3,18 @@ import { usePagedList } from '../api/hooks';
 import type { Tenant } from '../api/types';
 import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
+import { RouteLink, usePermissions } from '../components/Permitted';
 import { formatValue } from '../format';
 import { t } from '../i18n';
-import { routeHref } from '../router';
+import { TenantPicker } from './TenantPicker';
 
 const columns = (): Column<Tenant>[] => [
   {
     header: t('col.name'),
     cell: (item) => (
-      <a href={routeHref({ name: 'tenant', tenantId: item.id })} translate="no">
+      <RouteLink to={{ name: 'tenant', tenantId: item.id }} translate="no" fallback={<Data>{item.name || item.id}</Data>}>
         {item.name || item.id}
-      </a>
+      </RouteLink>
     ),
   },
   { header: t('col.slug'), cell: (item) => <Data>{formatValue(item.slug)}</Data> },
@@ -22,7 +23,12 @@ const columns = (): Column<Tenant>[] => [
   { header: t('col.created'), cell: (item) => <Time value={item.created_at} /> },
 ];
 
+/** The start page. A role that cannot list the tenants gets a choice of the tenant. */
 export function TenantsPage() {
+  return usePermissions().can('listTenants') ? <TenantList /> : <TenantPicker />;
+}
+
+function TenantList() {
   usePageTitle(t('tenants.title'));
   const list = usePagedList<Tenant>((cursor, signal) => api.listTenants({ limit: PAGE_SIZE, cursor }, signal), []);
   return (

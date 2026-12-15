@@ -5,8 +5,8 @@ import { FormError } from '../components/FormError';
 import { TextField } from '../components/fields';
 import { useCreateForm } from '../components/useCreateForm';
 import { identityLabel } from '../format';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
@@ -43,12 +43,9 @@ export function IdentityNewPage({ tenantId }: { tenantId: string }) {
             ]}
           />
           <div className="form-actions">
-            <a
-              className="button button-primary"
-              href={routeHref({ name: 'identity', tenantId, identityId: created.id })}
-            >
+            <RouteLink className="button button-primary" to={{ name: 'identity', tenantId, identityId: created.id }}>
               {t('identityNew.open')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('identityNew.another')}
             </button>
@@ -75,9 +72,9 @@ export function IdentityNewPage({ tenantId }: { tenantId: string }) {
             <button type="submit" className="button button-primary" disabled={form.busy}>
               {form.busy ? t('identityNew.busy') : t('identityNew.submit')}
             </button>
-            <a className="button button-secondary" href={routeHref({ name: 'identities', tenantId })}>
+            <RouteLink className="button button-secondary" to={{ name: 'identities', tenantId }}>
               {t('common.cancel')}
-            </a>
+            </RouteLink>
           </div>
         </form>
       )}

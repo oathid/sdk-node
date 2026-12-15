@@ -7,9 +7,9 @@ import { CopyButton } from '../components/CopyButton';
 import { describedBy, SelectField, TextField } from '../components/fields';
 import { FormError } from '../components/FormError';
 import { useCreateForm } from '../components/useCreateForm';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
 import { hasAllTenants, roleHint, roleLabel, ROLES, toApiKeyRequest, type ApiKeyValues } from '../keys';
-import { routeHref } from '../router';
 
 interface TenantChoicesProps {
   selected: string[];
@@ -137,9 +137,9 @@ export function ApiKeyNewPage() {
           />
           {typeof created.key === 'string' && created.key !== '' && <KeyPanel secret={created.key} />}
           <div className="form-actions">
-            <a className="button button-primary" href={routeHref({ name: 'api-keys' })}>
+            <RouteLink className="button button-primary" to={{ name: 'api-keys' }}>
               {t('apiKeyNew.back')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('apiKeyNew.another')}
             </button>
@@ -192,9 +192,9 @@ export function ApiKeyNewPage() {
             <button type="submit" className="button button-primary" disabled={form.busy}>
               {form.busy ? t('apiKeyNew.busy') : t('apiKeyNew.submit')}
             </button>
-            <a className="button button-secondary" href={routeHref({ name: 'api-keys' })}>
+            <RouteLink className="button button-secondary" to={{ name: 'api-keys' }}>
               {t('common.cancel')}
-            </a>
+            </RouteLink>
           </div>
         </form>
       )}

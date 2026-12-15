@@ -5,9 +5,9 @@ import type { Identity } from '../api/types';
 import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
 import { TextField } from '../components/fields';
+import { RouteLink } from '../components/Permitted';
 import { formatTime, formatValue, identityLabel } from '../format';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 export function IdentitiesPage({ tenantId }: { tenantId: string }) {
   usePageTitle(t('identities.title'));
@@ -22,9 +22,9 @@ export function IdentitiesPage({ tenantId }: { tenantId: string }) {
     {
       header: t('col.identifier'),
       cell: (i) => (
-        <a href={routeHref({ name: 'identity', tenantId, identityId: i.id })} translate="no">
+        <RouteLink to={{ name: 'identity', tenantId, identityId: i.id }} translate="no" fallback={<Data>{identityLabel(i)}</Data>}>
           {identityLabel(i)}
-        </a>
+        </RouteLink>
       ),
     },
     { header: t('col.state'), cell: (i) => <Data>{formatValue(i.state)}</Data> },

@@ -3,6 +3,8 @@ import { useTaggedResource, type TaggedResource } from '../api/hooks';
 import type { RiskPolicy, RiskPolicyWrite } from '../api/types';
 import { ErrorAlert, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { SaveActions } from '../components/editing';
+import { Permitted } from '../components/Permitted';
+import { ReadOnlyValues } from '../components/ReadOnlyValues';
 import { TextField } from '../components/fields';
 import { useEditForm } from '../components/useEditForm';
 import { unknownFields } from '../format';
@@ -192,7 +194,9 @@ export function RiskPolicyPage({ tenantId }: { tenantId: string }) {
       {state.status === 'ok' && policy && (
         <>
           <Properties items={[[t('col.updated'), <Time key="updated" value={policy.updated_at} />]]} />
-          <RiskPolicyEditor tenantId={tenantId} resource={resource} initial={state.data} />
+          <Permitted operation="updateRiskPolicy" tenantId={tenantId} fallback={<ReadOnlyValues id="risk-values" value={policy} />}>
+            <RiskPolicyEditor tenantId={tenantId} resource={resource} initial={state.data} />
+          </Permitted>
           <OtherFields fields={unknownFields(policy, KNOWN)} />
         </>
       )}
