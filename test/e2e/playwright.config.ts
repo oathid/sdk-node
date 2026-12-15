@@ -54,8 +54,8 @@ const engineGates = [
   { gate: 'account', testMatch: /account\.spec\.ts/ },
   { gate: 'logout', testMatch: /logout\.spec\.ts/ },
   { gate: 'theme', testMatch: /theme\.spec\.ts/ },
-  { gate: 'admin', testMatch: /admin-.*\.spec\.ts/ },
-  { gate: 'methods', testMatch: /(password|sms)\.spec\.ts/ },
+  { gate: 'admin', testMatch: /\/admin-[^/]*\.spec\.ts$/ },
+  { gate: 'methods', testMatch: /\/(password|sms)\.spec\.ts$/ },
 ];
 
 // The release gates. Each project is one gate in one browser. The projects run
@@ -107,8 +107,8 @@ export default defineConfig({
           { name: 'account', testMatch: /account\.spec\.ts/, use: chromium },
           { name: 'logout', testMatch: /logout\.spec\.ts/, use: chromium },
           { name: 'theme', testMatch: /theme\.spec\.ts/, use: chromium },
-          { name: 'admin', testMatch: /admin-.*\.spec\.ts/, use: chromium },
-          { name: 'methods', testMatch: /(password|sms)\.spec\.ts/, use: chromium },
+          { name: 'admin', testMatch: /\/admin-[^/]*\.spec\.ts$/, use: chromium },
+          { name: 'methods', testMatch: /\/(password|sms)\.spec\.ts$/, use: chromium },
         ]
       : []),
     ...otherEngines.flatMap(({ engine, device }) =>

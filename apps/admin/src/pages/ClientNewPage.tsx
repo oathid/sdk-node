@@ -6,8 +6,8 @@ import { FormError } from '../components/FormError';
 import { CheckboxField, SelectField, TextAreaField, TextField } from '../components/fields';
 import { useCreateForm } from '../components/useCreateForm';
 import { authMethodLabel } from '../format';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 // The form offers two methods. private_key_jwt needs a JWKS, so the form leaves it out.
 type AuthMethod = 'none' | 'client_secret_basic';
@@ -140,9 +140,9 @@ export function ClientNewPage({ tenantId }: { tenantId: string }) {
             <SecretPanel secret={created.client_secret} />
           )}
           <div className="form-actions">
-            <a className="button button-primary" href={routeHref({ name: 'client', tenantId, clientId: created.id })}>
+            <RouteLink className="button button-primary" to={{ name: 'client', tenantId, clientId: created.id }}>
               {t('clientNew.open')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('clientNew.another')}
             </button>
@@ -204,9 +204,9 @@ export function ClientNewPage({ tenantId }: { tenantId: string }) {
             <button type="submit" className="button button-primary" disabled={form.busy}>
               {form.busy ? t('clientNew.busy') : t('clientNew.submit')}
             </button>
-            <a className="button button-secondary" href={routeHref({ name: 'clients', tenantId })}>
+            <RouteLink className="button button-secondary" to={{ name: 'clients', tenantId }}>
               {t('common.cancel')}
-            </a>
+            </RouteLink>
           </div>
         </form>
       )}

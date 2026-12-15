@@ -139,21 +139,30 @@ export type RedirectProvider =
   | (string & {});
 
 /**
- * A link to an upstream provider: social sign-in, OIDC or SAML 2.0. The `identifier` step of
- * the `sign_in` and `registration` flows has one `redirect` node for each connection, in
- * browser mode only. The UI opens `url` in the same window, as a top-level `GET`. The node is
- * not a value of a submit.
+ * A link to an upstream provider: social sign-in, OIDC or SAML 2.0. The steps `identifier` and
+ * `connection` of the `sign_in` and `registration` flows have the node `connection`. The group
+ * `connection` of the `settings` step has the node `link_connection`, in browser mode only.
+ * In browser mode, the UI opens `url` in the same window, as a top-level `GET`. In native mode,
+ * the app opens `url` in the system browser. A native flow without `return_to` has no
+ * `redirect` nodes. The node is not a value of a submit.
  */
 export interface RedirectNode extends NodeBase {
   type: 'redirect';
-  /** The node name, `connection`. */
+  /** The node name: `connection`, or `link_connection` in the `settings` flow. */
   name: string;
   /** The connection ID, for example `con_01JF7A`. */
   value: string;
-  /** The start URL: `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. */
+  /**
+   * The start URL: `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. In native mode,
+   * the URL also has the query parameter `start`.
+   */
   url: string;
   provider: RedirectProvider;
-  /** The key `button.connection` ("Continue with {name}"), with the name of the connection in `context.name`. */
+  /**
+   * The key `button.connection` ("Continue with {name}"), or `button.connection_link`
+   * ("Link {name}") for the node `link_connection`. The name of the connection is in
+   * `context.name`.
+   */
   label?: Label;
 }
 

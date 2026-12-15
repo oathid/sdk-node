@@ -31,6 +31,7 @@ export type ServerFeature =
   | 'consent'
   | 'logout'
   | 'theme_dark'
+  | 'admin_principal'
   | 'password'
   | 'sms_code';
 
@@ -45,12 +46,13 @@ const TITLES: Record<ServerFeature, string> = {
   consent: 'the consent of a third-party client (oathid/oathid#24)',
   logout: 'the logout flow (oathid/oathid#10)',
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
+  admin_principal: 'the credential of the request, GET /admin/v1/me (oathid/oathid#185, Preview 3)',
   password: 'the passwords (oathid/oathid#34, Preview 3)',
   sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
-const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['password', 'sms_code']);
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'password', 'sms_code']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -122,6 +124,13 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
     return res.status === 400 && pointers.some((p) => p.startsWith('/tokens_dark'))
       ? null
       : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
+  },
+  // GET /me gives the role of the API key (Preview 3). An earlier server has no route: 404.
+  async admin_principal() {
+    const res = await admin<{ role?: unknown }>('/me');
+    return res.status === 200 && typeof res.body?.role === 'string'
+      ? null
+      : `GET /admin/v1/me gave HTTP ${res.status}${typeof res.body?.role === 'string' ? '' : ' without a role'}, not 200 with a role`;
   },
   password: () => flowMethodProbe('password'),
   sms_code: () => flowMethodProbe('sms_code'),

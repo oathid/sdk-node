@@ -2,7 +2,8 @@ import { useEffect, type ReactNode } from 'react';
 import type { AdminApiError } from '../api/client';
 import { formatTime } from '../format';
 import { t } from '../i18n';
-import { routeHref, type Route } from '../router';
+import type { Route } from '../router';
+import { RouteLink } from './Permitted';
 
 /** Set the document title of the page. */
 export function usePageTitle(title: string): void {
@@ -59,11 +60,12 @@ export function ErrorAlert({ error, heading }: { error: AdminApiError; heading?:
   );
 }
 
+/** A primary button that opens a page, for example a create form. It shows nothing if the role cannot open the page. */
 export function ButtonLink({ to, children }: { to: Route; children: ReactNode }) {
   return (
-    <a className="button button-primary" href={routeHref(to)}>
+    <RouteLink className="button button-primary" to={to}>
       {children}
-    </a>
+    </RouteLink>
   );
 }
 

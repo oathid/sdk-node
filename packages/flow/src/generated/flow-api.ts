@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 68b4799971abea348c0f9b277f36d32556e01737)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit e5087283593bc7c042bf3fa90669647d5fcf7cab)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -21,6 +21,16 @@ export type Problem = {
    * `max_age`.
    */
   max_age?: number;
+  /**
+   * Only in the problem `flow_expired` of `POST /v1/links`, if OathID knows the
+   * flow of the token: the client of that flow.
+   */
+  client_id?: string;
+  /**
+   * Only in the problem `flow_expired` of `POST /v1/links`, if OathID knows the
+   * flow of the token: the `return_to` of that flow.
+   */
+  return_to?: string | null;
 };
 
 export type FieldError = {
@@ -52,7 +62,19 @@ export type StartFlowRequest = {
   type: FlowType;
   mode?: FlowMode;
   client_id: string;
-  /** Browser mode. The URL for the `redirect_to` of the result. Its origin must be an allowed origin or a redirect URI of the client. */
+  /**
+   * Browser mode: the URL for the `redirect_to` of the result. Its origin must
+   * be an allowed origin or a redirect URI of the client.
+   *
+   * Native mode: the return URI of an upstream sign-in (a `redirect` node).
+   * After the callback of the provider, OathID sends the system browser to this
+   * URI with a one-time code. It must be one of the `redirect_uris` of the
+   * client: a claimed `https` URI or a private-use URI scheme (RFC 8252,
+   * sections 7.1 and 7.2). OathID compares the URI exactly. A native flow
+   * without `return_to` has no `redirect` nodes, and its start gets no error.
+   * In such a flow, an address of a routed domain gets the node message
+   * `error.connection_unavailable` at the step `identifier`.
+   */
   return_to?: string;
   /**
    * Optional. The preferred locale of the person (BCP 47), for example `fr-CA`.
@@ -121,13 +143,15 @@ export type Flow = {
  *
  * Steps of the `sign_in`, `registration` and `verification` flows:
  *
- * - `identifier`: values `identifier` and `method` (`email_code`, `password` or
- *   `sms_code`), or `passkey`. The button of a method occurs only if the flow
- *   definition has the method. In the `registration` flow, the key of the button
- *   `method` = `password` is `button.password_register`. In browser mode, the step
- *   of the `sign_in` and `registration` flows also has one `redirect` node for
- *   each enabled connection of the tenant. The methods of the flow give the input
- *   `identifier`:
+ * - `identifier`: values `identifier` and `method` (`email_code`, `password`,
+ *   `sms_code` or `magic_link`), or `passkey`. The button of a method occurs only
+ *   if the flow definition has the method. In the `registration` flow, the key of
+ *   the button `method` = `password` is `button.password_register`. The key of
+ *   the button `method` = `magic_link` is `button.magic_link`. The step of
+ *   the `sign_in` and `registration` flows also has one `redirect` node for each
+ *   enabled connection of the tenant with `button` = `true`. Browser mode and
+ *   native mode have these nodes, but a native flow without `return_to` has no
+ *   `redirect` nodes. The methods of the flow give the input `identifier`:
  *   - Email methods only: `input_type` `email`, label `field.identifier`, node
  *     message `error.identifier_invalid`.
  *   - `sms_code` only: `input_type` `tel`, label `field.identifier_phone`, hint
@@ -144,10 +168,99 @@ export type Flow = {
  *   the tenant setting `sms_countries` gets the node message
  *   `error.phone_country`.
  *
+ *   Domain routing: an email address with a domain of a connection (the
+ *   connection member `domains`) goes to that connection, for each method. The
+ *   flow then goes to the step `connection`. OathID converts the domain of the
+ *   email address to lowercase IDNA ASCII before the match, as it stores the
+ *   domains of the connections. Then it matches the domain exactly, without
+ *   subdomains. The routing also applies with `sign_in_form` = `uniform`: the
+ *   step shows the domain rule, not the account. A disabled connection routes no
+ *   domain: the step `identifier` continues as for an address without a
+ *   connection. A native flow without `return_to` has no `redirect` nodes. In
+ *   such a flow, an address of a routed domain gets the node message
+ *   `error.connection_unavailable` ("This app cannot open the sign-in of your
+ *   organization."). The flow stays at the step `identifier`.
+ *
  *   After an upstream sign-in that did not complete, the step can have one of
- *   these step messages: `error.connection_account_exists`,
- *   `error.connection_traits_missing` or `error.connection_failed`. The last two
- *   have the context value `name`, the name of the connection.
+ *   these step messages. Each has the context value `name`, the name of the
+ *   connection.
+ *   - `error.connection_account_exists`: an identity with the email address
+ *     exists. OathID never links an account automatically. In the `sign_in`
+ *     flow, the flow keeps the result of the upstream sign-in, and the step also
+ *     has the text node `connection_link_hint` (`info.connection_link_hint`,
+ *     context `name`). After a sign-in with a method of the identity (and the
+ *     second factor, if the identity has one), the step `link_connection`
+ *     follows. After this message from the connection of an email domain, the
+ *     domain routing does not apply in this flow. Thus the person can sign in
+ *     with a method of the identity.
+ *   - `error.connection_failed`: a failure at the provider or at the callback.
+ *   - `error.connection_traits_missing`: the releases with the step `profile` do
+ *     not send it. The key stays, because UIs of earlier releases know it.
+ * - `connection`: the domain routing, after the submit of the step
+ *   `identifier`. Nodes: the text node `connection_domain`
+ *   (`info.connection_domain`, context `name`), the `redirect` node `connection`
+ *   of the connection, and the button `action` = `back`
+ *   (`button.change_identifier`). Value `action` = `back`. The UI opens the `url`
+ *   of the `redirect` node without a click only in the response of the submit of
+ *   the step `identifier`. When the UI reads the flow at this step at a
+ *   different time (for example after the "Back" button of the browser), it
+ *   shows the step and waits for a click. If the browser does not open the URL,
+ *   the person can click the node.
+ * - `connection_return`: native mode only. The start URL of a `redirect` node
+ *   sets this step, and the app waits for the return URI with `flow` and `code`
+ *   (see `GET /v1/connections/{connection_id}/callback`). Nodes: the text node
+ *   `connection_wait` (`info.connection_wait`, context `name`), the hidden
+ *   inputs `code` (label `field.code`) and `code_verifier` (label
+ *   `field.code_verifier`), and the button `action` = `cancel`
+ *   (`button.use_other_method`). Values `code` and `code_verifier`, or `action`
+ *   = `cancel`. `code_verifier` is the PKCE verifier of the `code_challenge` of
+ *   the start of the flow. OathID compares the verifier with the challenge
+ *   (S256). If the two values are correct, the flow continues: the next step, or
+ *   the result `authorization_code`. Else the flow returns to the step
+ *   `identifier` with the step message `error.connection_failed`. After `action`
+ *   = `cancel`, the flow returns to the step `identifier`. A different app cannot
+ *   use a stolen code, because it does not have the verifier.
+ * - `profile`: in the `sign_in` and `registration` flows, after a sign-in or a
+ *   registration. The step occurs if the identity does not have a necessary trait
+ *   of the identity schema of the flow definition. The keyword
+ *   `required` of the schema gives the necessary traits. The member
+ *   `profile_step` of the flow definition sets when the step occurs. An upstream
+ *   registration with a missing trait always gets the step: OathID makes the
+ *   identity only after the step. Nodes: the text node `profile_intro`
+ *   (`info.profile`), one input `traits.<name>` for each missing necessary trait,
+ *   and the button `action` = `submit` (`button.continue`). Values: the
+ *   `traits.*` inputs (with `action` = `submit`).
+ *
+ *   The label key of the input `traits.<name>` is `field.<name>`, as in the
+ *   settings group `profile`. Its text is the `title` of the trait in the schema,
+ *   else the name. The schema of the trait gives the `input_type`:
+ *   - `string` with `format: email`: `email`
+ *   - `string` with `format: phone`: `tel`
+ *   - Each other `string`: `text`
+ *   - `integer`: `text` with `attributes.inputmode` = `numeric`
+ *   - `number`: `text` with `attributes.inputmode` = `decimal`
+ *   - `boolean`: `checkbox`
+ *
+ *   OathID converts the text value of a `number` or `integer` trait to a number
+ *   before the schema check. A value that is not a number gets
+ *   `error.traits_invalid`.
+ *
+ *   The Admin API refuses a necessary trait of the type `object` or `array`
+ *   in the schema of a `sign_in` or `registration` flow definition. The identity
+ *   schema validates the values. An
+ *   incorrect value gets the node message `error.traits_invalid`. A trait of
+ *   this step can be an identifier, for example a second email address. That
+ *   identifier stays unverified until the person proves it with a code.
+ * - `link_connection`: in the `sign_in` flow, after the message
+ *   `error.connection_account_exists` and a sign-in with a method of the
+ *   identity. Nodes: the text node `link_connection` (`info.connection_link`,
+ *   context `name` and `account`), the button `action` = `link`
+ *   (`button.connection_link`, context `name`) and the button `action` = `skip`
+ *   (`button.skip`). `account` is the email address or the user name that the
+ *   provider gave for the provider account. Values `action` = `link` or `action`
+ *   = `skip`. After `link`, the identity gets the credential of the type
+ *   `connection`, and the flow continues. If the flow has a next step, that step
+ *   gets the success message `success.connection_linked` (context `name`).
  * - `password`: after `method` = `password`, for a known identifier. An unknown
  *   identifier also gets this step with the tenant setting `sign_in_form` =
  *   `uniform`, or if the tenant has the hook `migrate_credential`. Nodes: the
@@ -186,7 +299,12 @@ export type Flow = {
  *   `action` with the value `resend`. For an SMS code, the text node
  *   `info.code_sent` has the masked phone number in the context value `address`.
  *   It shows the country code and the last two digits only, for example
- *   `+44 •••••••• 00`.
+ *   `+44 •••••••• 00`. For the method `magic_link`, the text node uses
+ *   `info.link_sent` (context `address`): the email has a sign-in link and the
+ *   code. The link and the code are one credential: when the person uses one,
+ *   the other stops (see `POST /v1/links`). In native mode, the button `method`
+ *   = `magic_link` also occurs, but the email has the code only, and the text
+ *   node uses `info.code_sent`.
  * - `passkey_enroll`: values `passkey`, or `action` with the value `skip`.
  * - `second_factor`: after a first factor, if the identity has a second
  *   factor (an authenticator app or a security key), or if the flow must get a
@@ -212,8 +330,8 @@ export type Flow = {
  * Steps of the `settings` flow:
  *
  * - `settings`: the overview. Groups `profile`, `email`, `passkey`,
- *   `security_key`, `totp`, `recovery_codes`, `password`, `consent` and
- *   `delete`. The values are one of these:
+ *   `security_key`, `totp`, `recovery_codes`, `password`, `connection`, `consent`
+ *   and `delete`. The values are one of these:
  *   - `action` = `save_profile` with the `traits.*` inputs
  *   - `action` = `change_email` with `email`
  *   - `passkey` or `security_key` (a new credential)
@@ -232,10 +350,35 @@ export type Flow = {
  *   identity has no password) or `action` = `change_password`, and the button
  *   `remove_credential`. After a new password, the message is
  *   `success.password_saved`.
- * - `step_up`: before a change of a credential or an identifier, and before
- *   the deletion of the account, if the last authentication of the session is
- *   older than the maximum age of the tenant. The nodes of the `step_up` flow.
- *   After the authentication, OathID applies the change.
+ *
+ *   The group `connection` has the text node of each credential of the type
+ *   `connection` (`info.credential`) with its button `remove_credential`. In
+ *   browser mode, it also has one `redirect` node `link_connection`
+ *   (`button.connection_link`, context `name`) for each enabled connection with
+ *   `button` = `true` that the identity does not have. That node opens the start
+ *   URL of the connection. A native `settings` flow has no `link_connection`
+ *   node: a native app links a connection on the account page in a browser. The
+ *   removal of a link works in the two modes. The recent sign-in rule of record
+ *   0023 applies to a link and a removal. After the callback of the provider,
+ *   OathID sends the browser to `{ui_url}/account?flow={flow_id}`, and the step
+ *   gets the success message `success.connection_linked`. If the subject of the
+ *   provider belongs to a different identity, the step gets the step message
+ *   `error.connection_linked_other` (context `name`). The removal of the last
+ *   sign-in method gets `error.last_method`. A removed link stops the sign-in
+ *   through that provider for the identity. The next sign-in with the same
+ *   subject is a new registration.
+ * - `step_up`: if the last authentication of the session is older than the
+ *   maximum age of the tenant. The step comes before these actions:
+ *   - A change of a credential or an identifier
+ *   - The link of a connection
+ *   - The deletion of the account
+ *
+ *   The nodes of the `step_up` flow, also the button `method` = `password` in
+ *   the same condition. If the identity has a second factor, a password does not
+ *   satisfy the recent sign-in of the `settings` flow. A password with an email
+ *   code also does not. After the authentication, OathID applies the change. For a
+ *   link, the flow returns to the step `settings`, and the person selects the
+ *   link again.
  * - `totp_enroll`: an `image` node with the QR code, the key as text, and the
  *   input `totp_code`. Values `totp_code` (with `action` = `submit`), or
  *   `action` = `cancel`.
@@ -251,7 +394,12 @@ export type Flow = {
  *   the sign-in, and also `action` = `cancel`.
  *
  * Steps of the `step_up` flow: `step_up` (values as in `second_factor`, and
- * `action` = `cancel`), `code` and `recovery_code`.
+ * `action` = `cancel`), `code`, `recovery_code` and `password`. The step
+ * `step_up` also has the button `method` = `password` if the identity has a
+ * password and only a recent sign-in is necessary. A recent sign-in is
+ * `max_age` or the rule of record 0023, without an `acr` above
+ * `urn:oathid:aal1`. That button goes to the step `password`. There, the button
+ * `action` = `back` returns to the step `step_up`.
  *
  * Steps of the `logout` flow: `logout`, with a text node and the buttons
  * `action` = `logout` and `action` = `cancel`. After `logout`, the result is
@@ -274,8 +422,8 @@ export type Node = InputNode | ButtonNode | PasskeyNode | TextNode | ImageNode |
  * Optional. The group of the node. A UI can show each group as one section, for
  * example in the `settings` step. A node without a group belongs to the default
  * group. Values: `profile`, `email`, `passkey`, `security_key`, `totp`,
- * `recovery_code`, `recovery_codes`, `password`, `consent`, `delete`. Other
- * values can occur in a subsequent release.
+ * `recovery_code`, `recovery_codes`, `password`, `connection`, `consent`,
+ * `delete`. Other values can occur in a subsequent release.
  */
 export type NodeGroup = string;
 
@@ -365,29 +513,42 @@ export type ImageNode = {
 };
 
 /**
- * A link to an upstream provider: social sign-in, OIDC or SAML 2.0. The
- * `identifier` step of the `sign_in` and `registration` flows has one `redirect`
- * node for each enabled connection of the tenant, in browser mode only. A native flow has
- * no `redirect` nodes. The UI opens `url` in the same window, as a top-level
- * `GET`. The node is not a value of a submit.
+ * A link to an upstream provider: social sign-in, OIDC or SAML 2.0. These steps
+ * have `redirect` nodes, in browser mode and in native mode. A native flow
+ * without `return_to` has no `redirect` nodes.
+ *
+ * - `identifier` of the `sign_in` and `registration` flows: one node `connection`
+ *   for each enabled connection of the tenant with `button` = `true`.
+ * - `connection` (the domain routing): one node `connection`.
+ * - `settings`, group `connection`, browser mode only: one node
+ *   `link_connection` for each enabled connection with `button` = `true` that
+ *   the identity does not have.
+ *
+ * In browser mode, the UI opens `url` in the same window, as a top-level `GET`.
+ * In native mode, the app opens `url` in the system browser (RFC 8252). The node
+ * is not a value of a submit.
  */
 export type RedirectNode = {
   type: "redirect";
+  /** `connection`, or `link_connection` in the `settings` flow. */
   name: string;
   group?: NodeGroup;
   /** The connection ID. */
   value: string;
   /**
    * The start URL, an `https` URL with the issuer URL of the tenant as its base:
-   * `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. The UI accepts
-   * only an `https` URL, and `http` on `localhost`.
+   * `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. In native mode,
+   * the URL also has the query parameter `start`, with the same value in each
+   * `redirect` node of the flow. The UI accepts only an
+   * `https` URL, and `http` on `localhost`.
    */
   url: string;
   /** The provider, for the icon. A UI shows a generic icon for a value that it does not know. */
   provider: "google" | "apple" | "microsoft" | "facebook" | "github" | "oidc" | "oauth2" | "saml";
   /**
-   * The key `button.connection` ("Continue with {name}"), with the name of the
-   * connection in the context value `name`.
+   * The node `connection`: the key `button.connection` ("Continue with
+   * {name}"). The node `link_connection`: the key `button.connection_link`
+   * ("Link {name}"). The context value `name` is the name of the connection.
    */
   label: Label;
 };
@@ -428,6 +589,32 @@ export type SubmitRequest = {
   values: {
     [key: string]: unknown;
   };
+};
+
+export type LinkRequest = {
+  /** The token from the fragment of the URL of the link page (`#token=`). */
+  token: string;
+  /**
+   * If `true`, OathID uses the token and moves the flow to this browser. Else
+   * the response is a preview, and the token stays valid.
+   */
+  confirm?: boolean;
+};
+
+/** The response without `confirm` = `true`. The token stays valid. */
+export type LinkPreview = {
+  /** The masked email address of the flow. */
+  address: string;
+  flow_type: FlowType;
+};
+
+/**
+ * The response after `confirm` = `true`. Read the flow at the UI path of its
+ * type.
+ */
+export type LinkResult = {
+  flow_id: string;
+  flow_type: FlowType;
 };
 
 export type Result = RedirectResult | SessionResult | AuthorizationCodeResult | SignedOutResult;

@@ -6,6 +6,7 @@ import type { ListResponse, SigningKey } from '../api/types';
 import { Data, ErrorAlert, Loading, PageHeading, Time, usePageTitle } from '../components/common';
 import { Confirm } from '../components/Confirm';
 import { DataTable, type Column } from '../components/DataTable';
+import { Permitted } from '../components/Permitted';
 import { t } from '../i18n';
 import { keyStateLabel, sortSigningKeys } from '../keys';
 
@@ -93,36 +94,38 @@ export function SigningKeysPage({ tenantId }: { tenantId: string }) {
           ) : (
             <DataTable caption={t('keys.caption')} columns={columns()} items={sortSigningKeys(keys)} rowKey={(k) => k.kid} scrollable />
           )}
-          <section aria-labelledby="rotate-heading">
-            <h2 id="rotate-heading">{t('keys.rotateHeading')}</h2>
-            {confirming ? (
-              <Confirm
-                id="rotate-confirm"
-                title={t('keys.confirmTitle')}
-                confirmLabel={t('keys.confirm')}
-                busyLabel={t('keys.busy')}
-                busy={busy}
-                error={error}
-                errorHeading={t('keys.rotateError')}
-                onConfirm={rotate}
-                onCancel={cancel}
-              >
-                <ul>
-                  <li>{t('keys.effect.next')}</li>
-                  <li>{t('keys.effect.current')}</li>
-                  <li>{t('keys.effect.previous')}</li>
-                  <li>{t('keys.effect.new')}</li>
-                </ul>
-              </Confirm>
-            ) : (
-              <>
-                <p>{t('keys.rotateIntro')}</p>
-                <button type="button" className="button button-primary" ref={rotateRef} onClick={open}>
-                  {t('keys.rotate')}
-                </button>
-              </>
-            )}
-          </section>
+          <Permitted operation="rotateKeys" tenantId={tenantId}>
+            <section aria-labelledby="rotate-heading">
+              <h2 id="rotate-heading">{t('keys.rotateHeading')}</h2>
+              {confirming ? (
+                <Confirm
+                  id="rotate-confirm"
+                  title={t('keys.confirmTitle')}
+                  confirmLabel={t('keys.confirm')}
+                  busyLabel={t('keys.busy')}
+                  busy={busy}
+                  error={error}
+                  errorHeading={t('keys.rotateError')}
+                  onConfirm={rotate}
+                  onCancel={cancel}
+                >
+                  <ul>
+                    <li>{t('keys.effect.next')}</li>
+                    <li>{t('keys.effect.current')}</li>
+                    <li>{t('keys.effect.previous')}</li>
+                    <li>{t('keys.effect.new')}</li>
+                  </ul>
+                </Confirm>
+              ) : (
+                <>
+                  <p>{t('keys.rotateIntro')}</p>
+                  <button type="button" className="button button-primary" ref={rotateRef} onClick={open}>
+                    {t('keys.rotate')}
+                  </button>
+                </>
+              )}
+            </section>
+          </Permitted>
         </>
       )}
     </>

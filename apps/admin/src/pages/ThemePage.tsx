@@ -4,6 +4,8 @@ import { useTaggedResource, type TaggedResource } from '../api/hooks';
 import type { Theme } from '../api/types';
 import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { DeletedPanel, DeleteSection, SaveActions } from '../components/editing';
+import { Permitted, RouteLink } from '../components/Permitted';
+import { ReadOnlyValues } from '../components/ReadOnlyValues';
 import { ThemeFields } from '../components/ThemeFields';
 import { useEditForm } from '../components/useEditForm';
 import { unknownFields } from '../format';
@@ -69,9 +71,9 @@ export function ThemePage({ tenantId, themeId }: { tenantId: string; themeId: st
               [
                 t('col.appliesTo'),
                 theme.client_id ? (
-                  <a key="client" href={routeHref({ name: 'client', tenantId, clientId: theme.client_id })} translate="no">
+                  <RouteLink key="client" to={{ name: 'client', tenantId, clientId: theme.client_id }} translate="no" fallback={<Data>{theme.client_id}</Data>}>
                     {theme.client_id}
-                  </a>
+                  </RouteLink>
                 ) : (
                   t('themes.tenantDefault')
                 ),
@@ -81,7 +83,9 @@ export function ThemePage({ tenantId, themeId }: { tenantId: string; themeId: st
             ]}
           />
           {/* The editor uses the first version. Then it keeps the versions of its saves and reloads. */}
-          <ThemeEditor tenantId={tenantId} resource={resource} initial={state.data} />
+          <Permitted operation="updateTheme" tenantId={tenantId} fallback={<ReadOnlyValues id="theme-values" value={theme} />}>
+            <ThemeEditor tenantId={tenantId} resource={resource} initial={state.data} />
+          </Permitted>
           {Array.isArray(theme.legal_links) && theme.legal_links.length > 0 && (
             <section aria-labelledby="legal-links-heading">
               <h2 id="legal-links-heading">{t('theme.legalLinks')}</h2>
@@ -89,18 +93,20 @@ export function ThemePage({ tenantId, themeId }: { tenantId: string; themeId: st
             </section>
           )}
           <OtherFields fields={unknownFields(theme, KNOWN)} />
-          <DeleteSection
-            id="theme-delete"
-            heading={t('theme.deleteHeading')}
-            text={t('theme.deleteText')}
-            question={t('theme.deleteQuestion', { name: theme.name || theme.id })}
-            button={t('theme.delete')}
-            busy={t('theme.deleting')}
-            onDelete={async () => {
-              await api.deleteTheme(tenantId, theme.id);
-              setDeleted(true);
-            }}
-          />
+          <Permitted operation="deleteTheme" tenantId={tenantId}>
+            <DeleteSection
+              id="theme-delete"
+              heading={t('theme.deleteHeading')}
+              text={t('theme.deleteText')}
+              question={t('theme.deleteQuestion', { name: theme.name || theme.id })}
+              button={t('theme.delete')}
+              busy={t('theme.deleting')}
+              onDelete={async () => {
+                await api.deleteTheme(tenantId, theme.id);
+                setDeleted(true);
+              }}
+            />
+          </Permitted>
         </>
       )}
     </>

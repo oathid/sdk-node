@@ -16,6 +16,29 @@ const en: Record<string, string> = {
   'app.sessionEnded': 'The API key is not valid now. Sign in again.',
   'app.signedOut': 'You are signed out.',
 
+  // The API key of the session and its role (oathid/sdk-node#16)
+  'principal.key': 'API key',
+  'principal.roleLabel': 'Role',
+  'principal.title': 'Signing in',
+  'principal.loading': 'Loading the role of the API key.',
+  'principal.error': 'Cannot load the role of the API key.',
+  'principal.retry': 'Try again',
+  'principal.invalid': 'The response of the server does not give the role of the API key.',
+  'notPermitted.title': 'No access to this page',
+  'notPermitted.text': 'The role of the API key does not give access to this page.',
+  'notPermitted.link': 'Go to the start page',
+  'tenantPicker.assigned': 'The API key gives access to these tenants.',
+  'tenantPicker.listLabel': 'Tenants of the API key',
+  'tenantPicker.lead': 'The API key gives access to all tenants. Type the ID of a tenant to open it.',
+  'tenantPicker.formLabel': 'Open a tenant',
+  'tenantPicker.idLabel': 'Tenant ID',
+  'tenantPicker.idHint': 'For example, ten_01JF6P.',
+  'tenantPicker.idMissing': 'Type a tenant ID.',
+  'tenantPicker.noPage': 'The role of the API key does not give access to a page of this tenant.',
+  'tenantPicker.submit': 'Open tenant',
+  'readOnly.heading': 'Current values',
+  'readOnly.text': 'The role of the API key can read these values, but cannot change them.',
+
   // Main navigation
   'nav.label': 'Main',
   'nav.tenants': 'Tenants',
@@ -599,6 +622,7 @@ const en: Record<string, string> = {
   'flowMethod.recovery_code': 'Recovery code',
   'flowMethod.password': 'Password',
   'flowMethod.sms_code': 'Text message code (SMS)',
+  'flowMethod.magic_link': 'Email sign-in link',
 
   // Webhooks
   'webhooks.title': 'Webhooks',
