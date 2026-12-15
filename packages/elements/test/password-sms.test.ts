@@ -216,8 +216,15 @@ describe('the password step', () => {
     expect(isUsernameField(usernameNode('') as never)).toBe(false);
     expect(isUsernameField({ ...usernameNode(), attributes: {} } as never)).toBe(false);
     expect(isUsernameField({ ...usernameNode(), input_type: 'text' } as never)).toBe(false);
-    const { root } = renderStep('password', [usernameNode('')]);
-    expect(root.querySelector('input')!.type).toBe('hidden');
+    const { root } = renderStep('password', [usernameNode(''), ...passwordNodes().slice(1)]);
+    expect(root.querySelector('input[name="identifier"]')!.getAttribute('type')).toBe('hidden');
+  });
+
+  it('keeps the identifier hidden in a step without a password field', () => {
+    const code = { type: 'input', name: 'code', input_type: 'code', required: true, label: { key: 'field.code', text: 'Code' }, messages: [] };
+    const { root, step } = renderStep('code', [usernameNode(), code]);
+    expect(root.querySelector('input[name="identifier"]')!.getAttribute('type')).toBe('hidden');
+    expect(hiddenValues(step)).toEqual({ identifier: 'ada@example.com' });
   });
 
   it('sends the password with the submit, and only the identifier and the action with "Use a different method"', () => {
@@ -413,6 +420,27 @@ describe('<oathid-sign-in> with a password', () => {
       expect(el.querySelector('[role="alert"]')?.textContent).toBe(DEFAULT_TEXTS[key]);
       document.body.replaceChildren();
     }
+  });
+
+  it('hides a shown password before the submit, also when the step stays the same', async () => {
+    const invalid = signInFlow(passwordStep([{ key: 'error.password_invalid', text: 'x', type: 'error' }]));
+    const client = fakeClient(signInFlow(passwordStep()), [invalid]);
+    const types: string[] = [];
+    client.submit = vi.fn(async () => {
+      types.push(el.querySelector<HTMLInputElement>('input[name="password"]')!.type);
+      return invalid;
+    }) as unknown as FlowClient['submit'];
+    const el = await mount('oathid-sign-in', client);
+    el.querySelector<HTMLButtonElement>('button.oathid-reveal')!.click();
+    await el.updateComplete;
+    expect(el.querySelector<HTMLInputElement>('input[name="password"]')!.type).toBe('text');
+    el.querySelector<HTMLInputElement>('input[name="password"]')!.value = PASSWORD;
+    el.querySelector<HTMLButtonElement>('button[value="submit"]')!.click();
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
+    expect(types).toEqual(['password']);
+    expect(el.querySelector<HTMLInputElement>('input[name="password"]')!.type).toBe('password');
+    expect(el.querySelector('button.oathid-reveal')!.getAttribute('aria-pressed')).toBe('false');
+    expect(client.submit).toHaveBeenCalledWith(expect.anything(), { identifier: 'ada@example.com', password: PASSWORD, action: 'submit' });
   });
 
   it('writes no password to the console', async () => {

@@ -91,7 +91,6 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'button.password_change': 'Change the password',
   'button.password_register': 'Register with a password',
   'button.password_set': 'Set a password',
-  'button.password_show': 'Show the password',
   'button.sign_in': 'Sign in',
   'button.sms_code': 'Text me a code',
   'error.identifier_any_invalid': 'Enter a valid email address or phone number.',
@@ -108,7 +107,9 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'field.password': 'Password',
   'hint.identifier_phone': 'Use the international format, for example +44 20 7946 0000.',
   'hint.password_length': 'Use {min} to {max} characters.',
+  /* The contract also has keys of texts that only the UI shows. The server sends no node for them. */
   'link.forgot_password': 'Forgot your password?',
+  'button.password_show': 'Show the password',
   'success.password_saved': 'The password is saved.',
 };
 

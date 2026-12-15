@@ -621,12 +621,29 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
+  /*
+   * Hide each password of the form before a submit. A password manager then sees a password
+   * field, and a failed submit does not show the password.
+   */
+  private hidePasswords(form: HTMLFormElement): void {
+    if (!this.revealed.size) {
+      return;
+    }
+    for (const input of Array.from(form.querySelectorAll<HTMLInputElement>('input'))) {
+      if (this.revealed.has(input.id)) {
+        input.type = 'password';
+      }
+    }
+    this.revealed = new Set();
+  }
+
   private onSubmit(event: SubmitEvent): void {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     if (!this.flow?.step || this.busy) {
       return;
     }
+    this.hidePasswords(form);
     void this.submitValues(collectValues(this.flow.step, form, event.submitter));
   }
 
@@ -636,6 +653,7 @@ export class OathIDFlowElement extends LitElement {
     if (!this.flow?.step || this.busy) {
       return;
     }
+    this.hidePasswords(form);
     void this.submitValues(collectValues(this.flow.step, form, event.submitter, group), group);
   }
 
@@ -1038,6 +1056,9 @@ export class OathIDFlowElement extends LitElement {
    * The `password` step has the link "Forgot your password?" in place of the general link.
    */
   private renderStepRecovery(step: Step): TemplateResult | typeof nothing {
+    if (this.banner?.recovery) {
+      return nothing;
+    }
     if (step.name === PASSWORD_STEP) {
       const target = this.recoveryUrl();
       return target
@@ -1046,7 +1067,7 @@ export class OathIDFlowElement extends LitElement {
           </p>`
         : nothing;
     }
-    return this.banner?.recovery || SIGNED_IN_STEPS.has(step.name) ? nothing : this.renderRecoveryLink('text');
+    return SIGNED_IN_STEPS.has(step.name) ? nothing : this.renderRecoveryLink('text');
   }
 
   /** Render the blocks of a step with groups, each with its own form. */

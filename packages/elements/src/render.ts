@@ -127,10 +127,11 @@ function defaultAutocomplete(node: InputNode, stepName: string): string | undefi
 }
 
 /**
- * Return true if a hidden input is the identifier of a password step, for example in the
+ * Return true if a hidden input can be the username of a password, for example in the
  * steps `password` and `password_create`. The server gives it `autocomplete` = `username`
- * and the identifier as its value. The renderer shows it as a read-only username field.
- * Thus a password manager keeps the identifier and the password as a pair.
+ * and the identifier as its value. In a step with a password field, the renderer shows it
+ * as a read-only username field. Thus a password manager keeps the identifier and the
+ * password as a pair. In a different step, it stays a hidden input.
  */
 export function isUsernameField(node: InputNode): boolean {
   const autocomplete = attr(node, 'autocomplete');
@@ -173,8 +174,13 @@ function renderReveal(id: string, revealed: boolean, ctx: RenderContext): Templa
   </button>`;
 }
 
-function renderInput(node: InputNode, ctx: RenderContext, stepName: string): TemplateResult {
-  const username = isUsernameField(node);
+/* The data of the step that an input needs. `username`: show a hidden input as the read-only username field. */
+interface InputPlace {
+  stepName: string;
+  username: boolean;
+}
+
+function renderInput(node: InputNode, ctx: RenderContext, { stepName, username }: InputPlace): TemplateResult {
   const type = username ? 'text' : inputType(node);
   if (type === 'hidden') {
     return html`<input type="hidden" name=${node.name} .value=${node.value == null ? '' : String(node.value)} />`;
@@ -557,6 +563,7 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const stepNodes = (ctx.stepNodes ?? step.nodes).filter(isKnownNode);
   const stepHasField = stepNodes.some((n) => n.type === 'input' && n.input_type !== 'hidden');
   const hasCodeField = stepNodes.some((n) => n.type === 'input' && n.input_type === 'code');
+  const hasPasswordField = stepNodes.some((n) => n.type === 'input' && n.input_type === 'password');
   const hasPrimaryButton = nodes.some((n) => n.type === 'button' && !isSecondaryInStep(n as ButtonNode, hasCodeField));
   const lastField = nodes.findLastIndex((n) => n.type === 'input' && n.input_type !== 'hidden');
   let needsContinue = hasField && !hasPrimaryButton;
@@ -595,7 +602,10 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
     switch (node.type) {
       case 'input':
         /* A new step gets new fields. Thus a field never keeps a value that the person typed in a different step. */
-        return html`${keyed(`${step.name}\u0000${node.name}`, renderInput(node as InputNode, ctx, step.name))}`;
+        return html`${keyed(
+          `${step.name}\u0000${node.name}`,
+          renderInput(node as InputNode, ctx, { stepName: step.name, username: hasPasswordField && isUsernameField(node as InputNode) }),
+        )}`;
       case 'button': {
         const button = node as ButtonNode;
         const before = needsContinue && afterFields ? continueButton() : nothing;

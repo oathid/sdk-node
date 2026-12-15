@@ -139,8 +139,9 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
 /**
  * A server with a flow method accepts it in the `methods` of a flow definition. The probe
  * sends a definition without `enabled`. Thus each server refuses the body before it reads
- * the ETag of `If-Match`, and the definition does not change. A server without the method
- * also gives the error `invalid_enum` at `/methods/0`.
+ * the ETag of `If-Match`, and the definition does not change. The server gives all errors
+ * of the body: the error at `/enabled` shows that it examined the body. A server without
+ * the method also gives the error `invalid_enum` at `/methods/0`.
  */
 async function flowMethodProbe(method: string): Promise<string | null> {
   const res = await admin<{ errors?: Array<{ pointer?: string; code?: string }> }>(`/tenants/${await devTenantId()}/flow-definitions/sign_in`, {
@@ -150,9 +151,10 @@ async function flowMethodProbe(method: string): Promise<string | null> {
   }).catch(() => undefined);
   const errors = res?.body?.errors ?? [];
   const refused = errors.some((e) => e.pointer === '/methods/0' && e.code === 'invalid_enum');
-  return res?.status === 400 && errors.length > 0 && !refused
+  const examined = errors.some((e) => e.pointer === '/enabled');
+  return res?.status === 400 && examined && !refused
     ? null
-    : `PUT /admin/v1/tenants/{tenant_id}/flow-definitions/sign_in with the method ${method} gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}${refused ? ' with invalid_enum at /methods/0' : ''}`;
+    : `PUT /admin/v1/tenants/{tenant_id}/flow-definitions/sign_in with the method ${method} gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}${refused ? ' with invalid_enum at /methods/0' : examined ? '' : ' without an error at /enabled'}`;
 }
 
 const results = new Map<ServerFeature, Promise<string | null>>();
