@@ -10,6 +10,23 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-15
+
+### Changed
+
+- `@oathid/elements` shows the `redirect` node of the Preview 3 contract. The link text is
+  the label `button.connection` ("Continue with {name}") with the name of the connection.
+  The key `button.connection` replaces the key `button.redirect` of release 0.3.0. Move a
+  translation or a theme override of `button.redirect` to `button.connection`, and use the
+  placeholder `{name}`.
+- The link of a `redirect` node opens its URL in the same window. It has the attributes
+  `data-provider` and `data-connection`, for the icon of a theme. The renderer shows no
+  brand logos. A node without a label gets the name of a provider preset, else the new
+  text `button.connection_default` ("Continue with single sign-on").
+- The renderer accepts an `http` URL on `[::1]` for development, in addition to
+  `localhost` and `127.0.0.1`. This rule applies to the `redirect` and `image` nodes and
+  to the legal links of a theme.
+
 ## [0.16.0] - 2026-12-15
 
 ### Added
@@ -275,7 +292,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/oathid/sdk-node/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/oathid/sdk-node/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/oathid/sdk-node/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/oathid/sdk-node/compare/v0.13.1...v0.14.0
