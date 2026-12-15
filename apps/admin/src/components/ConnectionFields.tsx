@@ -9,7 +9,7 @@ import {
   type ConnectionValues,
 } from '../connection-form';
 import { t } from '../i18n';
-import { CheckboxField, SelectField, TextAreaField, TextField } from './fields';
+import { CheckboxField, describedBy, TextAreaField, TextField } from './fields';
 
 /** The name of a connection type in the UI locale, for example "OpenID Connect". */
 export function connectionTypeLabel(type: unknown): string {
@@ -31,6 +31,60 @@ interface ConnectionFieldsProps {
   mode: 'create' | 'update';
   /** The update form only: tells if the connection has a client secret and a private key. */
   stored?: StoredSecrets;
+}
+
+interface RadioGroupProps {
+  /** The id of the fieldset. It gets the focus when the group has an error. */
+  id: string;
+  legend: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+  hint?: string | undefined;
+  error?: string | undefined;
+}
+
+/**
+ * A group of radio buttons in a fieldset. The arrow keys select a different option, thus a
+ * keyboard user changes the value without a list box.
+ */
+function RadioGroup({ id, legend, value, options, onChange, hint, error }: RadioGroupProps) {
+  return (
+    <fieldset
+      id={id}
+      tabIndex={-1}
+      className={error ? 'field-group field-invalid' : 'field-group'}
+      aria-describedby={describedBy(id, hint, error)}
+    >
+      <legend>{legend}</legend>
+      {hint && (
+        <p id={`${id}-hint`} className="hint">
+          {hint}
+        </p>
+      )}
+      <ul className="plain-list check-list">
+        {options.map((option) => (
+          <li key={option.value || 'none'} className="field-checkbox">
+            <input
+              id={`${id}-${option.value || 'none'}`}
+              type="radio"
+              name={id}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+            />
+            <label htmlFor={`${id}-${option.value || 'none'}`}>{option.label}</label>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p id={`${id}-error`} className="field-error">
+          <span className="visually-hidden">{t('field.errorPrefix')}</span>
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
 }
 
 /** The hint of a write-only field: the create hint, or the state of the stored value. */
@@ -65,33 +119,29 @@ export function ConnectionFields({ values, set, errors, mode, stored }: Connecti
 
   return (
     <>
-      {mode === 'create' && (
-        <fieldset className="field-group">
-          <legend>{t('connectionForm.providerLegend')}</legend>
-          <SelectField
-            id="preset"
-            label={t('connectionForm.preset')}
-            value={values.preset}
-            onChange={changePreset}
-            options={[
-              { value: '', label: presetLabel('') },
-              ...CONNECTION_PRESETS.map((preset) => ({ value: preset, label: presetLabel(preset) })),
-            ]}
-            hint={values.preset ? t('connectionForm.presetTypeHint', { type: connectionTypeLabel(type) }) : t('connectionForm.presetHint')}
-            error={errors.preset}
-          />
-          {show('type') && (
-            <SelectField
-              id="type"
-              label={t('connectionForm.type')}
-              value={values.type}
-              onChange={(value) => set('type')(CONNECTION_TYPES.find((item): item is ConnectionType => item === value) ?? 'oidc')}
-              options={CONNECTION_TYPES.map((item) => ({ value: item, label: connectionTypeLabel(item) }))}
-              required
-              error={errors.type}
-            />
-          )}
-        </fieldset>
+      {show('preset') && (
+        <RadioGroup
+          id="preset"
+          legend={t('connectionForm.preset')}
+          value={values.preset}
+          onChange={changePreset}
+          options={[
+            { value: '', label: presetLabel('') },
+            ...CONNECTION_PRESETS.map((preset) => ({ value: preset, label: presetLabel(preset) })),
+          ]}
+          hint={values.preset ? t('connectionForm.presetTypeHint', { type: connectionTypeLabel(type) }) : t('connectionForm.presetHint')}
+          error={errors.preset}
+        />
+      )}
+      {show('type') && (
+        <RadioGroup
+          id="type"
+          legend={t('connectionForm.type')}
+          value={values.type}
+          onChange={(value) => set('type')(CONNECTION_TYPES.find((item): item is ConnectionType => item === value) ?? 'oidc')}
+          options={CONNECTION_TYPES.map((item) => ({ value: item, label: connectionTypeLabel(item) }))}
+          error={errors.type}
+        />
       )}
 
       <fieldset className="field-group">
@@ -250,17 +300,37 @@ export function ConnectionFields({ values, set, errors, mode, stored }: Connecti
       {show('saml_metadata_source') && (
         <fieldset className="field-group">
           <legend>{t('connectionForm.samlLegend')}</legend>
-          <SelectField
+          <fieldset
             id="saml_metadata_source"
-            label={t('connectionForm.metadataSource')}
-            value={values.saml_metadata_source}
-            onChange={(value) => set('saml_metadata_source')(value === 'xml' ? 'xml' : 'url')}
-            options={[
-              { value: 'url', label: t('connectionForm.metadataUrl') },
-              { value: 'xml', label: t('connectionForm.metadataXml') },
-            ]}
-            error={errors.saml_metadata_source}
-          />
+            tabIndex={-1}
+            className="field radio-row"
+            aria-describedby={describedBy('saml_metadata_source', undefined, errors.saml_metadata_source)}
+          >
+            <legend>{t('connectionForm.metadataSource')}</legend>
+            <ul className="plain-list check-list">
+              {(['url', 'xml'] as const).map((source) => (
+                <li key={source} className="field-checkbox">
+                  <input
+                    id={`saml_metadata_source-${source}`}
+                    type="radio"
+                    name="saml_metadata_source"
+                    value={source}
+                    checked={values.saml_metadata_source === source}
+                    onChange={() => set('saml_metadata_source')(source)}
+                  />
+                  <label htmlFor={`saml_metadata_source-${source}`}>
+                    {source === 'url' ? t('connectionForm.metadataUrl') : t('connectionForm.metadataXml')}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {errors.saml_metadata_source && (
+              <p id="saml_metadata_source-error" className="field-error">
+                <span className="visually-hidden">{t('field.errorPrefix')}</span>
+                {errors.saml_metadata_source}
+              </p>
+            )}
+          </fieldset>
           {show('saml_idp_metadata_url') && (
             <TextField
               id="saml_idp_metadata_url"

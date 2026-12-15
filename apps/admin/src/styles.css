@@ -1187,3 +1187,24 @@ input[type='file'] {
 .poll-error {
   margin-block-end: 1.5rem;
 }
+
+input[type='radio'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.125rem 0 0;
+  flex: none;
+  accent-color: var(--color-primary);
+}
+
+.radio-row {
+  margin-inline: 0;
+  padding: 0;
+  min-inline-size: 0;
+  border: 0;
+}
+
+.radio-row legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}

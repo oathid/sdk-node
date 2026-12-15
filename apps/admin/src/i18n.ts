@@ -821,7 +821,7 @@ const en: Record<string, string> = {
   'importJob.changed.failed': 'The import failed.',
   'importJob.changed.other': 'The state of the job is now {state}.',
   'importJob.errorsHeading': 'Lines with an error',
-  'importJob.errorsCaption': 'Lines with an error',
+  'importJob.errorsCaption': 'Errors by line',
   'importJob.errorsNote': 'The list shows the line number, the error code and the field. It does not show the values of the file.',
   'importJob.errorsTruncated': 'The job has more errors than this list. The list shows the first {count}.',
   'importJob.errorsEmpty': 'No line has an error.',
