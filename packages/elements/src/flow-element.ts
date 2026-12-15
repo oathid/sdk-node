@@ -241,7 +241,7 @@ export class OathIDFlowElement extends LitElement {
   private passkeyBusy = false;
   private lastStepKey = '';
   protected focusAfterRender: 'step' | 'error' | 'title' | undefined;
-  /* True after a response with an error for the same step: the next render clears the password fields. */
+  /* True after a response with an error for the same step: the next render removes the values of the password fields. */
   private clearPasswords = false;
   private endedText = '';
   private loadSeq = 0;

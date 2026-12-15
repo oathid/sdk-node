@@ -132,7 +132,7 @@ export class OathIDLinkElement extends LitElement {
   protected preview: LinkPreview | null = null;
   /** The text and the trace ID of an error that is not permanent. "Try again" sends the request again. */
   protected failure: { text: string; traceId?: string | undefined } | null = null;
-  /** The next page, after the use of the token or after a token that is not valid. */
+  /** The next page, when the page used the token or when the token is not valid. */
   protected target = '';
 
   /* The token of the link. Only this field has it, and only until the token is used. */
@@ -177,8 +177,8 @@ export class OathIDLinkElement extends LitElement {
   };
 
   /*
-   * Read the token from the fragment one time, and remove the fragment from the address bar
-   * and from the history entry. Thus the token is not in the URL after the read.
+   * Read the token from the fragment one time. Remove the fragment from the address bar and
+   * from the history entry. Thus the token is not in the URL after the read.
    */
   private readToken(): void {
     if (this.#tokenRead) {
@@ -230,7 +230,7 @@ export class OathIDLinkElement extends LitElement {
       return;
     }
     try {
-      /* The flow of the link is not known yet: the default theme of the tenant applies. */
+      /* The page does not know the flow of the link at this time: the default theme of the tenant applies. */
       this.theme = await this.client.theme();
     } catch {
       /* The theme is optional. The default tokens apply. */
