@@ -335,8 +335,19 @@ export interface RiskPolicy extends RiskPolicyWrite, ApiObject {
 
 export const FLOW_TYPES = ['sign_in', 'registration', 'verification', 'recovery', 'settings'] as const;
 export type FlowType = (typeof FLOW_TYPES)[number];
-/** The methods of a flow definition. Preview 3 adds `password` and `sms_code` for the `sign_in` and `registration` flows. */
-export type FlowMethod = 'passkey' | 'email_code' | 'security_key' | 'totp' | 'recovery_code' | 'password' | 'sms_code';
+/**
+ * The methods of a flow definition. Preview 3 adds `password`, `sms_code` and `magic_link` for the
+ * `sign_in` and `registration` flows.
+ */
+export type FlowMethod =
+  | 'passkey'
+  | 'email_code'
+  | 'security_key'
+  | 'totp'
+  | 'recovery_code'
+  | 'password'
+  | 'sms_code'
+  | 'magic_link';
 
 /** The members of a flow definition that an update sends. An update replaces the definition (PUT). */
 export interface FlowDefinitionUpdate {

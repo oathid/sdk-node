@@ -622,6 +622,7 @@ const en: Record<string, string> = {
   'flowMethod.recovery_code': 'Recovery code',
   'flowMethod.password': 'Password',
   'flowMethod.sms_code': 'Text message code (SMS)',
+  'flowMethod.magic_link': 'Email sign-in link',
 
   // Webhooks
   'webhooks.title': 'Webhooks',
