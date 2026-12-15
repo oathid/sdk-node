@@ -4,10 +4,10 @@ import { keysApi } from '../api/keys';
 import type { IdentitySchema } from '../api/types';
 import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
+import { RouteLink } from '../components/Permitted';
 import { formatValue } from '../format';
 import { t } from '../i18n';
 import { schemaTraits } from '../keys';
-import { routeHref } from '../router';
 
 export function SchemasPage({ tenantId }: { tenantId: string }) {
   usePageTitle(t('schemas.title'));
@@ -19,9 +19,9 @@ export function SchemasPage({ tenantId }: { tenantId: string }) {
     {
       header: t('col.name'),
       cell: (s) => (
-        <a href={routeHref({ name: 'schema', tenantId, schemaId: s.id })} translate="no">
+        <RouteLink to={{ name: 'schema', tenantId, schemaId: s.id }} translate="no" fallback={<Data>{s.name || s.id}</Data>}>
           {s.name || s.id}
-        </a>
+        </RouteLink>
       ),
     },
     { header: t('col.id'), cell: (s) => <code>{s.id}</code> },

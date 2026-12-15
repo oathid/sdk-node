@@ -4,8 +4,8 @@ import { Data, PageHeading, Properties, usePageTitle } from '../components/commo
 import { FormError } from '../components/FormError';
 import { ThemeFields } from '../components/ThemeFields';
 import { useCreateForm } from '../components/useCreateForm';
+import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 import { EMPTY_THEME_VALUES, THEME_FIELDS, THEME_POINTERS, themeCreateRequest, validateTheme, type ThemeValues } from '../theme-form';
 
 export function ThemeNewPage({ tenantId }: { tenantId: string }) {
@@ -35,9 +35,9 @@ export function ThemeNewPage({ tenantId }: { tenantId: string }) {
             ]}
           />
           <div className="form-actions">
-            <a className="button button-primary" href={routeHref({ name: 'theme', tenantId, themeId: created.id })}>
+            <RouteLink className="button button-primary" to={{ name: 'theme', tenantId, themeId: created.id }}>
               {t('themeNew.open')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('themeNew.another')}
             </button>
@@ -55,9 +55,9 @@ export function ThemeNewPage({ tenantId }: { tenantId: string }) {
             <button type="submit" className="button button-primary" disabled={form.busy}>
               {form.busy ? t('themeNew.busy') : t('themeNew.submit')}
             </button>
-            <a className="button button-secondary" href={routeHref({ name: 'themes', tenantId })}>
+            <RouteLink className="button button-secondary" to={{ name: 'themes', tenantId }}>
               {t('common.cancel')}
-            </a>
+            </RouteLink>
           </div>
         </form>
       )}

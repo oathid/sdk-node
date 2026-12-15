@@ -16,8 +16,8 @@ import { FlowClient, type ApiResponse } from './flow-api';
 //   1        Each gate runs. A gate does not pass if the server does not have its feature.
 //   0        Each gate of a Preview 2 server feature skips.
 //
-// OATHID_E2E_PREVIEW3 does the same for the server features of Preview 3
-// (PREVIEW3_FEATURES). Thus OATHID_E2E_PREVIEW2=1 stays correct for a Preview 2 server.
+// The variable does not apply to the features of Preview 3 (PREVIEW3). Their gates run if
+// the server has the feature, and skip if not.
 
 const AAL2 = 'urn:oathid:aal2';
 
@@ -31,6 +31,7 @@ export type ServerFeature =
   | 'consent'
   | 'logout'
   | 'theme_dark'
+  | 'admin_principal'
   | 'connections';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
@@ -44,8 +45,12 @@ const TITLES: Record<ServerFeature, string> = {
   consent: 'the consent of a third-party client (oathid/oathid#24)',
   logout: 'the logout flow (oathid/oathid#10)',
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
+  admin_principal: 'the credential of the request, GET /admin/v1/me (oathid/oathid#185, Preview 3)',
   connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
 };
+
+/** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -118,6 +123,13 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
       ? null
       : `POST /admin/v1/tenants/{tenant_id}/themes with an incorrect tokens_dark gave HTTP ${res.status} without an error at /tokens_dark`;
   },
+  // GET /me gives the role of the API key (Preview 3). An earlier server has no route: 404.
+  async admin_principal() {
+    const res = await admin<{ role?: unknown }>('/me');
+    return res.status === 200 && typeof res.body?.role === 'string'
+      ? null
+      : `GET /admin/v1/me gave HTTP ${res.status}${typeof res.body?.role === 'string' ? '' : ' without a role'}, not 200 with a role`;
+  },
   // The Admin API lists the connections of a tenant (Preview 3). An earlier server has no
   // route. It gives 404, and the body can be a text that is not JSON.
   async connections() {
@@ -137,33 +149,23 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
 
 const results = new Map<ServerFeature, Promise<string | null>>();
 
-/** The server features of Preview 3. OATHID_E2E_PREVIEW3 changes their probes. */
-const PREVIEW3_FEATURES: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['connections']);
-
-/** The variable that changes the probe of a feature. Without a feature: OATHID_E2E_PREVIEW2. */
-function switchName(feature?: ServerFeature): string {
-  return feature && PREVIEW3_FEATURES.has(feature) ? 'OATHID_E2E_PREVIEW3' : 'OATHID_E2E_PREVIEW2';
-}
-
-function previewMode(feature?: ServerFeature): 'probe' | 'all' | 'none' {
-  const value = (process.env[switchName(feature)] ?? '').trim();
+function preview2Mode(): 'probe' | 'all' | 'none' {
+  const value = (process.env.OATHID_E2E_PREVIEW2 ?? '').trim();
   if (value === '') return 'probe';
   return value === '0' ? 'none' : 'all';
 }
 
-/** Skips the test or the group when the variable of the feature is 0. */
-function skipIfDisabled(feature?: ServerFeature): void {
-  const name = switchName(feature);
-  const release = name === 'OATHID_E2E_PREVIEW3' ? 'Preview 3' : 'Preview 2';
-  test.skip(previewMode(feature) === 'none', `${name}=0 skips the gates of the ${release} server features.`);
+/** Skips the test or the group when OATHID_E2E_PREVIEW2=0. */
+function skipIfDisabled(): void {
+  test.skip(preview2Mode() === 'none', 'OATHID_E2E_PREVIEW2=0 skips the gates of the Preview 2 server features.');
 }
 
-/** Applies the result of a probe: skip (variable not set) or an error (variable = 1). */
+/** Applies the result of a probe: skip (no OATHID_E2E_PREVIEW2) or an error (OATHID_E2E_PREVIEW2=1). */
 function apply(feature: ServerFeature, missing: string | null): void {
   if (missing === null) return;
   const text = `The server has no ${TITLES[feature]}: ${missing}.`;
-  if (previewMode(feature) === 'all') {
-    throw new Error(`${switchName(feature)}=1, but the feature is missing. ${text}`);
+  if (preview2Mode() === 'all' && !PREVIEW3.has(feature)) {
+    throw new Error(`OATHID_E2E_PREVIEW2=1, but the feature is missing. ${text}`);
   }
   test.skip(true, `${text} The gate runs when the server image of the stack has the feature.`);
 }
@@ -174,9 +176,8 @@ function apply(feature: ServerFeature, missing: string | null): void {
  * Each process asks the server one time for each feature.
  */
 export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, 'consent'>>): Promise<void> {
-  if (!features.length) skipIfDisabled();
+  if (features.some((feature) => !PREVIEW3.has(feature))) skipIfDisabled();
   for (const feature of features) {
-    skipIfDisabled(feature);
     let result = results.get(feature);
     if (!result) {
       result = PROBES[feature]();

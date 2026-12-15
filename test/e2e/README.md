@@ -18,6 +18,7 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | The account page: profile, passkeys, consents, sessions, known devices and the deletion of the account. A revoke ends the session. A revoke of a known device stops its device cookie, and its session stays. The deletion removes the identity. A test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:account` | `specs/account.spec.ts` | Chromium, Firefox and WebKit. The passkey test runs in Chromium only. |
 | An end session request without `id_token_hint` shows the logout screen. The confirmation with the keyboard ends the session, and "Cancel" keeps it. It skips if the server has no logout flow. | `yarn workspace @oathid/e2e e2e:logout` | `specs/logout.spec.ts` | Chromium, Firefox and WebKit |
 | The Admin API refuses a theme with too little contrast. The account app applies the dark colors of a theme in the dark mode, and the admin app follows the dark mode. The two tests of the dark colors skip if the server has no dark colors. | `yarn workspace @oathid/e2e e2e:theme` | `specs/theme.spec.ts` | Chromium, Firefox and WebKit |
+| The admin app shows only the actions of the role of the API key. The test makes a key for each role with the key of the stack, signs in with each key, and revokes the keys at the end. The app sends no request that the Admin API refuses with 403. A support agent signs in with the keyboard only. It skips if the server has no `GET /admin/v1/me`. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-roles.spec.ts` | Chromium, Firefox and WebKit |
 | The admin pages of the configuration resources and the keys. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-*.spec.ts` | Chromium, Firefox and WebKit |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
@@ -46,15 +47,12 @@ the counts of the risk rules.
 | Consent | The Admin API makes a client without the first-party flag. Release 0.1 refuses it with `consent_not_supported`. | `consent`, `account` (consents) |
 | Logout flow | The end session endpoint without `id_token_hint` sends the browser to `/logout?flow=` | `logout` |
 | Dark colors | The theme schema of the Admin API has `tokens_dark`: an incorrect value gets an error at `/tokens_dark` | `theme` (dark colors) |
-| Connections (Preview 3) | `GET /admin/v1/tenants/{tenant_id}/connections` gives `200` with a list | `quickstart` (connections) |
+| The credential of the request (Preview 3) | `GET /admin/v1/me` with the key of the stack gives `200` with a `role`. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `admin` (roles) |
+| Connections (Preview 3) | `GET /admin/v1/tenants/{tenant_id}/connections` gives `200` with a list. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `quickstart` (connections) |
 
 Set `OATHID_E2E_PREVIEW2=1` for a server that must have all features, for example the
 server of a Preview 2 release. Then a gate does not pass if the server does not have its
 feature.
-
-The probes of the Preview 3 features obey `OATHID_E2E_PREVIEW3`, not `OATHID_E2E_PREVIEW2`.
-Thus a Preview 2 server with `OATHID_E2E_PREVIEW2=1` passes. Set `OATHID_E2E_PREVIEW3=1` for a
-server that must have the Preview 3 features.
 
 ## Browsers
 
@@ -238,7 +236,6 @@ The default values agree with the two stacks.
 | `OATHID_REDIRECT_URI` | `http://localhost:3001/callback` |
 | `OATHID_COMPOSE_FILE` | `deploy/compose.yaml` of this repository. The trace gate reads the server log through it. |
 | `OATHID_E2E_PREVIEW2` | Not set: a gate of a Preview 2 server feature runs if the server has the feature, and skips if not. `1`: each of these gates runs, and it does not pass if the server does not have the feature. `0`: each of these gates skips. Read "Server features of Preview 2". |
-| `OATHID_E2E_PREVIEW3` | The same as `OATHID_E2E_PREVIEW2`, for the server features of Preview 3 (the rows with "Preview 3" in "Server features of Preview 2"). |
 | `OATHID_BROWSER_CHANNEL` | Not set: the Chromium of Playwright. `chrome`: Google Chrome. It has no effect on Firefox and WebKit. |
 | `OATHID_BROWSERS` | `chromium firefox webkit`: the browsers of the gates |
 | `OATHID_E2E_OUTPUT` | Not set. A name, for example `firefox`, puts the results and the report of the run in `test-results/<name>` and `playwright-report/<name>`. |

@@ -4,6 +4,8 @@ import { useTaggedResource, type TaggedResource } from '../api/hooks';
 import type { FlowDefinition, FlowDefinitionUpdate, FlowMethod, FlowType } from '../api/types';
 import { ErrorAlert, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { SaveActions } from '../components/editing';
+import { Permitted } from '../components/Permitted';
+import { ReadOnlyValues } from '../components/ReadOnlyValues';
 import { CheckboxField, describedBy, SelectField, TextField } from '../components/fields';
 import { useEditForm, type EditForm } from '../components/useEditForm';
 import { flowTypeLabel, methodLabel, methodList, moveMethod, toggleMethod } from '../flow-definitions';
@@ -242,7 +244,13 @@ export function FlowDefinitionPage({ tenantId, flowType }: { tenantId: string; f
               [t('col.updated'), <Time key="updated" value={definition.updated_at} />],
             ]}
           />
-          <FlowDefinitionEditor tenantId={tenantId} type={flowType} resource={resource} initial={state.data} />
+          <Permitted
+            operation="updateFlowDefinition"
+            tenantId={tenantId}
+            fallback={<ReadOnlyValues id="flow-values" value={definition} />}
+          >
+            <FlowDefinitionEditor tenantId={tenantId} type={flowType} resource={resource} initial={state.data} />
+          </Permitted>
           <OtherFields fields={unknownFields(definition, KNOWN)} />
         </>
       )}

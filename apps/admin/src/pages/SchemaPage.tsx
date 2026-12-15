@@ -3,10 +3,10 @@ import { keysApi } from '../api/keys';
 import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { DataTable, type Column } from '../components/DataTable';
 import { JsonTree } from '../components/JsonTree';
+import { Permitted, RouteLink } from '../components/Permitted';
 import { formatBoolean, formatValue, unknownFields } from '../format';
 import { t } from '../i18n';
 import { schemaTraits, type Trait } from '../keys';
-import { routeHref } from '../router';
 
 const KNOWN = ['id', 'name', 'schema', 'created_at'] as const;
 
@@ -55,9 +55,11 @@ export function SchemaPage({ tenantId, schemaId }: { tenantId: string; schemaId:
               <JsonView value={schema.schema ?? {}} />
             </details>
           </section>
-          <p>
-            <a href={routeHref({ name: 'schema-new', tenantId })}>{t('schema.createNew')}</a>
-          </p>
+          <Permitted operation="createSchema" tenantId={tenantId}>
+            <p>
+              <RouteLink to={{ name: 'schema-new', tenantId }}>{t('schema.createNew')}</RouteLink>
+            </p>
+          </Permitted>
           <OtherFields fields={unknownFields(schema, KNOWN)} />
         </>
       )}
