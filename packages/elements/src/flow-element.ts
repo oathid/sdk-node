@@ -501,6 +501,7 @@ export class OathIDFlowElement extends LitElement {
     if (sameStep && hasErrors(flow)) {
       /* The same step with an error, for example an incorrect password: the person types the password again. */
       this.clearPasswords = true;
+      this.revealed = new Set();
     }
   }
 

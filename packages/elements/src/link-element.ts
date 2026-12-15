@@ -25,6 +25,12 @@ export interface LinkCompleteDetail {
   url: string;
 }
 
+/** The detail of the `oathid-link-preview` event. */
+export interface LinkPreviewDetail {
+  /** The type of the flow of the token, for example `sign_in` or `registration`. */
+  flowType: string;
+}
+
 /** The detail of the `oathid-link-expired` event. */
 export interface LinkExpiredDetail {
   /** The sign-in page with `link_error=expired`, and the client and the return URL if they are known. */
@@ -89,8 +95,9 @@ export function expiredLinkUrl(signIn: string, problem: Problem | undefined, opt
  * Attributes: `base-url`, `sign-in-url` (default `/sign-in`), `registration-url` (default
  * `/registration`), `locale`, `no-redirect`, `no-theme`, `logo`, `logo-dark` and `logo-alt`.
  *
- * Events: `oathid-link-complete` and `oathid-link-expired`. Cancel an event to stop the
- * navigation.
+ * Events: `oathid-link-preview` (the flow type of the token is known), and
+ * `oathid-link-complete` and `oathid-link-expired`. Cancel one of the last two events to
+ * stop the navigation.
  */
 export class OathIDLinkElement extends LitElement {
   static override properties = {
@@ -246,6 +253,9 @@ export class OathIDLinkElement extends LitElement {
     try {
       this.preview = await this.client.previewLink(this.#token);
       this.show('ready');
+      this.dispatchEvent(
+        new CustomEvent<LinkPreviewDetail>('oathid-link-preview', { detail: { flowType: this.preview.flow_type }, bubbles: true, composed: true }),
+      );
     } catch (error) {
       this.fail(error, 'loading');
     }
@@ -283,7 +293,8 @@ export class OathIDLinkElement extends LitElement {
   }
 
   private fail(error: unknown, retry: 'loading' | 'ready'): void {
-    if (error instanceof FlowExpiredError) {
+    /* A token that is not valid, or a different request error (for example a token that is not complete), does not change with a new attempt. */
+    if (error instanceof FlowExpiredError || (error instanceof ProblemError && error.status >= 400 && error.status < 500 && !(error instanceof RateLimitedError))) {
       this.expired(error.problem);
       return;
     }
@@ -341,8 +352,13 @@ export class OathIDLinkElement extends LitElement {
     const t = this.t;
     switch (this.status) {
       case 'loading':
-      case 'done':
         return html`<p class="oathid-text" role="status">${t('status.loading')}</p>`;
+      case 'done':
+        /* The page goes to the flow. If the page does not go, for example after a cancelled event, the link stays. */
+        return html`<p class="oathid-message oathid-message-success" role="status">${t('status.redirect')}</p>
+          <div class="oathid-actions">
+            <a class="oathid-button oathid-button-primary" href=${this.target}>${t('button.continue')}</a>
+          </div>`;
       case 'expired':
         return html`<p class="oathid-message oathid-message-error" role="alert">${t('error.link_expired')}</p>
           <div class="oathid-actions">

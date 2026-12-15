@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FlowClient, FlowExpiredError, NetworkError, type Flow } from '@oathid/flow';
+import { FlowClient, FlowExpiredError, NetworkError, ProblemError, type Flow } from '@oathid/flow';
 import '../src/index';
 import {
   DEFAULT_TEXTS,
@@ -120,6 +120,26 @@ describe('<oathid-link>', () => {
     await vi.waitFor(() => expect(completes).toHaveLength(1));
     expect(client.useLink).toHaveBeenCalledWith(TOKEN);
     expect(completes[0]).toEqual({ flowId: 'flw_link', flowType: 'sign_in', url: `${location.origin}/sign-in?flow=flw_link` });
+    /* Without the navigation (no-redirect or a cancelled event), the page keeps a link to the flow. */
+    await el.updateComplete;
+    expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(DEFAULT_TEXTS['status.redirect']);
+    const next = el.querySelector<HTMLAnchorElement>('.oathid-actions a')!;
+    expect(next.href).toBe(completes[0]!.url);
+    expect(next.textContent).toBe('Continue');
+  });
+
+  it('tells the flow type of the token with the event oathid-link-preview', async () => {
+    const types: string[] = [];
+    document.addEventListener('oathid-link-preview', (e) => types.push((e as CustomEvent<{ flowType: string }>).detail.flowType), { once: true });
+    await mountLink(linkClient({ preview: async () => ({ address: 'n...@example.com', flow_type: 'registration' }) }));
+    expect(types).toEqual(['registration']);
+  });
+
+  it('goes to the sign-in page after a request error that a new attempt cannot repair, for example a token that is not complete', async () => {
+    const malformed = new ProblemError({ type: 'about:blank', title: 'Bad request.', status: 400, code: 'validation_failed' }, 400);
+    const { el, expires } = await mountLink(linkClient({ preview: async () => Promise.reject(malformed) }));
+    expect(new URL(expires[0]!.url).search).toBe('?link_error=expired');
+    expect(el.querySelector('button[data-action="try_again"]')).toBeNull();
   });
 
   it('goes to the registration page for a registration flow, and keeps the locale', async () => {

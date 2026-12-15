@@ -176,6 +176,11 @@ if (route.kind === 'redirect') {
   for (const type of ['oathid-flow-start', 'oathid-flow-change', 'oathid-step']) {
     element.addEventListener(type, (event) => setTitle(flowTitleKey((event as CustomEvent<FlowChangeDetail>).detail.flow, titleKey)));
   }
+  /* The link page of a registration has the title of the registration. */
+  element.addEventListener('oathid-link-preview', (event) => {
+    const key = `title.${(event as CustomEvent<{ flowType: string }>).detail.flowType}`;
+    setTitle(key in DEFAULT_TEXTS ? key : titleKey);
+  });
   element.addEventListener('oathid-complete', (event) =>
     setTitle(flowTitleKey((event as CustomEvent<FlowChangeDetail>).detail.flow, titleKey, false)),
   );

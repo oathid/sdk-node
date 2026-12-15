@@ -214,6 +214,7 @@ test.describe('link page', () => {
     });
     await page.goto(LINK_PATH);
     await expect(page.getByRole('heading', { level: 1, name: 'Register' })).toBeFocused();
+    await expect(page).toHaveTitle('Register');
     await expect(confirmText(page)).toHaveText('Sign in as n...@example.com on this device?');
     await tabTo(page, page.getByRole('button', { name: 'Continue the sign-in' }));
     await page.keyboard.press('Enter');
