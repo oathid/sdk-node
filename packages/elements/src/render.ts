@@ -275,10 +275,13 @@ export function safeImageSrc(src: unknown): string | undefined {
   return safeLinkUrl(src);
 }
 
+/* The hosts of an `http` URL that the renderer accepts, for development only. */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
 /**
  * Return the URL of a link if it is safe, else undefined.
  * A safe URL is an absolute `https` URL. An `http` URL is permitted only for the
- * hosts `localhost` and `127.0.0.1`, for development.
+ * hosts `localhost`, `127.0.0.1` and `[::1]`, for development.
  */
 export function safeLinkUrl(url: unknown): string | undefined {
   if (typeof url !== 'string' || !url) {
@@ -293,7 +296,7 @@ export function safeLinkUrl(url: unknown): string | undefined {
   if (parsed.protocol === 'https:') {
     return parsed.href;
   }
-  if (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) {
+  if (parsed.protocol === 'http:' && LOCAL_HOSTS.has(parsed.hostname)) {
     return parsed.href;
   }
   return undefined;
@@ -339,28 +342,64 @@ function renderImage(node: ImageNode, ctx: RenderContext): TemplateResult {
   </figure>`;
 }
 
+/*
+ * The names of the provider presets, for a redirect node without a label. They are brand
+ * names, thus a translation does not change them. The renderer shows no brand logos.
+ */
+const PROVIDER_NAMES = new Map<string, string>([
+  ['google', 'Google'],
+  ['apple', 'Apple'],
+  ['microsoft', 'Microsoft'],
+  ['facebook', 'Facebook'],
+  ['github', 'GitHub'],
+]);
+
 /**
- * Render a redirect node: a link to an upstream provider, with the name of the provider.
- * A link is a normal tab stop, and the Enter key opens it. If the URL is not safe, the
- * renderer shows nothing.
+ * Render a redirect node: a link to the start URL of a connection (social sign-in, OIDC or
+ * SAML 2.0). The text is the label `button.connection` ("Continue with {name}") with the
+ * name of the connection. The link opens the URL in the same window. It is a normal tab
+ * stop, and the Enter key opens it. The node is not a value of a submit.
  *
- * The server sends the node from Preview 3, for each connection of the flow.
+ * The attributes `data-provider` (for example `google`) and `data-connection` (the
+ * connection ID) let a theme add an icon. If the URL is not safe (see `safeLinkUrl`), the
+ * renderer shows nothing.
  */
 function renderRedirect(node: RedirectNode, ctx: RenderContext): TemplateResult | typeof nothing {
   const url = safeLinkUrl(node.url);
   if (!url) {
     return nothing;
   }
-  const contextName = node.label?.context?.name;
   const provider = typeof node.provider === 'string' && node.provider ? node.provider : undefined;
-  const providerName = typeof contextName === 'string' && contextName ? contextName : (provider ?? node.name);
-  const label = node.label ?? { key: 'button.redirect', text: `Continue with ${providerName}` };
+  const connection = typeof node.value === 'string' && node.value ? node.value : undefined;
   return html`<a
     class="oathid-button oathid-button-secondary oathid-redirect"
     href=${url}
     data-provider=${ifDefined(provider)}
-    >${ctx.t(label, { ...label.context, provider: providerName })}</a
+    data-connection=${ifDefined(connection)}
+    >${redirectText(node, provider, ctx)}</a
   >`;
+}
+
+/**
+ * The text of a redirect node: the label with the name of the connection in `context.name`.
+ * If the label has no name, a translation cannot show the name. Then the renderer uses the
+ * name of a provider preset, else the English text of the server. A node without a label
+ * and without a preset gets the text `button.connection_default`.
+ */
+function redirectText(node: RedirectNode, provider: string | undefined, ctx: RenderContext): string {
+  const label = node.label;
+  const name = label?.context?.name;
+  if (label && typeof name === 'string' && name) {
+    return ctx.t(label);
+  }
+  const preset = provider ? PROVIDER_NAMES.get(provider) : undefined;
+  if (preset) {
+    return ctx.t(label ?? 'button.connection', { ...label?.context, name: preset });
+  }
+  if (typeof label?.text === 'string' && label.text) {
+    return label.text;
+  }
+  return ctx.t('button.connection_default');
 }
 
 /*

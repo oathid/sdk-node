@@ -31,7 +31,8 @@ export type ServerFeature =
   | 'consent'
   | 'logout'
   | 'theme_dark'
-  | 'admin_principal';
+  | 'admin_principal'
+  | 'connections';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -45,10 +46,11 @@ const TITLES: Record<ServerFeature, string> = {
   logout: 'the logout flow (oathid/oathid#10)',
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
   admin_principal: 'the credential of the request, GET /admin/v1/me (oathid/oathid#185, Preview 3)',
+  connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
-const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal']);
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -127,6 +129,21 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
     return res.status === 200 && typeof res.body?.role === 'string'
       ? null
       : `GET /admin/v1/me gave HTTP ${res.status}${typeof res.body?.role === 'string' ? '' : ' without a role'}, not 200 with a role`;
+  },
+  // The Admin API lists the connections of a tenant (Preview 3). An earlier server has no
+  // route. It gives 404, and the body can be a text that is not JSON.
+  async connections() {
+    const path = `/tenants/${await devTenantId()}/connections?limit=1`;
+    let res: Awaited<ReturnType<typeof admin<{ data?: unknown }>>>;
+    try {
+      res = await admin<{ data?: unknown }>(path);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return `GET /admin/v1/tenants/{tenant_id}/connections gave a body that is not JSON (${error.message}), not 200 with a list`;
+    }
+    return res.status === 200 && Array.isArray(res.body?.data)
+      ? null
+      : `GET /admin/v1/tenants/{tenant_id}/connections gave HTTP ${res.status}, not 200 with a list`;
   },
 };
 

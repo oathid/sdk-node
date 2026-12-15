@@ -45,8 +45,10 @@ const otherEngines = [
   { engine: 'webkit', device: devices['Desktop Safari'] },
 ].filter(({ engine }) => engines.includes(engine));
 const chromiumGates = engines.includes('chromium');
+// The projects "quickstart" also run connections.spec.ts: the start of a sign-in through
+// an upstream provider. It skips if the server has no connections (Preview 3).
 const engineGates = [
-  { gate: 'quickstart', testMatch: /quickstart\.spec\.ts/ },
+  { gate: 'quickstart', testMatch: /(quickstart|connections)\.spec\.ts/ },
   { gate: 'a11y', testMatch: /a11y\.spec\.ts/ },
   { gate: 'trace', testMatch: /trace\.spec\.ts/ },
   { gate: 'consent', testMatch: /consent\.spec\.ts/ },
@@ -95,7 +97,7 @@ export default defineConfig({
     ...(chromiumGates
       ? [
           { name: 'images', testMatch: /(images|proxies)\.spec\.ts/, use: chromium },
-          { name: 'quickstart', testMatch: /quickstart\.spec\.ts/, use: chromium },
+          { name: 'quickstart', testMatch: /(quickstart|connections)\.spec\.ts/, use: chromium },
           { name: 'oidc-client', testMatch: /oidc-client\.spec\.ts/, use: chromium },
           { name: 'a11y', testMatch: /a11y\.spec\.ts/, use: chromium },
           { name: 'trace', testMatch: /trace\.spec\.ts/, use: chromium },
