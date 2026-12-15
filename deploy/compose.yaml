@@ -13,6 +13,7 @@
 #   http://localhost:8000  account-ui: Flow API, OAuth and OIDC, account app
 #   http://localhost:8001  admin-ui: admin app and Admin API
 #   http://localhost:8002  account-ui-behind-lb: account-ui behind a load balancer
+#   http://localhost:8080  oathid: the public listener, for the upstream tenant of the connections gate
 #   http://localhost:3001  sample app
 #   http://localhost:8025  Mailpit, the mailbox for email codes
 
@@ -32,10 +33,10 @@ x-oathid-env: &oathid-env
   # network (OATHID_RUNNER_ADDRESS, default 172.30.57.1).
   #
   # For account-ui-behind-lb, the test runner is the load balancer, thus the
-  # server must also trust the runner. The server has no published port: the
-  # runner gets to it only through the UI containers. A server before release
-  # 0.7.0 ignores the variable, and reads X-Forwarded-For from each private
-  # peer.
+  # server must also trust the runner. The gates send their requests through
+  # the UI containers. Only the connections gate also uses the published port
+  # 8080 of the server, for its upstream tenant. A server before release 0.7.0
+  # ignores the variable, and reads X-Forwarded-For from each private peer.
   OATHID_TRUSTED_PROXIES: 172.30.57.10/32,172.30.57.11/32,172.30.57.12/32,${OATHID_RUNNER_ADDRESS:-172.30.57.1}/32
   # The fixed rate limits of the server (oathid/oathid issue #9) count the
   # requests of each client address. All requests of the gates and of the load
@@ -45,6 +46,12 @@ x-oathid-env: &oathid-env
   OATHID_RATE_LIMIT_FLOW: "0"
   OATHID_RATE_LIMIT_OAUTH: "0"
   OATHID_RATE_LIMIT_ADMIN: "0"
+  # The connections gate (test/e2e/specs/connections.spec.ts) uses a second tenant
+  # of this oathid as the OIDC provider, at http://localhost:8080/t/e2e-upstream.
+  # oathid calls that issuer on its own loopback address. If this variable does
+  # not have that address, oathid refuses the call. A server without connections
+  # ignores the variable.
+  OATHID_UPSTREAM_ALLOWED_NETWORKS: 127.0.0.1/32,::1/128
 
 services:
   postgres:
@@ -100,10 +107,16 @@ services:
         condition: service_completed_successfully
     restart: "no"
 
+  # The dev role: the role "all" with the dev seed. Only the dev role lets a
+  # connection call an http issuer, for the upstream tenant of the connections
+  # gate. The stack publishes the public listener at the same port, thus the
+  # browser and oathid get to that issuer at the same URL.
   oathid:
     image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:latest}
-    command: ["serve", "--role=all", "--seed-dev"]
+    command: ["dev"]
     environment: *oathid-env
+    ports:
+      - "127.0.0.1:8080:8080"
     volumes:
       - oathid-keys:/run/oathid/keys:ro
     depends_on:
