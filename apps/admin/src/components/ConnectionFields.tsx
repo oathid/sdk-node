@@ -18,7 +18,7 @@ export function connectionTypeLabel(type: unknown): string {
   return text === key ? String(type) : text;
 }
 
-/** What the update form knows about the stored secrets. The create form has none. */
+/** The state of the stored secrets for the update form. The create form has none. */
 export interface StoredSecrets {
   clientSecretSet: boolean;
   privateKeySet: boolean;
@@ -45,7 +45,7 @@ interface RadioGroupProps {
 }
 
 /**
- * A group of radio buttons in a fieldset. The arrow keys select a different option, thus a
+ * A group of radio buttons in a fieldset. The arrow keys select a different button, thus a
  * keyboard user changes the value without a list box.
  */
 function RadioGroup({ id, legend, value, options, onChange, hint, error }: RadioGroupProps) {

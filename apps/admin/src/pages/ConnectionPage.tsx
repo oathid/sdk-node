@@ -7,6 +7,8 @@ import { Data, ErrorAlert, Loading, OtherFields, PageHeading, Properties, Time, 
 import { ConnectionFields, connectionTypeLabel } from '../components/ConnectionFields';
 import { ConnectionUrls } from '../components/ConnectionUrls';
 import { DeletedPanel, DeleteSection, SaveActions } from '../components/editing';
+import { Permitted } from '../components/Permitted';
+import { ReadOnlyValues } from '../components/ReadOnlyValues';
 import { useEditForm } from '../components/useEditForm';
 import {
   connectionPatch,
@@ -50,6 +52,16 @@ const KNOWN = [
   'created_at',
   'updated_at',
 ] as const;
+
+/** A copy of the connection without the write-only members, also if a server sends them by mistake. */
+function withoutSecrets(connection: Connection): Record<string, unknown> {
+  const { client_secret: _secret, private_key: _key, ...rest } = connection;
+  if (rest.apple && typeof rest.apple === 'object') {
+    const { private_key: _appleKey, ...apple } = rest.apple;
+    return { ...rest, apple };
+  }
+  return rest;
+}
 
 function secretState(set: unknown): string {
   return set === true ? t('connection.secretSet') : t('connection.secretNotSet');
@@ -125,20 +137,28 @@ export function ConnectionPage({ tenantId, connectionId }: { tenantId: string; c
           />
           <ConnectionUrls connection={connection} />
           {/* The editor uses the first version. Then it keeps the versions of its saves and reloads. */}
-          <ConnectionEditor tenantId={tenantId} resource={resource} initial={state.data} />
+          <Permitted
+            operation="updateConnection"
+            tenantId={tenantId}
+            fallback={<ReadOnlyValues id="connection-values" value={withoutSecrets(connection)} />}
+          >
+            <ConnectionEditor tenantId={tenantId} resource={resource} initial={state.data} />
+          </Permitted>
           <OtherFields fields={unknownFields(connection, KNOWN)} />
-          <DeleteSection
-            id="connection-delete"
-            heading={t('connection.deleteHeading')}
-            text={t('connection.deleteText')}
-            question={t('connection.deleteQuestion', { name: connection.name || connection.id })}
-            button={t('connection.delete')}
-            busy={t('connection.deleting')}
-            onDelete={async () => {
-              await connectionsApi.deleteConnection(tenantId, connection.id);
-              setDeleted(true);
-            }}
-          />
+          <Permitted operation="deleteConnection" tenantId={tenantId}>
+            <DeleteSection
+              id="connection-delete"
+              heading={t('connection.deleteHeading')}
+              text={t('connection.deleteText')}
+              question={t('connection.deleteQuestion', { name: connection.name || connection.id })}
+              button={t('connection.delete')}
+              busy={t('connection.deleting')}
+              onDelete={async () => {
+                await connectionsApi.deleteConnection(tenantId, connection.id);
+                setDeleted(true);
+              }}
+            />
+          </Permitted>
         </>
       )}
     </>

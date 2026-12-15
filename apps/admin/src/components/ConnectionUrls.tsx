@@ -4,8 +4,8 @@ import { Data } from './common';
 import { CopyButton } from './CopyButton';
 
 /**
- * The URLs that the person gives to the provider: the callback URL of each connection, and
- * the service provider metadata URL of a SAML 2.0 connection. Each URL has a copy button.
+ * The URLs that the person gives to the provider. Each connection has a callback URL. A SAML 2.0
+ * connection also has the service provider metadata URL. Each URL has a copy button.
  */
 export function ConnectionUrls({ connection, headingLevel = 2 }: { connection: Connection; headingLevel?: 2 | 3 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';

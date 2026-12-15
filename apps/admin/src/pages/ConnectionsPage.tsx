@@ -2,13 +2,13 @@ import { PAGE_SIZE } from '../api/client';
 import { connectionsApi } from '../api/connections';
 import { usePagedList } from '../api/hooks';
 import type { Connection } from '../api/types';
-import { ButtonLink, PageHeading, Time, usePageTitle } from '../components/common';
+import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components/common';
 import { connectionTypeLabel } from '../components/ConnectionFields';
 import { PagedTable, type Column } from '../components/DataTable';
+import { RouteLink } from '../components/Permitted';
 import { isPreset, presetLabel } from '../connection-form';
 import { formatBoolean } from '../format';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 export function ConnectionsPage({ tenantId }: { tenantId: string }) {
   usePageTitle(t('connections.title'));
@@ -20,9 +20,13 @@ export function ConnectionsPage({ tenantId }: { tenantId: string }) {
     {
       header: t('col.name'),
       cell: (connection) => (
-        <a href={routeHref({ name: 'connection', tenantId, connectionId: connection.id })} translate="no">
+        <RouteLink
+          to={{ name: 'connection', tenantId, connectionId: connection.id }}
+          translate="no"
+          fallback={<Data>{connection.name || connection.id}</Data>}
+        >
           {connection.name || connection.id}
-        </a>
+        </RouteLink>
       ),
     },
     { header: t('col.provider'), cell: (connection) => (isPreset(connection.preset) ? presetLabel(connection.preset) : presetLabel('')) },

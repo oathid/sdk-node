@@ -2,10 +2,10 @@ import { connectionsApi } from '../api/connections';
 import type { IdentityImport, IdentityImportError } from '../api/types';
 import { Data, ErrorAlert, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { DataTable, type Column } from '../components/DataTable';
+import { Permitted, RouteLink } from '../components/Permitted';
 import { formatNumber, unknownFields } from '../format';
 import { importStateLabel, isActiveState, POLL_INTERVAL_MS, usePolledImport } from '../identity-imports';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 const KNOWN = ['id', 'state', 'total', 'passed', 'failed', 'skipped', 'errors', 'errors_truncated', 'created_at', 'completed_at'] as const;
 
@@ -111,11 +111,13 @@ export function IdentityImportPage({ tenantId, importId }: { tenantId: string; i
           <OtherFields fields={unknownFields(data, KNOWN)} />
           <ul className="link-list">
             <li>
-              <a href={routeHref({ name: 'identity-imports', tenantId })}>{t('importJob.backToList')}</a>
+              <RouteLink to={{ name: 'identity-imports', tenantId }}>{t('importJob.backToList')}</RouteLink>
             </li>
-            <li>
-              <a href={routeHref({ name: 'identity-import-new', tenantId })}>{t('importJob.another')}</a>
-            </li>
+            <Permitted operation="startIdentityImport" tenantId={tenantId}>
+              <li>
+                <RouteLink to={{ name: 'identity-import-new', tenantId }}>{t('importJob.another')}</RouteLink>
+              </li>
+            </Permitted>
           </ul>
         </>
       )}

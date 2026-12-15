@@ -41,6 +41,13 @@ const ROUTES: Route[] = [
   { name: 'webhook-new', tenantId: TENANT },
   { name: 'webhook', tenantId: TENANT, webhookId: 'whk_1' },
   { name: 'not-found' },
+  // Connections and identity imports (oathid/sdk-node#15).
+  { name: 'connections', tenantId: TENANT },
+  { name: 'connection-new', tenantId: TENANT },
+  { name: 'connection', tenantId: TENANT, connectionId: 'con_1' },
+  { name: 'identity-imports', tenantId: TENANT },
+  { name: 'identity-import-new', tenantId: TENANT },
+  { name: 'identity-import', tenantId: TENANT, importId: 'imp_1' },
 ];
 
 /* The pages that each role can open: x-oathid-roles of admin.yaml, read by hand from the contract. */
@@ -50,11 +57,13 @@ const OPEN: Record<string, Route['name'][]> = {
     'sign-in', 'tenants', 'tenant', 'clients', 'client-new', 'client', 'identities', 'identity-new', 'identity', 'audit-events',
     'schemas', 'schema-new', 'schema', 'signing-keys',
     'themes', 'theme-new', 'theme', 'risk-policy', 'flow-definitions', 'flow-definition', 'webhooks', 'webhook-new', 'webhook', 'not-found',
+    'connections', 'connection-new', 'connection', 'identity-imports', 'identity-import-new', 'identity-import',
   ],
   support_agent: ['sign-in', 'tenants', 'identities', 'identity', 'audit-events', 'not-found'],
   auditor: [
     'sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'schemas', 'schema', 'signing-keys',
     'themes', 'theme', 'risk-policy', 'flow-definitions', 'flow-definition', 'webhooks', 'webhook', 'not-found',
+    'connections', 'connection', 'identity-imports', 'identity-import',
   ],
 };
 

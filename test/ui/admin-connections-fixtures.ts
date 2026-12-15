@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { OPERATIONS, principal } from './admin-roles-fixtures';
 import type { GateScreen } from './screen-gates';
 
 /*
@@ -156,11 +157,19 @@ export interface MockOptions {
   importSequence?: Array<Record<string, unknown>>;
   /** A server mistake: each read of a connection also has this client secret and private key. */
   leakSecret?: string;
+  /**
+   * The role of the API key: GET /me gives it, and the mock refuses each operation that the role
+   * cannot do (x-oathid-roles of openapi/admin.yaml) with 403. Without a role, GET /me gives 404,
+   * and the app shows all actions.
+   */
+  role?: string;
 }
 
 /** The mocked Admin API of one test. */
 export interface ConnectionsApi {
   requests: Recorded[];
+  /** The requests that the mock refused because of the role. */
+  refused: string[];
   /** Change a connection, as a different person does: its version goes up. */
   changeBehind: (id: string, change: Record<string, unknown>) => void;
   /** The current data of a connection, or undefined after a delete. */
@@ -216,6 +225,7 @@ export async function signIn(page: Page): Promise<void> {
 export async function mockConnectionsApi(page: Page, options: MockOptions = {}): Promise<ConnectionsApi> {
   const overrides = options.overrides ?? [];
   const requests: Recorded[] = [];
+  const refused: string[] = [];
   const connections = new Map<string, { version: number; data: Record<string, unknown> }>();
   for (const item of connectionFixtures()) connections.set(item.id as string, { version: 1, data: item });
   const jobs = new Map<string, Record<string, unknown>[]>();
@@ -250,7 +260,27 @@ export async function mockConnectionsApi(page: Page, options: MockOptions = {}):
     if (request.headers()['authorization'] !== `Bearer ${API_KEY}`) {
       return fulfill(route, 401, problem(401, 'The API key is not valid.', 'unauthenticated'));
     }
+    if (path === '/me') {
+      return options.role ? fulfill(route, 200, principal(options.role)) : fulfill(route, 404, problem(404, 'Not found.', 'not_found'));
+    }
+    const operation = OPERATIONS.find((o) => o.method === method && o.path.test(path));
+    if (options.role && operation && !operation.roles.includes(options.role)) {
+      refused.push(`${method} ${path} (${operation.id})`);
+      return fulfill(route, 403, problem(403, 'The role of the API key cannot do this operation.', 'forbidden'));
+    }
     const [, tenantId, collection, itemId, sub] = path.split('/').filter(Boolean);
+    if (collection === undefined && tenantId === TENANT && method === 'GET') {
+      return fulfill(route, 200, {
+        id: TENANT,
+        slug: 'acme',
+        name: 'Acme Corp',
+        issuer: ISSUER,
+        ui_url: ISSUER,
+        settings: {},
+        created_at: '2026-11-01T09:00:00Z',
+        updated_at: '2026-11-01T09:00:00Z',
+      });
+    }
     if (tenantId !== TENANT || sub) return fulfill(route, 404, problem(404, 'The resource does not exist.', 'not_found'));
 
     if (collection === 'connections') {
@@ -320,6 +350,7 @@ export async function mockConnectionsApi(page: Page, options: MockOptions = {}):
 
   return {
     requests,
+    refused,
     changeBehind: (id, change) => {
       const item = connections.get(id);
       if (!item) throw new Error(`No connection ${id}`);

@@ -32,8 +32,8 @@ const NDJSON_FILE = [
 ].join('\n');
 
 /**
- * Make sure that the page does not hold the secret: not in the document, not in a field, not
- * in the storage, not in the URL and not in the history state.
+ * Make sure that the page does not hold the secret. The check looks at the document, the
+ * fields, the storage, the URL and the history state.
  */
 async function expectNoSecret(page: Page, secret: string): Promise<void> {
   const found = await page.evaluate((value) => {
@@ -295,7 +295,7 @@ test.describe('identity imports', () => {
     await expectKeyboardFocusVisible(page);
   });
 
-  test('a person uploads a file with the keyboard only: the job page reads the job until it is complete', async ({ page }) => {
+  test('a person uploads a file with the keyboard only: the job page reads the job until it is completed', async ({ page }) => {
     await page.clock.install();
     const api = await openPage(page, 'identity-imports', {
       importSequence: [
@@ -332,7 +332,7 @@ test.describe('identity imports', () => {
     if (browserEngine(page) !== 'webkit') expect(post?.text).toBe(NDJSON_FILE);
     const state = page.locator('.properties').first();
     await expect(state).toContainText(/State\s*In the queue/);
-    await expect(page.getByText('The page reads the job again every 5 seconds until the job is complete.')).toBeVisible();
+    await expect(page.getByText('The page reads the job again every 5 seconds until the job is completed.')).toBeVisible();
     // The first read gives no announcement: the page shows the state.
     await expect(page.locator('.job-state')).toHaveText('');
     await expectNoAxeViolations(page);
@@ -342,14 +342,14 @@ test.describe('identity imports', () => {
     await expect(page.getByRole('status').filter({ hasText: 'The import is running.' })).toBeVisible();
     await page.clock.fastForward(5000);
     await expect(state).toContainText(/State\s*Completed/);
-    await expect(page.getByRole('status').filter({ hasText: 'The import is complete.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'The import is completed.' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Errors by line' }).getByRole('row')).toHaveText([
       /Line\s*Code\s*Field/,
       /2\s*An identifier of the line belongs to a different identity\.\s*identifier_taken\s*\/identifiers\/0\/value/,
     ]);
     await expect(page.getByText('The page reads the job again')).toHaveCount(0);
 
-    // The polling stops when the job is complete.
+    // The polling stops when the job is completed.
     const reads = requestsOf(api, 'GET', `${IMPORTS}/imp_01JNEW1`).length;
     expect(reads).toBe(3);
     await page.clock.fastForward(30_000);
@@ -431,24 +431,74 @@ test.describe('identity imports', () => {
 });
 
 test('the tenant overview links to the connections and the identity imports', async ({ page }) => {
-  await openPage(page, '', {
-    overrides: [
-      {
-        method: 'GET',
-        path: new RegExp(`^/tenants/${TENANT}$`),
-        status: 200,
-        body: { id: TENANT, slug: 'acme', name: 'Acme Corp', issuer: 'https://id.acme.example.com', ui_url: 'https://id.acme.example.com', settings: {}, created_at: '2026-11-01T09:00:00Z', updated_at: '2026-11-01T09:00:00Z' },
-      },
-    ],
-  });
-  const manage = page.locator('section[aria-labelledby="tenant-sections-heading"]');
+  await openPage(page, '');
+  const manage = page.getByRole('region', { name: 'Manage this tenant' });
   await expect(manage.getByRole('link', { name: 'Connections' })).toHaveAttribute('href', tenantHash('connections'));
   await expect(manage.getByRole('link', { name: 'Identity imports' })).toHaveAttribute('href', tenantHash('identity-imports'));
 });
 
-// The gates of each new screen (screen-gates.ts): axe-core in the light, dark and
-// forced-colors modes and in ar-XB, the right-to-left layout without overflow, also at
-// 320 px, and en-XA.
+// The actions of each role (oathid/sdk-node#16): the app shows only the actions that the role
+// of the API key can do, from x-oathid-roles of openapi/admin.yaml. The mock refuses each
+// request that the role cannot do, and each test makes sure that the app sent none.
+test.describe('the actions of each role', () => {
+  for (const role of ['owner', 'tenant_admin', 'auditor'] as const) {
+    const change = role !== 'auditor';
+    test(`${role}: the pages show only the permitted actions, and send no refused request`, async ({ page }) => {
+      const leaked = 'leaked-secret-of-a-read-only-view';
+      const api = await openPage(page, 'connections', { role, leakSecret: leaked });
+      const main = page.locator('main');
+      const nav = page.getByRole('navigation', { name: 'Main' });
+      await expect(nav.getByRole('link', { name: 'Connections' })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Identity imports' })).toBeVisible();
+      await expect(main.getByRole('link', { name: 'Google' })).toBeVisible();
+      await expect(main.getByRole('link', { name: 'Create connection' })).toHaveCount(change ? 1 : 0);
+
+      await page.goto(`/${tenantHash('connections/con_01JAPPLE')}`);
+      await expect(h1(page, 'Apple')).toBeVisible();
+      await expect(page.locator('#callback-url')).toBeVisible();
+      await expect(main.getByRole('heading', { name: 'Edit the connection' })).toHaveCount(change ? 1 : 0);
+      await expect(main.getByRole('button', { name: 'Save changes' })).toHaveCount(change ? 1 : 0);
+      await expect(main.getByRole('heading', { name: 'Current values' })).toHaveCount(change ? 0 : 1);
+      await expect(main.getByRole('button', { name: 'Delete connection' })).toHaveCount(change ? 1 : 0);
+      // The view of the current values never shows a secret.
+      await expectNoSecret(page, leaked);
+
+      await page.goto(`/${tenantHash('identity-imports')}`);
+      await expect(main.getByRole('link', { name: 'imp_01JDONE' })).toBeVisible();
+      await expect(main.getByRole('link', { name: 'Start an import' })).toHaveCount(change ? 1 : 0);
+      await page.goto(`/${tenantHash('identity-imports/imp_01JDONE')}`);
+      await expect(main.getByRole('table', { name: 'Errors by line' })).toBeVisible();
+      await expect(main.getByRole('link', { name: 'Start another import' })).toHaveCount(change ? 1 : 0);
+      await expectNoAxeViolations(page);
+      expect(api.refused, 'requests that the role cannot do').toEqual([]);
+    });
+  }
+
+  test('auditor: the create and upload pages show a page without access', async ({ page }) => {
+    const api = await openPage(page, 'connections/new', { role: 'auditor' });
+    await expect(h1(page, 'No access to this page')).toBeVisible();
+    await page.goto(`/${tenantHash('identity-imports/new')}`);
+    await expect(h1(page, 'No access to this page')).toBeVisible();
+    expect(api.refused, 'requests that the role cannot do').toEqual([]);
+  });
+
+  test('support_agent: the navigation has no connections and no imports, and each page shows a page without access', async ({ page }) => {
+    const api = await openPage(page, 'identities', { role: 'support_agent', overrides: [{ method: 'GET', path: /identities$/, status: 200, body: { data: [], next_cursor: null } }] });
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await expect(nav.getByRole('link', { name: 'Identities' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Connections' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Identity imports' })).toHaveCount(0);
+    for (const path of ['connections', 'connections/new', 'connections/con_01JGOOGLE', 'identity-imports', 'identity-imports/new', 'identity-imports/imp_01JDONE']) {
+      await page.goto(`/${tenantHash(path)}`);
+      await expect(h1(page, 'No access to this page'), path).toBeVisible();
+    }
+    expect(api.refused, 'requests that the role cannot do').toEqual([]);
+  });
+});
+
+// The gates of each new screen (screen-gates.ts). axe-core runs in the light, dark and
+// forced-colors modes and in ar-XB. The layout is right to left without overflow, also at
+// 320 px. en-XA transforms each text.
 const visible = (selector: string) => async (page: Page) => {
   await expect(page.locator(selector).first()).toBeVisible();
 };

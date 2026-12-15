@@ -4,6 +4,7 @@ import { Data, PageHeading, Properties, usePageTitle } from '../components/commo
 import { ConnectionFields } from '../components/ConnectionFields';
 import { ConnectionUrls } from '../components/ConnectionUrls';
 import { FormError } from '../components/FormError';
+import { RouteLink } from '../components/Permitted';
 import { useCreateForm } from '../components/useCreateForm';
 import {
   connectionCreateRequest,
@@ -46,9 +47,9 @@ export function ConnectionNewPage({ tenantId }: { tenantId: string }) {
           <p>{t('connectionNew.nextStep')}</p>
           <ConnectionUrls connection={created} headingLevel={3} />
           <div className="form-actions">
-            <a className="button button-primary" href={routeHref({ name: 'connection', tenantId, connectionId: created.id })}>
+            <RouteLink className="button button-primary" to={{ name: 'connection', tenantId, connectionId: created.id }}>
               {t('connectionNew.open')}
-            </a>
+            </RouteLink>
             <button type="button" className="button button-secondary" onClick={form.reset}>
               {t('connectionNew.another')}
             </button>

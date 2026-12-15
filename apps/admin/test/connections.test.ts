@@ -244,7 +244,7 @@ describe('the identity import rules', () => {
     expect(stateChangeText(null, 'running')).toBe('');
     expect(stateChangeText('running', 'running')).toBe('');
     expect(stateChangeText('queued', 'running')).toBe('The import is running.');
-    expect(stateChangeText('running', 'completed')).toBe('The import is complete.');
+    expect(stateChangeText('running', 'completed')).toBe('The import is completed.');
     expect(stateChangeText('running', 'failed')).toBe('The import failed.');
     expect(stateChangeText('running', 'paused')).toBe('The state of the job is now paused.');
   });

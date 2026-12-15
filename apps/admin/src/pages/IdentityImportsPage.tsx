@@ -4,10 +4,10 @@ import { usePagedList } from '../api/hooks';
 import type { IdentityImport } from '../api/types';
 import { ButtonLink, PageHeading, Time, usePageTitle } from '../components/common';
 import { PagedTable, type Column } from '../components/DataTable';
+import { RouteLink } from '../components/Permitted';
 import { formatNumber } from '../format';
 import { importStateLabel } from '../identity-imports';
 import { t } from '../i18n';
-import { routeHref } from '../router';
 
 const count = (value: unknown) => (typeof value === 'number' ? formatNumber(value) : '—');
 
@@ -21,9 +21,9 @@ export function IdentityImportsPage({ tenantId }: { tenantId: string }) {
     {
       header: t('col.id'),
       cell: (job) => (
-        <a href={routeHref({ name: 'identity-import', tenantId, importId: job.id })} translate="no">
+        <RouteLink to={{ name: 'identity-import', tenantId, importId: job.id }} translate="no" fallback={<code translate="no">{job.id}</code>}>
           {job.id}
-        </a>
+        </RouteLink>
       ),
     },
     { header: t('col.state'), cell: (job) => importStateLabel(job.state) },

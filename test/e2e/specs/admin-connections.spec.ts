@@ -13,9 +13,9 @@ import { env } from '../support/env';
 // identity import (oathid/oathid#42). Without its feature, a test skips, and the skip text
 // gives the response of the server (support/capabilities.ts).
 //
-// A later gate must not see a change of these tests: the tests use a tenant of their own,
-// and the last step deletes the tenant. A test never writes a secret to a log or to the
-// message of an assertion.
+// A subsequent gate must not see a change of these tests. Thus the tests use a tenant of
+// their own, and the last step deletes the tenant. A test never writes a secret to a log or
+// to the message of an assertion.
 
 // The injection of axe-core must not depend on the Content Security Policy of the UI.
 test.use({ bypassCSP: true });
@@ -170,7 +170,7 @@ test('a person uploads an NDJSON file with the keyboard only, and the job page s
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('heading', { level: 1, name: /^Identity import imp_/ })).toBeFocused();
-  // The page reads the job again every 5 seconds until the job is complete.
+  // The page reads the job again every 5 seconds until the job is completed.
   const properties = page.locator('.properties').first();
   await expect(properties).toContainText(/State\s*Completed/, { timeout: 60_000 });
   await expect(properties).toContainText(/Lines\s*2/);

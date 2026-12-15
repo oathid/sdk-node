@@ -277,8 +277,8 @@ function isHttpsUrl(value: string): boolean {
 const URL_FIELDS = ['issuer', 'authorization_endpoint', 'token_endpoint', 'userinfo_endpoint', 'saml_idp_metadata_url'] as const;
 
 /**
- * Check the values of the visible fields before a request. The Admin API does the other
- * checks, and the form shows its field errors.
+ * Do a check of the values of the fields that the form shows, before a request. The Admin API
+ * does the other checks, and the form shows its field errors.
  */
 export function validateConnection(values: ConnectionValues, mode: 'create' | 'update'): Partial<Record<ConnectionField, string>> {
   const visible = visibleFields(values, mode);
@@ -310,9 +310,9 @@ function withoutUndefined<T extends object>(value: T): T {
 }
 
 /**
- * The members that the form sends, without the secrets. An empty field gives no member:
- * the create then uses the value of the preset or the default of the server, and the update
- * patch removes the member (null).
+ * The members that the form sends, without the secrets. An empty field gives no member. Thus
+ * the create uses the value of the preset or the default of the server. The update patch
+ * removes the member (null).
  */
 export function connectionMembers(values: ConnectionValues): ConnectionWrite {
   const type = typeOf(values);

@@ -1,5 +1,5 @@
-// The rules of the identity import pages (oathid/sdk-node#15): the maximum size of the file,
-// the check of the file before the upload, and the polling of a job.
+// The rules of the identity import pages (oathid/sdk-node#15). They give the maximum size of
+// the file, the check of the file before the upload, and the polling of a job.
 
 import { useEffect, useRef, useState, type DependencyList } from 'react';
 import { isAbortError, toApiError, type AdminApiError } from './api/client';
@@ -20,7 +20,7 @@ export function maxImportSize(): string {
   return t('importNew.maxSize', { size: formatNumber(MAX_IMPORT_MIB) });
 }
 
-/** Check the file before the upload. Return the error text, or undefined if the file can go. */
+/** Do a check of the file before the upload. Return the error text, or undefined if the file can go. */
 export function validateImportFile(file: { size: number } | null): string | undefined {
   if (!file) return t('importNew.error.noFile');
   if (file.size === 0) return t('importNew.error.empty');
@@ -28,7 +28,7 @@ export function validateImportFile(file: { size: number } | null): string | unde
   return undefined;
 }
 
-/** Tell if a job can still change: the server did not complete it. */
+/** Tell if the state of a job can change: the server did not complete the job. */
 export function isActiveState(state: unknown): boolean {
   return state === 'queued' || state === 'running';
 }
