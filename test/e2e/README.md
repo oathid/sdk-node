@@ -8,6 +8,7 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | Each UI image sends only its own API paths: `account-ui` the public paths, `admin-ui` the Admin API | `yarn workspace @oathid/e2e e2e:images` | `specs/images.spec.ts` | None. The test sends HTTP requests from Node.js. |
 | Behind a trusted load balancer (`OATHID_UI_TRUSTED_PROXIES`), the server gets the address of the client in `X-Forwarded-For`. Without the variable, the server gets the TCP peer of the image. The test reads `ip_address` in the audit event of a risk decision. | `yarn workspace @oathid/e2e e2e:images` | `specs/proxies.spec.ts` | None. The test sends HTTP requests from Node.js. The project `images` runs it. The test stack of this repository is necessary. |
 | The quickstart: the sample app signs in with an email code and with a passkey | `yarn workspace @oathid/e2e e2e:quickstart` | `specs/quickstart.spec.ts` | Email code: Chromium, Firefox and WebKit. Passkey: Chromium only. |
+| A person opens the link of a connection on the sign-in screen with the keyboard only. The server sends the browser to the authorization endpoint of the provider with the callback URL, `state` and PKCE. The axe-core check finds no violation on the screen with the link. The test makes an OAuth 2 connection to a provider in the reserved domain `example`, and removes it at the end. It skips if the server has no connections. | `yarn workspace @oathid/e2e e2e:quickstart` | `specs/connections.spec.ts` | Chromium, Firefox and WebKit. The project `quickstart` runs it. |
 | A standard OIDC client library (openid-client) signs in | `yarn workspace @oathid/e2e e2e:oidc` | `specs/oidc-client.spec.ts` | Chromium. The page does only the email code sign-in, and the quickstart gate does that sign-in in each browser. The OIDC client library runs in Node.js. |
 | axe-core finds no WCAG 2.2 AA violation on each screen of the account app | `yarn workspace @oathid/e2e e2e:a11y` | `specs/a11y.spec.ts` | Chromium, Firefox and WebKit |
 | The traceparent of the account app gets to the server log, and the log has no email address | `yarn workspace @oathid/e2e e2e:trace` | `specs/trace.spec.ts` | Chromium, Firefox and WebKit |
@@ -20,10 +21,11 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | The admin app shows only the actions of the role of the API key. The test makes a key for each role with the key of the stack, signs in with each key, and revokes the keys at the end. The app sends no request that the Admin API refuses with 403. A support agent signs in with the keyboard only. It skips if the server has no `GET /admin/v1/me`. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-roles.spec.ts` | Chromium, Firefox and WebKit |
 | A person creates, updates and deletes a connection with the keyboard only, and the page never shows the client secret. A person uploads an NDJSON file with the keyboard only, and the job page shows the result and the lines with an error. The tests use a tenant of their own, and delete it at the end. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-connections.spec.ts` | Chromium, Firefox and WebKit |
 | The admin pages of the configuration resources and the keys. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-*.spec.ts` | Chromium, Firefox and WebKit |
+| Passwords: a person registers with a password and signs out on the logout screen. Then the person signs in to the sample app with the password, with the keyboard only. The test adds the method `password` to the flow definitions `sign_in` and `registration`, and restores them at the end. The SMS test: the identifier field takes a phone number. A phone number of a region that is not in `sms_countries` gets an error. The test stack has no SMS receiver, thus the test sends no SMS. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:methods` | `specs/password.spec.ts`, `specs/sms.spec.ts` | Chromium, Firefox and WebKit |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
 
-`yarn workspace @oathid/e2e e2e` runs the thirteen Playwright gates in Chromium, in this
+`yarn workspace @oathid/e2e e2e` runs the fourteen Playwright gates in Chromium, in this
 sequence. The attack simulator runs last, because its last attack blocks the IP address
 of the test computer for some minutes.
 
@@ -48,7 +50,9 @@ the counts of the risk rules.
 | Logout flow | The end session endpoint without `id_token_hint` sends the browser to `/logout?flow=` | `logout` |
 | Dark colors | The theme schema of the Admin API has `tokens_dark`: an incorrect value gets an error at `/tokens_dark` | `theme` (dark colors) |
 | The credential of the request (Preview 3) | `GET /admin/v1/me` with the key of the stack gives `200` with a `role`. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `admin` (roles) |
-| Connections (Preview 3) | `GET /admin/v1/tenants/{tenant_id}/connections` gives `200` with a list. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `admin` (connections) |
+| Connections (Preview 3) | `GET /admin/v1/tenants/{tenant_id}/connections` gives `200` with a list. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `quickstart` (connections), `admin` (connections) |
+| Passwords (Preview 3) | A flow definition with the method `password` gets no `invalid_enum` error at `/methods/0`. The probe sends no `enabled`, thus the definition does not change. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `methods` (passwords) |
+| SMS codes (Preview 3) | A flow definition with the method `sms_code` gets no `invalid_enum` error at `/methods/0`, as for the passwords | `methods` (SMS codes) |
 | Identity import (Preview 3) | `GET /admin/v1/tenants/{tenant_id}/identity-imports` gives `200` with a list. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `admin` (identity imports) |
 
 Set `OATHID_E2E_PREVIEW2=1` for a server that must have all features, for example the
@@ -63,9 +67,9 @@ project:
 
 | Browser | Projects | Command |
 |---|---|---|
-| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `account`, `logout`, `theme`, `admin`, `attacks` | `yarn workspace @oathid/e2e e2e` |
-| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox`, `account-firefox`, `logout-firefox`, `theme-firefox`, `admin-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
-| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit`, `account-webkit`, `logout-webkit`, `theme-webkit`, `admin-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
+| Chromium | `images`, `quickstart`, `oidc-client`, `a11y`, `trace`, `consent`, `recovery`, `mfa`, `account`, `logout`, `theme`, `admin`, `methods`, `attacks` | `yarn workspace @oathid/e2e e2e` |
+| Firefox | `quickstart-firefox`, `a11y-firefox`, `trace-firefox`, `consent-firefox`, `account-firefox`, `logout-firefox`, `theme-firefox`, `admin-firefox`, `methods-firefox` | `yarn workspace @oathid/e2e e2e:firefox` |
+| WebKit | `quickstart-webkit`, `a11y-webkit`, `trace-webkit`, `consent-webkit`, `account-webkit`, `logout-webkit`, `theme-webkit`, `admin-webkit`, `methods-webkit` | `yarn workspace @oathid/e2e e2e:webkit` |
 
 To run one gate in one browser, give its project:
 

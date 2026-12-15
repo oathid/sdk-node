@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { settingsTotpEnroll as baseSettingsTotpEnroll } from './flow-fixtures';
+import { passwordCreate, passwordStep, settingsTotpEnroll as baseSettingsTotpEnroll, PASSWORD_ERRORS } from './flow-fixtures';
 
 /*
  * Mocks of the settings flow and the session endpoints for the tests of the account page.
@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 export interface Credential {
   id: string;
-  type: 'passkey' | 'security_key' | 'totp';
+  type: 'passkey' | 'security_key' | 'totp' | 'password';
   name: string;
   created_at: string;
 }
@@ -29,6 +29,22 @@ export interface AccountState {
   recoveryCodesLeft: number;
   /** The settings step also has the group `security_key` (oathid/sdk-node#70). */
   securityKeys?: boolean;
+  /** The settings step also has the group `password`: the sign_in flow has the method `password` (Preview 3). */
+  passwords?: boolean;
+}
+
+/** The password of the mocks of the account page. A different value is an incorrect password. */
+export const ACCOUNT_PASSWORD = 'correct-horse-battery-staple';
+
+/* The group `password` of the settings step: the password with "Remove" and "Change the password", or "Set a password". */
+function passwordNodes(state: AccountState) {
+  if (!state.passwords) {
+    return [];
+  }
+  const button = (value: string, key: string, text: string) => ({ type: 'button', name: 'action', value, group: 'password', label: { key, text }, messages: [] });
+  return state.credentials.some((c) => c.type === 'password')
+    ? [...credentialNodes(state, 'password'), button('change_password', 'button.password_change', 'Change the password')]
+    : [button('set_password', 'button.password_set', 'Set a password')];
 }
 
 export function defaultState(): AccountState {
@@ -169,6 +185,7 @@ export function settingsFlow(state: AccountState = defaultState(), messages: unk
           label: { key: 'button.recovery_codes_new', text: 'Make new recovery codes' },
           messages: [],
         },
+        ...passwordNodes(state),
         ...state.consents.flatMap((c) => [
           {
             type: 'text',
@@ -310,6 +327,28 @@ export interface AccountMockOptions {
   unauthenticated?: boolean;
   /** `GET /v1/session/export` returns 403 `reauthentication_required` until a step_up flow completes. */
   exportNeedsStepUp?: boolean;
+  /** "Set a password" and "Change the password" go to the step `step_up` of the settings flow first (no recent sign-in). */
+  passwordNeedsStepUp?: boolean;
+}
+
+/** The step `step_up` of the settings flow: a code from the authenticator app or the password (record 0032, item 51). */
+export function settingsStepUp() {
+  const flow = stepUpFlow();
+  const nodes = flow.step.nodes;
+  return {
+    ...flow,
+    id: 'flw_set',
+    type: 'settings',
+    csrf_token: 'Y3NyZi1zZXQ',
+    step: {
+      ...flow.step,
+      nodes: [
+        ...nodes.slice(0, -1),
+        { type: 'button', name: 'method', value: 'password', group: 'password', label: { key: 'button.password', text: 'Sign in with a password' }, messages: [] },
+        nodes.at(-1)!,
+      ],
+    },
+  };
 }
 
 /** The step `step_up` of a step_up flow: a code from the authenticator app. */
@@ -383,7 +422,34 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
     recorded.submits.push(body);
     const v = body.values;
     let next: unknown;
-    if (body.step === 'step_up') {
+    const settingsFlowSubmit = route.request().url().includes('/flw_set/');
+    const fail = (flow: unknown) => {
+      current = flow;
+      return route.fulfill(json(flow, 400));
+    };
+    if (settingsFlowSubmit && body.step === 'step_up') {
+      next = v.method === 'password' ? passwordStep({ id: 'flw_set', type: 'settings' }) : settingsFlow(state);
+    } else if (settingsFlowSubmit && body.step === 'password') {
+      if (v.action === 'back') {
+        next = settingsStepUp();
+      } else if (v.password !== ACCOUNT_PASSWORD) {
+        return fail(
+          passwordStep({ id: 'flw_set', type: 'settings', messages: [message('error.password_invalid', 'The identifier or the password is not correct.', 'error')] }),
+        );
+      } else {
+        next = passwordCreate({ id: 'flw_set', type: 'settings' });
+      }
+    } else if (settingsFlowSubmit && body.step === 'password_create') {
+      if (v.action === 'cancel') {
+        next = settingsFlow(state);
+      } else if (String(v.password ?? '').length < 15) {
+        return fail(passwordCreate({ id: 'flw_set', type: 'settings', errors: [PASSWORD_ERRORS.length] }));
+      } else {
+        state.credentials = state.credentials.filter((c) => c.type !== 'password');
+        state.credentials.push({ id: 'crd_pw', type: 'password', name: 'Password', created_at: '15 Dec 2026' });
+        next = settingsFlow(state, [message('success.password_saved', 'The password is saved.')]);
+      }
+    } else if (body.step === 'step_up') {
       steppedUp = true;
       return route.fulfill(
         json({ id: 'flw_up', type: 'step_up', state: 'completed', step: null, result: { type: 'session', redirect_to: stepUpReturn } }),
@@ -402,6 +468,8 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
       } else if (typeof v.revoke_consent === 'string') {
         state.consents = state.consents.filter((c) => c.client_id !== v.revoke_consent);
         next = settingsFlow(state, [message('success.consent_revoked', 'The consent is revoked.')]);
+      } else if (v.action === 'set_password' || v.action === 'change_password') {
+        next = options.passwordNeedsStepUp ? settingsStepUp() : passwordCreate({ id: 'flw_set', type: 'settings' });
       } else if (v.action === 'add_totp') {
         next = settingsTotpEnroll();
       } else if (v.action === 'delete_account') {

@@ -33,6 +33,8 @@ export type ServerFeature =
   | 'theme_dark'
   | 'admin_principal'
   | 'connections'
+  | 'password'
+  | 'sms_code'
   | 'identity_import';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
@@ -48,11 +50,13 @@ const TITLES: Record<ServerFeature, string> = {
   theme_dark: 'the dark colors of a theme (oathid/oathid#13)',
   admin_principal: 'the credential of the request, GET /admin/v1/me (oathid/oathid#185, Preview 3)',
   connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
+  password: 'the passwords (oathid/oathid#34, Preview 3)',
+  sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
   identity_import: 'the identity import (oathid/oathid#42, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
-const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'identity_import']);
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'password', 'sms_code', 'identity_import']);
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -136,21 +140,56 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
   // route. It gives 404, and the body can be a text that is not JSON.
   async connections() {
     const path = `/tenants/${await devTenantId()}/connections?limit=1`;
-    const res = await admin<{ data?: unknown }>(path).catch(() => undefined);
-    return res?.status === 200 && Array.isArray(res.body?.data)
+    let res: Awaited<ReturnType<typeof admin<{ data?: unknown }>>>;
+    try {
+      res = await admin<{ data?: unknown }>(path);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return `GET /admin/v1/tenants/{tenant_id}/connections gave a body that is not JSON (${error.message}), not 200 with a list`;
+    }
+    return res.status === 200 && Array.isArray(res.body?.data)
       ? null
-      : `GET /admin/v1/tenants/{tenant_id}/connections gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}, not 200 with a list`;
+      : `GET /admin/v1/tenants/{tenant_id}/connections gave HTTP ${res.status}, not 200 with a list`;
   },
+  password: () => flowMethodProbe('password'),
+  sms_code: () => flowMethodProbe('sms_code'),
   // The Admin API lists the identity import jobs of a tenant (Preview 3). An earlier server
-  // has no route: 404.
+  // has no route: 404, and the body can be a text that is not JSON.
   async identity_import() {
     const path = `/tenants/${await devTenantId()}/identity-imports?limit=1`;
-    const res = await admin<{ data?: unknown }>(path).catch(() => undefined);
-    return res?.status === 200 && Array.isArray(res.body?.data)
+    let res: Awaited<ReturnType<typeof admin<{ data?: unknown }>>>;
+    try {
+      res = await admin<{ data?: unknown }>(path);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return `GET /admin/v1/tenants/{tenant_id}/identity-imports gave a body that is not JSON (${error.message}), not 200 with a list`;
+    }
+    return res.status === 200 && Array.isArray(res.body?.data)
       ? null
-      : `GET /admin/v1/tenants/{tenant_id}/identity-imports gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}, not 200 with a list`;
+      : `GET /admin/v1/tenants/{tenant_id}/identity-imports gave HTTP ${res.status}, not 200 with a list`;
   },
 };
+
+/**
+ * A server with a flow method accepts it in the `methods` of a flow definition. The probe
+ * sends a definition without `enabled`. Thus each server refuses the body before it reads
+ * the ETag of `If-Match`, and the definition does not change. The server gives all errors
+ * of the body: the error at `/enabled` shows that it examined the body. A server without
+ * the method also gives the error `invalid_enum` at `/methods/0`.
+ */
+async function flowMethodProbe(method: string): Promise<string | null> {
+  const res = await admin<{ errors?: Array<{ pointer?: string; code?: string }> }>(`/tenants/${await devTenantId()}/flow-definitions/sign_in`, {
+    method: 'PUT',
+    headers: { 'If-Match': '"probe"' },
+    body: JSON.stringify({ methods: [method] }),
+  }).catch(() => undefined);
+  const errors = res?.body?.errors ?? [];
+  const refused = errors.some((e) => e.pointer === '/methods/0' && e.code === 'invalid_enum');
+  const examined = errors.some((e) => e.pointer === '/enabled');
+  return res?.status === 400 && examined && !refused
+    ? null
+    : `PUT /admin/v1/tenants/{tenant_id}/flow-definitions/sign_in with the method ${method} gave ${res ? `HTTP ${res.status}` : 'a body that is not JSON'}${refused ? ' with invalid_enum at /methods/0' : examined ? '' : ' without an error at /enabled'}`;
+}
 
 const results = new Map<ServerFeature, Promise<string | null>>();
 
