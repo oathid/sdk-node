@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import { admin, devTenantId, type CreatedClient } from './admin-api';
 import { env } from './env';
 import { FlowClient, type ApiResponse } from './flow-api';
@@ -34,7 +34,8 @@ export type ServerFeature =
   | 'admin_principal'
   | 'connections'
   | 'password'
-  | 'sms_code';
+  | 'sms_code'
+  | 'account_linking';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -51,10 +52,14 @@ const TITLES: Record<ServerFeature, string> = {
   connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
   password: 'the passwords (oathid/oathid#34, Preview 3)',
   sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
+  account_linking: 'the link of a connection on the account page (oathid/oathid#39, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
-const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'password', 'sms_code']);
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'password', 'sms_code', 'account_linking']);
+
+/* The features whose probe must have more than the server: a session, or a client (see requireAccountLinking, createThirdPartyClient). */
+type ProbedLater = 'consent' | 'account_linking';
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -70,7 +75,7 @@ async function discovery(): Promise<Record<string, unknown>> {
   return (await res.json()) as Record<string, unknown>;
 }
 
-const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
+const PROBES: Record<Exclude<ServerFeature, ProbedLater>, Probe> = {
   // A server without the recovery flow refuses the flow type with 400.
   async recovery() {
     const res = await new FlowClient().start('recovery');
@@ -202,7 +207,7 @@ function apply(feature: ServerFeature, missing: string | null): void {
  * or at the start of a test. Without a feature, the test skips, or it does not pass (OATHID_E2E_PREVIEW2=1).
  * Each process asks the server one time for each feature.
  */
-export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, 'consent'>>): Promise<void> {
+export async function requireServerFeatures(...features: Array<Exclude<ServerFeature, ProbedLater>>): Promise<void> {
   if (features.some((feature) => !PREVIEW3.has(feature))) skipIfDisabled();
   for (const feature of features) {
     let result = results.get(feature);
@@ -243,4 +248,28 @@ export async function createThirdPartyClient(options: { name: string; redirectUr
   apply('consent', refused ? 'POST /admin/v1/tenants/{tenant_id}/clients with first_party false gave HTTP 400 consent_not_supported' : null);
   if (res.status !== 201) throw new Error(`POST clients: HTTP ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;
+}
+
+/**
+ * Makes sure that the server has the link of a connection in the `settings` flow (Preview 3).
+ * A session is necessary for the probe: call it in a test, when the page shows the account page of a
+ * person with a session. The probe reads the `settings` flow of the page with the cookies of
+ * the browser. The step `settings` must have the redirect node `link_connection` of the
+ * connection, an enabled connection with a button that the identity does not have. Without
+ * the node, the test skips. The probe reads the flow only: it does not start a flow, and
+ * it does not change the flow cookie of the page.
+ */
+export async function requireAccountLinking(page: Page, connectionId: string): Promise<void> {
+  const flowId = new URL(page.url()).searchParams.get('flow');
+  if (!flowId) throw new Error(`requireAccountLinking: the URL of the page has no flow: ${page.url()}`);
+  const res = await page.request.get(`${env.issuer}/v1/flows/${encodeURIComponent(flowId)}`, { headers: { Accept: 'application/json' } });
+  if (res.status() !== 200) throw new Error(`GET /v1/flows/{flow_id} of the account page: HTTP ${res.status()}`);
+  const flow = (await res.json()) as { step?: { name?: string; nodes?: Array<{ type?: string; name?: string; value?: string; group?: string }> } };
+  const node = (flow.step?.nodes ?? []).find((n) => n.type === 'redirect' && n.name === 'link_connection' && n.value === connectionId);
+  apply(
+    'account_linking',
+    node && node.group === 'connection'
+      ? null
+      : `the step ${flow.step?.name ?? '(none)'} of the settings flow has no redirect node link_connection in the group connection for an enabled connection with a button`,
+  );
 }

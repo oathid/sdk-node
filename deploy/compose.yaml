@@ -45,6 +45,13 @@ x-oathid-env: &oathid-env
   OATHID_RATE_LIMIT_FLOW: "0"
   OATHID_RATE_LIMIT_OAUTH: "0"
   OATHID_RATE_LIMIT_ADMIN: "0"
+  # The gates of the upstream connections use a second tenant of this server as
+  # the provider (test/e2e/support/upstream.ts). The server calls the token
+  # endpoint and the userinfo endpoint of that tenant on the network of this
+  # stack, with http. The dev role accepts http for an upstream connection, and
+  # this variable lets the server call the private network of the stack. A
+  # server without upstream connections ignores the variable.
+  OATHID_UPSTREAM_ALLOWED_NETWORKS: 172.30.57.0/24
 
 services:
   postgres:
@@ -100,9 +107,11 @@ services:
         condition: service_completed_successfully
     restart: "no"
 
+  # The dev role: the role all, the dev seed, and http for the upstream
+  # connections. Do not use it in production.
   oathid:
     image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:latest}
-    command: ["serve", "--role=all", "--seed-dev"]
+    command: ["dev"]
     environment: *oathid-env
     volumes:
       - oathid-keys:/run/oathid/keys:ro

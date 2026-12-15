@@ -47,13 +47,15 @@ const otherEngines = [
 ].filter(({ engine }) => engines.includes(engine));
 const chromiumGates = engines.includes('chromium');
 // The projects "quickstart" also run connections.spec.ts: the start of a sign-in through
-// an upstream provider. It skips if the server has no connections (Preview 3).
+// an upstream provider. It skips if the server has no connections (Preview 3). The
+// projects "account" also run linked-accounts.spec.ts: the link of a test provider on the
+// account page. It skips if the server has no link of a connection (Preview 3).
 const engineGates = [
   { gate: 'quickstart', testMatch: /(quickstart|connections)\.spec\.ts/ },
   { gate: 'a11y', testMatch: /a11y\.spec\.ts/ },
   { gate: 'trace', testMatch: /trace\.spec\.ts/ },
   { gate: 'consent', testMatch: /consent\.spec\.ts/ },
-  { gate: 'account', testMatch: /account\.spec\.ts/ },
+  { gate: 'account', testMatch: /(account|linked-accounts)\.spec\.ts/ },
   { gate: 'logout', testMatch: /logout\.spec\.ts/ },
   { gate: 'theme', testMatch: /theme\.spec\.ts/ },
   { gate: 'admin', testMatch: /\/admin-[^/]*\.spec\.ts$/ },
@@ -106,7 +108,7 @@ export default defineConfig({
           { name: 'consent', testMatch: /consent\.spec\.ts/, use: chromium },
           { name: 'recovery', testMatch: /recovery\.spec\.ts/, use: chromium },
           { name: 'mfa', testMatch: /mfa\.spec\.ts/, use: chromium },
-          { name: 'account', testMatch: /account\.spec\.ts/, use: chromium },
+          { name: 'account', testMatch: /(account|linked-accounts)\.spec\.ts/, use: chromium },
           { name: 'logout', testMatch: /logout\.spec\.ts/, use: chromium },
           { name: 'theme', testMatch: /theme\.spec\.ts/, use: chromium },
           { name: 'admin', testMatch: /\/admin-[^/]*\.spec\.ts$/, use: chromium },
