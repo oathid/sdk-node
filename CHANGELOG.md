@@ -10,6 +10,20 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-15
+
+### Added
+
+- The admin app shows only the actions that the role of the API key can do: links,
+  buttons, forms and navigation items. The roles of each operation come from
+  `x-oathid-roles` of the Admin API contract. The header shows the name and the role
+  of the key. The Admin API continues to examine the role of each request.
+- A role that can read an item, but cannot change it, sees the values of the item.
+  The page does not show the edit form. An example is an auditor on the risk policy.
+- The sign-in of the admin app reads `GET /admin/v1/me`. Thus a key with the role
+  `support_agent` can sign in. A role that cannot list the tenants selects a tenant
+  from the assigned tenants of the key, or types the ID of a tenant.
+
 ## [0.14.0] - 2026-12-14
 
 ### Added
@@ -248,7 +262,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/oathid/sdk-node/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/oathid/sdk-node/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/oathid/sdk-node/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/oathid/sdk-node/compare/v0.12.0...v0.13.0
