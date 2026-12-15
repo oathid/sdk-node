@@ -173,6 +173,23 @@ test.describe('identifier and code steps', () => {
   });
 });
 
+test.describe('magic link with the SMS codes', () => {
+  test('the identifier field takes an email address or a phone number, and the link button sends the method magic_link', async ({ page }) => {
+    const mock = await mockLink(page, { flow: identifierWithMethods(['magic_link', 'sms_code']), next: [magicLinkCode()] });
+    await page.goto('/sign-in?flow=flw_signin');
+    const field = page.getByLabel('Email address or phone number');
+    await expect(field).toHaveAttribute('type', 'text');
+    await expect(field).toHaveAccessibleDescription('Use the international format, for example +44 20 7946 0000.');
+    await expect(page.locator('button[name="method"]')).toHaveText(['Email me a sign-in link', 'Text me a code']);
+    await tabTo(page, field);
+    await page.keyboard.type('ada@example.com');
+    await tabTo(page, page.getByRole('button', { name: 'Email me a sign-in link' }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('We sent a sign-in link and a code to a...@example.com.')).toBeVisible();
+    expect(mock.submits).toEqual([{ step: 'identifier', values: { identifier: 'ada@example.com', method: 'magic_link' } }]);
+  });
+});
+
 test.describe('link page', () => {
   test('a person continues the sign-in on this device with the keyboard only', async ({ page }) => {
     const console = consoleTexts(page);
