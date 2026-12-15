@@ -59,8 +59,10 @@ interface Expected {
 }
 
 const CONFIG = ['Themes', 'Risk policy', 'Flow definitions', 'Webhooks'];
-const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG];
-const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG];
+// Module configuration and tenant secrets (oathid/sdk-node#79). The tests of admin.modules.spec.ts examine the actions of each role on these pages.
+const MODULES = ['Modules', 'Secrets'];
+const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...MODULES];
+const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...MODULES];
 const NO_API_KEYS = ['#/api-keys', '#/api-keys/new'];
 
 const EXPECTED: Record<Role, Expected> = {
@@ -121,6 +123,8 @@ const EXPECTED: Record<Role, Expected> = {
       `${T}/webhooks`,
       `${T}/webhooks/new`,
       `${T}/webhooks/whk_01JCRM`,
+      `${T}/modules`,
+      `${T}/secrets`,
       ...NO_API_KEYS,
     ],
   },

@@ -394,7 +394,8 @@ test.describe('flow definitions', () => {
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
     const methods = page.getByRole('group', { name: 'Methods' });
-    await expect(methods.getByRole('checkbox')).toHaveCount(2);
+    // Preview 3 adds password, sms_code and magic_link (admin.modules.spec.ts).
+    await expect(methods.getByRole('checkbox')).toHaveCount(5);
 
     await tabTo(page, page.getByRole('button', { name: 'Move Email code up' }));
     await page.keyboard.press('Enter');
