@@ -90,6 +90,10 @@ const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 /* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
 const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
 
+/* The value of `link-error` after a magic link that is not valid, and the text of that end state. */
+const LINK_EXPIRED = 'expired';
+const LINK_EXPIRED_TEXT = 'error.link_expired';
+
 /* The step of the password of a known identifier. It shows the link "Forgot your password?". */
 const PASSWORD_STEP = 'password';
 
@@ -162,6 +166,7 @@ export class OathIDFlowElement extends LitElement {
     logoDark: { type: String, attribute: 'logo-dark' },
     logoAlt: { type: String, attribute: 'logo-alt' },
     recoveryHref: { type: String, attribute: 'recovery-href' },
+    linkError: { type: String, attribute: 'link-error' },
     theme: { attribute: false },
     flow: { attribute: false },
     status: { state: true },
@@ -200,6 +205,12 @@ export class OathIDFlowElement extends LitElement {
    * attribute, the screen shows no link to the recovery.
    */
   recoveryHref = '';
+  /**
+   * `expired`: the link page of a magic link sent the browser here, because the token is
+   * not valid (`?link_error=expired`). Without a flow, the screen shows `error.link_expired`
+   * and the button `button.sign_in`, which starts a new flow.
+   */
+  linkError = '';
   theme: Theme | null = null;
   flow: Flow | null = null;
   protected status: Status = 'loading';
@@ -340,6 +351,9 @@ export class OathIDFlowElement extends LitElement {
       let flow: Flow;
       if (this.flowId) {
         flow = await this.client.get(this.flowId);
+      } else if (this.linkError === LINK_EXPIRED) {
+        this.end(LINK_EXPIRED_TEXT);
+        return;
       } else if (this.autoStart) {
         flow = await this.startFlow();
       } else {
@@ -926,7 +940,7 @@ export class OathIDFlowElement extends LitElement {
     if (this.knownClientId() && this.canStartFlow()) {
       actions.push(
         html`<button type="button" class=${variant()} data-action="start_again" @click=${() => void this.startAgain()}>
-          ${this.t('button.start_again')}
+          ${this.t(this.endedText === LINK_EXPIRED_TEXT ? 'button.sign_in' : 'button.start_again')}
         </button>`,
       );
     } else if ((globalThis.history?.length ?? 0) > 1) {

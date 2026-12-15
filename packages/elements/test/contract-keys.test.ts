@@ -111,6 +111,12 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'link.forgot_password': 'Forgot your password?',
   'button.password_show': 'Show the password',
   'success.password_saved': 'The password is saved.',
+  /* The magic links (Preview 3, part B). */
+  'button.link_continue': 'Continue the sign-in',
+  'button.magic_link': 'Email me a sign-in link',
+  'error.link_expired': 'The sign-in link is not valid. It expired, or someone used it. Start the sign-in again.',
+  'info.link_confirm': 'Sign in as {address} on this device?',
+  'info.link_sent': 'We sent a sign-in link and a code to {address}.',
 };
 
 /*

@@ -50,7 +50,16 @@
 
 :8000 {
 	import security_headers
-	log
+	# The access log never has the token of a magic link: the path of GET
+	# /v1/links/{token} has the token, and the Location of its response has the
+	# token in the fragment. The log keeps the route only. It has no Location
+	# header, thus also no authorization code of a redirect.
+	log {
+		format filter {
+			request>uri regexp ^/v1/links/[^/?#]+ /v1/links/REDACTED
+			resp_headers>Location delete
+		}
+	}
 
 	@api path /v1/* /oauth2/* /.well-known/* /health/*
 	handle @api {

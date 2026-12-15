@@ -9,7 +9,8 @@ export type Route =
         | 'oathid-recovery'
         | 'oathid-step-up'
         | 'oathid-account'
-        | 'oathid-logout';
+        | 'oathid-logout'
+        | 'oathid-link';
       titleKey: string;
     }
   | { kind: 'error' }
@@ -23,6 +24,8 @@ const FLOW_ROUTES: Record<string, Route> = {
   '/step-up': { kind: 'flow', tag: 'oathid-step-up', titleKey: 'title.step_up' },
   '/account': { kind: 'flow', tag: 'oathid-account', titleKey: 'title.account' },
   '/logout': { kind: 'flow', tag: 'oathid-logout', titleKey: 'title.logout' },
+  /* The page of a magic link: `/link#token=...`. The token stays in the fragment. */
+  '/link': { kind: 'flow', tag: 'oathid-link', titleKey: 'title.sign_in' },
   '/error': { kind: 'error' },
 };
 
