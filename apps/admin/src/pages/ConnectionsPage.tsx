@@ -6,7 +6,7 @@ import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components
 import { connectionTypeLabel } from '../components/ConnectionFields';
 import { PagedTable, type Column } from '../components/DataTable';
 import { RouteLink } from '../components/Permitted';
-import { isPreset, presetLabel } from '../connection-form';
+import { connectionPresetText } from '../connection-form';
 import { formatBoolean } from '../format';
 import { t } from '../i18n';
 
@@ -29,7 +29,7 @@ export function ConnectionsPage({ tenantId }: { tenantId: string }) {
         </RouteLink>
       ),
     },
-    { header: t('col.provider'), cell: (connection) => (isPreset(connection.preset) ? presetLabel(connection.preset) : presetLabel('')) },
+    { header: t('col.provider'), cell: (connection) => connectionPresetText(connection.preset) },
     { header: t('col.protocol'), cell: (connection) => connectionTypeLabel(connection.type) },
     { header: t('col.enabled'), cell: (connection) => formatBoolean(connection.enabled) },
     { header: t('col.created'), cell: (connection) => <Time value={connection.created_at} /> },

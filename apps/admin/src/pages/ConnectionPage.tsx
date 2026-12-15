@@ -15,8 +15,7 @@ import {
   connectionPointers,
   connectionProblemFields,
   connectionToValues,
-  isPreset,
-  presetLabel,
+  connectionPresetText,
   validateConnection,
   visibleFields,
   type ConnectionValues,
@@ -131,7 +130,7 @@ export function ConnectionPage({ tenantId, connectionId }: { tenantId: string; c
           <Properties
             items={[
               [t('col.id'), <code key="id">{connection.id}</code>],
-              [t('col.provider'), isPreset(connection.preset) ? presetLabel(connection.preset) : presetLabel('')],
+              [t('col.provider'), connectionPresetText(connection.preset)],
               [t('col.protocol'), connectionTypeLabel(connection.type)],
               ...(connection.type === 'saml' ? [] : [[t('connection.clientSecret'), secretState(connection.client_secret_set)] as [string, string]]),
               ...(connection.preset === 'apple' ? [[t('connection.privateKey'), secretState(connection.apple?.private_key_set)] as [string, string]] : []),

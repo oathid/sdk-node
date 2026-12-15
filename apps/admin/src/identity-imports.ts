@@ -82,6 +82,16 @@ export function usePolledImport(load: (signal: AbortSignal) => Promise<IdentityI
   loadRef.current = load;
   const lastState = useRef<string | null>(null);
 
+  // A different job: forget the last job, thus the page shows no data and no announcement of it.
+  useEffect(() => {
+    lastState.current = null;
+    setState({ status: 'loading' });
+    setAnnouncement('');
+    setPollError(null);
+    // The caller gives the dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;

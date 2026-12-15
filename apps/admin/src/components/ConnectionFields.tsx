@@ -106,7 +106,6 @@ export function ConnectionFields({ values, set, errors, mode, stored }: Connecti
   function changePreset(value: string): void {
     const next = withPreset(values, isPreset(value) ? value : '');
     set('preset')(next.preset);
-    set('type')(next.type);
     set('name')(next.name);
     set('trust_email_verified')(next.trust_email_verified);
   }

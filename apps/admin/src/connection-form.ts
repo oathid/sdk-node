@@ -137,13 +137,20 @@ export function trustsEmailByDefault(preset: PresetName | ''): boolean {
   return preset !== '' && TRUSTED_EMAIL_PRESETS.includes(preset);
 }
 
+/** The name of the preset of a connection: a known preset, "Other provider" for null, else the value of the server. */
+export function connectionPresetText(preset: unknown): string {
+  if (isPreset(preset)) return presetLabel(preset);
+  return preset === null || preset === undefined || preset === '' ? presetLabel('') : String(preset);
+}
+
 /** The name of a preset in the UI locale, for example "Google". */
 export function presetLabel(preset: PresetName | ''): string {
   return preset ? t(`connectionPreset.${preset}`) : t('connectionPreset.none');
 }
 
 /**
- * Change the preset of the create form. The type follows the preset, and
+ * Change the preset of the create form. `typeOf` gives the type of the preset, and the form
+ * keeps the type of a generic connection for the change back to "Other provider".
  * `trust_email_verified` gets the default of the preset. An empty name, or the name of the
  * last preset, becomes the name of the new preset.
  */
@@ -152,7 +159,6 @@ export function withPreset(values: ConnectionValues, preset: PresetName | ''): C
   return {
     ...values,
     preset,
-    type: preset ? PRESET_TYPES[preset] : values.type,
     name,
     trust_email_verified: trustsEmailByDefault(preset),
   };
@@ -464,6 +470,8 @@ export function connectionPatch(base: Connection, values: ConnectionValues): Con
   const patch = mergePatchOf(connectionMembers(connectionToValues(base)), connectionMembers(values)) as ConnectionPatch;
   // The form removed each domain: send an empty list, the default of the Admin API.
   if ((patch as { domains?: unknown }).domains === null) patch.domains = [];
+  // A null apple member removes the stored private key. Remove only the members of the form.
+  if ((patch as { apple?: unknown }).apple === null) patch.apple = { team_id: null, key_id: null };
   const secret = usesClientSecret(values) ? newSecret(values.client_secret) : undefined;
   if (secret !== undefined) patch.client_secret = secret;
   const key = values.preset === 'apple' ? newSecret(values.apple_private_key) : undefined;

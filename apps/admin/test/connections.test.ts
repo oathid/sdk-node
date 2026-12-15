@@ -4,6 +4,7 @@ import {
   connectionCreateRequest,
   connectionPatch,
   connectionPointers,
+  connectionPresetText,
   connectionProblemFields,
   connectionToValues,
   EMPTY_CONNECTION_VALUES,
@@ -12,6 +13,7 @@ import {
   parseMapping,
   parseScopes,
   trustsEmailByDefault,
+  typeOf,
   validateConnection,
   visibleFields,
   withPreset,
@@ -86,12 +88,16 @@ const values = (change: Partial<ConnectionValues>): ConnectionValues => ({ ...EM
 describe('the connection form', () => {
   it('a preset sets the type, the name and the default of trust_email_verified', () => {
     const withGoogle = withPreset(EMPTY_CONNECTION_VALUES, 'google');
-    expect(withGoogle).toMatchObject({ preset: 'google', type: 'oidc', name: 'Google', trust_email_verified: true });
+    expect(withGoogle).toMatchObject({ preset: 'google', name: 'Google', trust_email_verified: true });
+    expect(typeOf(withGoogle)).toBe('oidc');
     const withGithub = withPreset(withGoogle, 'github');
-    expect(withGithub).toMatchObject({ preset: 'github', type: 'oauth2', name: 'GitHub', trust_email_verified: false });
+    expect(withGithub).toMatchObject({ preset: 'github', name: 'GitHub', trust_email_verified: false });
+    expect(typeOf(withGithub)).toBe('oauth2');
     // A name that the person typed stays.
-    expect(withPreset(values({ name: 'Staff' }), 'microsoft')).toMatchObject({ name: 'Staff', type: 'oidc', trust_email_verified: false });
+    expect(withPreset(values({ name: 'Staff' }), 'microsoft')).toMatchObject({ name: 'Staff', trust_email_verified: false });
     expect(withPreset(withGithub, '')).toMatchObject({ preset: '', name: '', trust_email_verified: false });
+    // The change back to "Other provider" gives the type that the person selected before the preset.
+    expect(typeOf(withPreset(withPreset(values({ type: 'saml' }), 'github'), ''))).toBe('saml');
     expect(trustsEmailByDefault('apple')).toBe(true);
     expect(trustsEmailByDefault('facebook')).toBe(false);
     expect(trustsEmailByDefault('')).toBe(false);
@@ -203,6 +209,8 @@ describe('the connection form', () => {
     const key = '-----BEGIN PRIVATE KEY-----\nnew\n-----END PRIVATE KEY-----';
     expect(connectionPatch(apple, { ...connectionToValues(apple), apple_private_key: key })).toEqual({ apple: { private_key: key } });
     expect(connectionPatch(apple, { ...connectionToValues(apple), apple_key_id: 'KEY7654321' })).toEqual({ apple: { key_id: 'KEY7654321' } });
+    // Empty fields remove the team ID and the key ID, but never the apple member: the server keeps the stored key.
+    expect(connectionPatch(apple, { ...connectionToValues(apple), apple_team_id: '', apple_key_id: '' })).toEqual({ apple: { team_id: null, key_id: null } });
   });
 
   it('an update removes a cleared member and a removed trait with null', () => {
@@ -265,6 +273,12 @@ describe('the connection form', () => {
     const { button: _button, domains: _domains, ...old } = google;
     expect(connectionToValues(old as Connection)).toMatchObject({ button: true, domains: '' });
     expect(connectionPatch(old as Connection, connectionToValues(old as Connection))).toEqual({});
+  });
+
+  it('names a preset that the app does not know with the value of the server', () => {
+    expect(connectionPresetText('google')).toBe('Google');
+    expect(connectionPresetText(null)).toBe('Other provider');
+    expect(connectionPresetText('gitlab')).toBe('gitlab');
   });
 
   it('puts the problem conflict of a domain on the domains field', () => {
