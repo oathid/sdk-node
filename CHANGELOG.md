@@ -10,6 +10,35 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-15
+
+### Added
+
+- The admin app has pages for the connections of a tenant: social sign-in, OpenID Connect
+  and SAML 2.0. A person lists, adds, reads, updates and deletes a connection. The page
+  never shows a client secret or a private key after the save. It shows the callback URL
+  with a copy button.
+- A connection form sets the email domains of the connection and the button on the sign-in
+  screen. A domain of a different connection shows its error on the domains field.
+- The admin app has pages for the identity imports of a tenant. A person uploads an NDJSON
+  file and sees the state, the counts and the lines with an error of each job. The page
+  reads the job again until the job is completed.
+- `@oathid/flow` supports the `redirect` node in native mode. `redirectNodes()` gives the
+  connections of a step. `connectionStartUrl()` gives a safe start URL for the system
+  browser, and can also examine the origin of the issuer. `completeConnection()` reads the
+  return URI and submits the step `connection_return` with the one-time code and the PKCE
+  verifier. After the error `connection_failed`, it reads the flow. `setCodeVerifier()`
+  gives the verifier again after an app restart.
+- The sign-in and registration screens show the links of the upstream providers (social
+  sign-in, OIDC and SAML 2.0) as one group. The text of each link has the name of the
+  provider.
+- After the return from a provider, the screen reads the flow and continues: the next
+  step, the result, or the message of the step `identifier`.
+- The screens show the steps `connection` (domain routing), `profile` and
+  `link_connection`. The screen opens the start URL of the step `connection` without a
+  click only after the submit of the step `identifier`. After "Back" or a reload, the
+  person selects the link.
+
 ## [0.18.0] - 2026-12-15
 
 ### Added
@@ -307,7 +336,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/oathid/sdk-node/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/oathid/sdk-node/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/oathid/sdk-node/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/oathid/sdk-node/compare/v0.15.0...v0.16.0
