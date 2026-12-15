@@ -33,8 +33,8 @@ type Message = { key: string; text: string; type: string; context?: Record<strin
 
 /**
  * The step identifier of a sign_in flow with two connections, after the other nodes. The
- * options add the step messages, the text nodes after the button, and a node message of
- * the field `identifier`.
+ * parameter adds the step messages, the text nodes after the button, and a node message
+ * of the field `identifier`.
  */
 export function identifierWithProviders(options: { messages?: Message[]; texts?: unknown[]; fieldMessages?: Message[] } = {}) {
   const identifier = signInIdentifier();
@@ -86,7 +86,7 @@ export function registrationWithProviders(messages: Message[] = []) {
   };
 }
 
-/** The step identifier without connections: the domain routing needs no button. */
+/** The step identifier without connections: the domain routing does not use a button. */
 export function identifierWithoutProviders() {
   return signInIdentifier();
 }

@@ -187,7 +187,7 @@ export class OathIDFlowElement extends LitElement {
    */
   locale = '';
   /**
-   * Do not leave the page without a click: no redirect after the result, and no automatic
+   * Open no different page without a click: no redirect after the result, and no automatic
    * open of the start URL of the step `connection`. The screen shows a link in each case.
    */
   noRedirect = false;

@@ -109,9 +109,9 @@ export const STYLES = `
   display: block; padding-block: 0.5rem; padding-inline: 0.75rem; letter-spacing: 0.08em;
   background: ${v('color-background')}; border: 1px solid ${v('color-border')}; border-radius: ${v('radius')};
 }
-/* The links of the connections (redirect nodes). In the step "connection", the link is the main action. */
+/* The links of the connections (redirect nodes). In the step "connection", the link is the primary action. */
 .oathid-root .oathid-providers { display: flex; flex-direction: column; gap: 0.75rem; }
-.oathid-root .oathid-providers[data-main="true"] .oathid-redirect { color: ${v('color-primary-contrast')}; background: ${v('color-primary')}; }
+.oathid-root .oathid-providers[data-primary="true"] .oathid-redirect { color: ${v('color-primary-contrast')}; background: ${v('color-primary')}; }
 .oathid-root .oathid-alt-action { margin-block: 1rem 0; margin-inline: 0; text-align: center; }
 .oathid-root .oathid-alt-action a { display: inline-block; min-block-size: 1.5rem; padding-block: 0.125rem; padding-inline: 0; }
 .oathid-root .oathid-text-values { display: flex; flex-direction: column; gap: 0.5rem; }

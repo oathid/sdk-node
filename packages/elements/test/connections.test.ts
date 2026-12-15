@@ -14,9 +14,11 @@ import {
 } from '../src/index';
 
 /*
- * The upstream sign-in on the sign-in screen (oathid/sdk-node#12): the group of the redirect
- * nodes, the rule for the automatic open of the step `connection`, the step messages after
- * the return from a provider, and the steps `profile` and `link_connection`.
+ * The upstream sign-in on the sign-in screen (oathid/sdk-node#12):
+ * - the group of the redirect nodes
+ * - the rule for the automatic open of the step `connection`
+ * - the step messages after the return from a provider
+ * - the steps `profile` and `link_connection`.
  */
 
 const START = 'https://login.example.com/t/dev/v1/flows/flw_1/connections/con_acme';
@@ -126,7 +128,7 @@ function fakeClient(get: () => Promise<Flow>, submit?: (f: Flow, v: Record<strin
   return client;
 }
 
-/* Mount a sign-in screen. `location.assign` is a spy, thus the test can see each automatic open. */
+/* Add a sign-in screen to the page. `location.assign` is a spy, thus the test sees each automatic open. */
 async function mount(client: FlowClient, attrs: Record<string, string> = {}) {
   const assign = vi.fn();
   vi.stubGlobal('location', { ...window.location, href: 'http://localhost/sign-in?flow=flw_1', assign });
@@ -185,7 +187,7 @@ describe('the group of the redirect nodes', () => {
     expect(groups).toHaveLength(1);
     const links = Array.from(groups[0]!.querySelectorAll('a'));
     expect(links.map((a) => a.textContent!.trim())).toEqual(['Continue with Google', 'Continue with Acme Corp']);
-    expect(groups[0]!.getAttribute('data-main')).toBe('false');
+    expect(groups[0]!.getAttribute('data-primary')).toBe('false');
     /* The group comes after the button, as in the step. The submit of the email stays the primary action. */
     expect(form.querySelector('button')!.compareDocumentPosition(groups[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(form.querySelector('button')!.className).toContain('oathid-button-primary');
@@ -206,11 +208,11 @@ describe('the group of the redirect nodes', () => {
     expect(form.querySelector('.oathid-providers')).toBeNull();
   });
 
-  it('makes the link the main action of the step connection', () => {
+  it('makes the link the primary action of the step connection', () => {
     const form = renderStep(connectionStep());
     expect(form.querySelector('.oathid-text')!.textContent).toBe('Your organization uses Acme Corp for the sign-in.');
     const group = form.querySelector('[role="group"].oathid-providers')!;
-    expect(group.getAttribute('data-main')).toBe('true');
+    expect(group.getAttribute('data-primary')).toBe('true');
     expect(group.querySelector('a')!.getAttribute('href')).toBe(START);
     expect(group.querySelector('a')!.textContent!.trim()).toBe('Continue with Acme Corp');
     const back = form.querySelector<HTMLButtonElement>('button[value="back"]')!;

@@ -480,18 +480,18 @@ function redirectText(node: RedirectNode, provider: string | undefined, ctx: Ren
 }
 
 /**
- * Render a sequence of `redirect` nodes as one group of links, one link for each
- * connection (see `renderRedirect`). The text of each link has the name of the provider,
- * thus each link has its own accessible name. With `main`, the links have the style of a
- * primary action, for example in the step `connection` of the domain routing.
+ * Render a sequence of `redirect` nodes as one group of links. Each connection has one link
+ * (see `renderRedirect`). The text of each link has the name of the provider. Thus each
+ * link has its own accessible name. With `primary`, the links have the style of a primary
+ * action, for example in the step `connection` of the domain routing.
  */
-function renderProviders(nodes: RedirectNode[], ctx: RenderContext, main: boolean): TemplateResult | typeof nothing {
+function renderProviders(nodes: RedirectNode[], ctx: RenderContext, primary: boolean): TemplateResult | typeof nothing {
   /* The renderer shows no link with a URL that is not safe. A group without links shows nothing. */
   const links = nodes.map((node) => renderRedirect(node, ctx)).filter((link) => link !== nothing);
   if (!links.length) {
     return nothing;
   }
-  return html`<div class="oathid-providers" role="group" data-main=${main ? 'true' : 'false'}>${links}</div>`;
+  return html`<div class="oathid-providers" role="group" data-primary=${primary ? 'true' : 'false'}>${links}</div>`;
 }
 
 /*
@@ -637,8 +637,8 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   const parts: unknown[] = [];
   let scopes: TextNode[] = [];
   let providers: RedirectNode[] = [];
-  /* Without a field and a primary action, the link of a connection is the main action (the step `connection`). */
-  const providersMain = !hasField && !hasPrimaryButton && !nodes.some((n) => n.type === 'passkey' && ctx.passkeySupported);
+  /* In a step without a field and a primary action (the step `connection`), the link of a connection is the primary action. */
+  const providersPrimary = !hasField && !hasPrimaryButton && !nodes.some((n) => n.type === 'passkey' && ctx.passkeySupported);
   const flushScopes = () => {
     if (scopes.length) {
       parts.push(renderScopes(scopes, ctx));
@@ -647,7 +647,7 @@ export function renderNodes(step: Step, ctx: RenderContext): TemplateResult {
   };
   const flushProviders = () => {
     if (providers.length) {
-      parts.push(renderProviders(providers, ctx, providersMain));
+      parts.push(renderProviders(providers, ctx, providersPrimary));
       providers = [];
     }
   };
