@@ -32,6 +32,13 @@ export type Route =
   | { name: 'webhooks'; tenantId: string }
   | { name: 'webhook-new'; tenantId: string }
   | { name: 'webhook'; tenantId: string; webhookId: string }
+  // Connections and identity imports (oathid/sdk-node#15).
+  | { name: 'connections'; tenantId: string }
+  | { name: 'connection-new'; tenantId: string }
+  | { name: 'connection'; tenantId: string; connectionId: string }
+  | { name: 'identity-imports'; tenantId: string }
+  | { name: 'identity-import-new'; tenantId: string }
+  | { name: 'identity-import'; tenantId: string; importId: string }
   // Module configuration and tenant secrets (oathid/sdk-node#79).
   | { name: 'modules'; tenantId: string }
   | { name: 'secrets'; tenantId: string };
@@ -94,6 +101,17 @@ export function parseHash(hash: string): Route {
     if (c === undefined) return { name: 'webhooks', tenantId: t };
     if (c === 'new') return { name: 'webhook-new', tenantId: t };
     return { name: 'webhook', tenantId: t, webhookId: c };
+  }
+  // Connections and identity imports (oathid/sdk-node#15).
+  if (b === 'connections') {
+    if (c === undefined) return { name: 'connections', tenantId: t };
+    if (c === 'new') return { name: 'connection-new', tenantId: t };
+    return { name: 'connection', tenantId: t, connectionId: c };
+  }
+  if (b === 'identity-imports') {
+    if (c === undefined) return { name: 'identity-imports', tenantId: t };
+    if (c === 'new') return { name: 'identity-import-new', tenantId: t };
+    return { name: 'identity-import', tenantId: t, importId: c };
   }
   // Module configuration and tenant secrets (oathid/sdk-node#79).
   if (b === 'modules' && c === undefined) return { name: 'modules', tenantId: t };
@@ -160,6 +178,19 @@ export function routeHref(route: Route): string {
       return `#/tenants/${e(route.tenantId)}/webhooks/new`;
     case 'webhook':
       return `#/tenants/${e(route.tenantId)}/webhooks/${e(route.webhookId)}`;
+    // Connections and identity imports (oathid/sdk-node#15).
+    case 'connections':
+      return `#/tenants/${e(route.tenantId)}/connections`;
+    case 'connection-new':
+      return `#/tenants/${e(route.tenantId)}/connections/new`;
+    case 'connection':
+      return `#/tenants/${e(route.tenantId)}/connections/${e(route.connectionId)}`;
+    case 'identity-imports':
+      return `#/tenants/${e(route.tenantId)}/identity-imports`;
+    case 'identity-import-new':
+      return `#/tenants/${e(route.tenantId)}/identity-imports/new`;
+    case 'identity-import':
+      return `#/tenants/${e(route.tenantId)}/identity-imports/${e(route.importId)}`;
     // Module configuration and tenant secrets (oathid/sdk-node#79).
     case 'modules':
       return `#/tenants/${e(route.tenantId)}/modules`;

@@ -70,6 +70,13 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
               <li>
                 <RouteLink to={{ name: 'webhooks', tenantId }}>{t('nav.webhooks')}</RouteLink>
               </li>
+              {/* Connections and identity imports (oathid/sdk-node#15). */}
+              <li>
+                <RouteLink to={{ name: 'connections', tenantId }}>{t('nav.connections')}</RouteLink>
+              </li>
+              <li>
+                <RouteLink to={{ name: 'identity-imports', tenantId }}>{t('nav.identityImports')}</RouteLink>
+              </li>
               {/* Module configuration and tenant secrets (oathid/sdk-node#79). */}
               <li>
                 <RouteLink to={{ name: 'modules', tenantId }}>{t('nav.modules')}</RouteLink>

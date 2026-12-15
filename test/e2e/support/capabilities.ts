@@ -35,6 +35,7 @@ export type ServerFeature =
   | 'connections'
   | 'password'
   | 'sms_code'
+  | 'identity_import'
   // Module configuration and tenant secrets (oathid/sdk-node#79).
   | 'admin_modules'
   | 'tenant_secrets'
@@ -56,6 +57,7 @@ const TITLES: Record<ServerFeature, string> = {
   connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
   password: 'the passwords (oathid/oathid#34, Preview 3)',
   sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
+  identity_import: 'the identity import (oathid/oathid#42, Preview 3)',
   admin_modules: 'the module catalog, GET /admin/v1/modules (oathid/oathid#30, Preview 3)',
   tenant_secrets: 'the tenant secrets (oathid/oathid#30, Preview 3)',
   module_config: 'the module configuration of a tenant (oathid/oathid#194, Preview 3)',
@@ -68,6 +70,7 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'connections',
   'password',
   'sms_code',
+  'identity_import',
   'admin_modules',
   'tenant_secrets',
   'module_config',
@@ -169,6 +172,21 @@ const PROBES: Record<Exclude<ServerFeature, 'consent'>, Probe> = {
   },
   password: () => flowMethodProbe('password'),
   sms_code: () => flowMethodProbe('sms_code'),
+  // The Admin API lists the identity import jobs of a tenant (Preview 3). An earlier server
+  // has no route: 404, and the body can be a text that is not JSON.
+  async identity_import() {
+    const path = `/tenants/${await devTenantId()}/identity-imports?limit=1`;
+    let res: Awaited<ReturnType<typeof admin<{ data?: unknown }>>>;
+    try {
+      res = await admin<{ data?: unknown }>(path);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return `GET /admin/v1/tenants/{tenant_id}/identity-imports gave a body that is not JSON (${error.message}), not 200 with a list`;
+    }
+    return res.status === 200 && Array.isArray(res.body?.data)
+      ? null
+      : `GET /admin/v1/tenants/{tenant_id}/identity-imports gave HTTP ${res.status}, not 200 with a list`;
+  },
   // The Admin API lists the modules of the binary (Preview 3). An earlier server has no route: 404.
   admin_modules: () => listProbe('/modules'),
   // The Admin API lists the secrets of a tenant (Preview 3). An earlier server has no route: 404.

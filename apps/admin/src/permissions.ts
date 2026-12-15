@@ -40,6 +40,13 @@ export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly Operati
   'webhook-new': ['createWebhook'],
   webhook: ['getWebhook'],
   'not-found': [],
+  // Connections and identity imports (oathid/sdk-node#15).
+  connections: ['listConnections'],
+  'connection-new': ['createConnection'],
+  connection: ['getConnection'],
+  'identity-imports': ['listIdentityImports'],
+  'identity-import-new': ['startIdentityImport'],
+  'identity-import': ['getIdentityImport'],
   // Module configuration and tenant secrets (oathid/sdk-node#79). The modules page reads the
   // tenant and the module catalog. It reads the secret names only if the role can list them.
   modules: ['getTenant', 'listModules'],

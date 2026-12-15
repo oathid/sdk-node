@@ -155,6 +155,21 @@ function MainNav({ route }: { route: Route }) {
                 {t('nav.webhooks')}
               </NavLink>
             </li>
+            {/* Connections and identity imports (oathid/sdk-node#15). */}
+            <li>
+              <NavLink target={{ name: 'connections', tenantId }} current={route} section={['connection', 'connection-new']}>
+                {t('nav.connections')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink
+                target={{ name: 'identity-imports', tenantId }}
+                current={route}
+                section={['identity-import', 'identity-import-new']}
+              >
+                {t('nav.identityImports')}
+              </NavLink>
+            </li>
             {/* Module configuration and tenant secrets (oathid/sdk-node#79). */}
             <li>
               <NavLink target={{ name: 'modules', tenantId }} current={route} section={[]}>
