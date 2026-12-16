@@ -259,8 +259,30 @@ The job `npm` of the release workflow publishes the `.tgz` files of the GitHub r
 to npmjs.com with npm trusted publishing (OIDC). The workflow has no npm token. The job
 runs only if the repository variable `NPM_PUBLISH` is `true`. The trusted publisher of
 each package is the workflow `ci.yml` of `oathid/sdk-node`, with the environment
-`release`. A release that starts with `workflow_dispatch` cannot publish to npmjs.com.
-Then publish the `.tgz` files of the release with `npm publish`.
+`release`. A release that starts with `workflow_dispatch` of `release.yml` cannot publish
+to npmjs.com.
+
+If the job `npm` of a release fails, use "Re-run failed jobs" of the CI run. A re-run
+uses the workflow files of the commit of the first run. If the cause is an error in a
+workflow file, merge the correction to `main`. Then publish the existing GitHub release
+with the manual npm path of `ci.yml`:
+
+```bash
+gh workflow run ci.yml --repo oathid/sdk-node --ref main -f npm_release=vX.Y.Z
+```
+
+The manual npm path runs only the job `npm`. It makes no tag, no build, no images and no
+GitHub release. The job stops with an error in these conditions:
+
+- The ref is not `main`.
+- The input does not have the format `vX.Y.Z`.
+- The repository variable `NPM_PUBLISH` is not `true`.
+- The GitHub release does not exist, or it is a draft.
+
+The job does not publish a version that npmjs.com has. If npmjs.com has a higher `latest`
+version of a package, the job publishes that package with the dist-tag `backport`. Thus
+`latest` does not move back. The provenance of a manual run names the commit of the
+manual run on `main`, not the commit of the release tag.
 
 ## Versions
 

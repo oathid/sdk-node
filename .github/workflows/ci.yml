@@ -16,12 +16,20 @@
 # the expansion, not one check for each engine. Thus the ruleset requires the
 # check "UI tests" (job ui-tests-result), not the three checks
 # "UI tests (<engine>)".
-# The other jobs always run.
+# The other jobs always run, except on the manual npm path.
 #
 # For a docs-only push on main, the job "changes" also calculates the next
 # version with .github/scripts/next-release.ts, as the release job does. If it
 # gets a version, all the jobs run. Thus a docs-only push releases the commits
 # of a previous run that made no release.
+#
+# The manual npm path publishes an existing GitHub release to npmjs.com:
+#   gh workflow run ci.yml --ref main -f npm_release=vX.Y.Z
+# Only the job "npm-release" runs. It calls release.yml, where only the job
+# "npm" runs. All other jobs skip: no tag, no build, no images and no GitHub
+# release. The trusted publisher on npmjs.com names ci.yml, thus this path
+# starts from ci.yml, not from release.yml. A manual run without the input is a
+# normal CI run, as before.
 
 name: CI
 
@@ -30,12 +38,22 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      npm_release:
+        description: "Manual npm path: publish only this existing GitHub release to npmjs.com (format vX.Y.Z, for example v0.25.0). Empty: a normal CI run."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
+# All runs of a branch share one group, and a newer pending run cancels an
+# older pending run. The manual npm path has its own group, thus a push to main
+# cannot cancel a pending manual run. For a push, a pull request and a manual
+# run without the input, the group does not change.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ inputs.npm_release && '-npm-release' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -46,8 +64,11 @@ env:
   OATHID_BROWSERS: chromium firefox webkit
 
 jobs:
+  # The jobs "changes" and "commits" skip on the manual npm path. All jobs that
+  # need them then skip too.
   changes:
     name: Classify the change (docs only or code)
+    if: ${{ !inputs.npm_release }}
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.classify.outputs.code }}
@@ -80,6 +101,7 @@ jobs:
 
   commits:
     name: Commit messages, DCO and tracked files
+    if: ${{ !inputs.npm_release }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,10 +215,11 @@ jobs:
   # the ruleset. The job always runs, also when the matrix skips or a job of
   # the matrix fails or is cancelled. It passes if each engine passed, or if
   # the matrix skipped on a docs-only change (.github/scripts/matrix-result.sh).
+  # It skips on the manual npm path.
   ui-tests-result:
     name: UI tests
     needs: [changes, ui-tests]
-    if: ${{ always() }}
+    if: ${{ always() && !inputs.npm_release }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -432,11 +455,30 @@ jobs:
     name: Release the next version
     needs: [workflows, build, ui-tests, licenses, e2e, load]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # A called workflow cannot get more permissions than its caller job. GitHub
+    # examines the permissions of each job of release.yml, also of a job that
+    # skips. Each job of release.yml sets its own permissions.
     permissions:
       contents: write
       packages: write
       # Only the job "npm" of release.yml uses it, for npm trusted publishing.
-      # A called workflow cannot get more permissions than this job.
       id-token: write
     uses: ./.github/workflows/release.yml
     secrets: inherit
+
+  # The manual npm path (read the header of this file). A separate caller job,
+  # thus the job "release" and its gates do not change. It must give each
+  # permission that a job of release.yml asks for, also for the jobs "release"
+  # and "docker-hub" that skip on this path. If not, the run fails at the
+  # start. Only the job "npm" runs, with contents: read and id-token: write.
+  # It needs no secret of the repository, thus no "secrets: inherit".
+  npm-release:
+    name: Publish a GitHub release to npmjs.com
+    if: github.event_name == 'workflow_dispatch' && inputs.npm_release != ''
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/release.yml
+    with:
+      npm_release: ${{ inputs.npm_release }}

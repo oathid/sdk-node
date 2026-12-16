@@ -184,7 +184,10 @@ the tag together. Then the workflow does these steps:
    transparency log Rekor.
 5. It publishes the packages to GitHub Packages.
 6. It publishes the packages to npmjs.com with npm trusted publishing, if the repository
-   variable `NPM_PUBLISH` is `true`.
+   variable `NPM_PUBLISH` is `true`. To publish an existing GitHub release to npmjs.com
+   again, use the manual npm path:
+   `gh workflow run ci.yml --ref main -f npm_release=vX.Y.Z`. Read "Publish to
+   npmjs.com" in [`README.md`](README.md#publish-to-npmjscom).
 7. It copies the images to `docker.io/oathid` and signs them, if the secrets
    `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` exist in the environment `release`.
 
@@ -192,7 +195,8 @@ If `deploy/cosign.pub` exists, the workflow must sign each release with its key.
 the two secrets, or with a different key, the release stops before the tag.
 
 A 0.x release is a prerelease on GitHub. On npmjs.com and on GitHub Packages, a
-release gets the tag `latest` (a version with a hyphen gets `next`). Do not commit version changes yourself: the tag is the
+release gets the tag `latest` (a version with a hyphen gets `next`). On npmjs.com,
+`latest` does not move back: a version lower than `latest` gets the tag `backport`. Do not commit version changes yourself: the tag is the
 version.
 
 ## Documentation and prose
