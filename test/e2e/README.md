@@ -100,6 +100,17 @@ Use one of these two stacks:
   docker compose -f deploy/compose.yaml up --build --detach --wait
   ```
 
+  The server does not start on a database of a different release. The volume
+  `postgres-data` keeps the database of the stack. After a change of the server
+  version, remove the volumes of the stack before the next start.
+
+  Caution: This command removes the database of the local test stack. The data
+  does not come back.
+
+  ```bash
+  docker compose -f deploy/compose.yaml down --volumes
+  ```
+
 - **The stack of the quickstart.** It builds the server from the repository
   `oathid/oathid`. Clone that repository next to this repository, and start the stack
   there:
