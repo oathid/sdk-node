@@ -234,6 +234,84 @@ describe('<oathid-link>', () => {
     expect(spies.flatMap((spy) => spy.mock.calls.flat().map(String)).filter((text) => text.includes(TOKEN))).toEqual([]);
   });
 
+  it('writes the client and the return URL of the preview into the query of the address bar, never the token', async () => {
+    history.replaceState(null, '', `/link?locale=fr#token=${TOKEN}`);
+    const preview = { address: 'a...@example.com', flow_type: 'sign_in', client_id: 'cli_sample', return_to: 'https://app.example.com/back' };
+    const { el } = await mountLink(linkClient({ preview: async () => preview }));
+    expect(location.pathname).toBe('/link');
+    expect(location.hash).toBe('');
+    const query = new URLSearchParams(location.search);
+    expect(Object.fromEntries(query)).toEqual({ locale: 'fr', client_id: 'cli_sample', return_to: 'https://app.example.com/back' });
+    expect(el.clientId).toBe('cli_sample');
+    expect(el.returnTo).toBe('https://app.example.com/back');
+    expect(JSON.stringify([location.href, history.state, Object.entries(localStorage), Object.entries(sessionStorage)])).not.toContain(TOKEN);
+  });
+
+  it('replaces the client of the query with the client of the preview, and removes a return URL that the flow does not have', async () => {
+    history.replaceState(null, '', `/link?client_id=cli_old&return_to=https%3A%2F%2Fold.example.com%2F#token=${TOKEN}`);
+    const preview = { address: 'a...@example.com', flow_type: 'sign_in', client_id: 'cli_sample', return_to: null };
+    await mountLink(linkClient({ preview: async () => preview }), { 'client-id': 'cli_old', 'return-to': 'https://old.example.com/' });
+    expect(location.search).toBe('?client_id=cli_sample');
+  });
+
+  it('removes the client of the query when the flow of the token has no client', async () => {
+    history.replaceState(null, '', `/link?locale=fr&client_id=cli_other&return_to=https%3A%2F%2Fother.example.com%2F#token=${TOKEN}`);
+    const preview = { address: 'a...@example.com', flow_type: 'sign_in', client_id: null, return_to: null };
+    const { el, expires } = await mountLink(linkClient({ preview: async () => preview, use: async () => Promise.reject(expiredError()) }), {
+      'client-id': 'cli_other',
+      'return-to': 'https://other.example.com/',
+    });
+    expect(location.search).toBe('?locale=fr');
+    expect(el.clientId).toBe('');
+    continueButton(el)!.click();
+    await vi.waitFor(() => expect(expires).toHaveLength(1));
+    expect(new URL(expires[0]!.url).search).toBe('?link_error=expired');
+  });
+
+  it('keeps the query and the attributes when the preview has no client member, for example from an earlier server', async () => {
+    history.replaceState(null, '', `/link?client_id=cli_query#token=${TOKEN}`);
+    const { el } = await mountLink(linkClient(), { 'client-id': 'cli_query' });
+    expect(location.search).toBe('?client_id=cli_query');
+    expect(location.hash).toBe('');
+    expect(el.clientId).toBe('cli_query');
+  });
+
+  it('after a reload without the token, goes to the sign-in page with the client and the return URL of the page', async () => {
+    history.replaceState(null, '', '/link?client_id=cli_sample&return_to=https%3A%2F%2Fapp.example.com%2Fback');
+    const client = linkClient();
+    const { el, expires } = await mountLink(client, { 'client-id': 'cli_sample', 'return-to': 'https://app.example.com/back', locale: 'fr' });
+    expect(client.previewLink).not.toHaveBeenCalled();
+    const url = new URL(expires[0]!.url);
+    expect(url.pathname).toBe('/sign-in');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      link_error: 'expired',
+      client_id: 'cli_sample',
+      return_to: 'https://app.example.com/back',
+      locale: 'fr',
+    });
+    expect(el.querySelector<HTMLAnchorElement>('.oathid-actions a')?.href).toBe(url.href);
+  });
+
+  it('gives the client of the preview to the sign-in page when the problem of a used token has no client', async () => {
+    const preview = { address: 'a...@example.com', flow_type: 'sign_in', client_id: 'cli_sample', return_to: null };
+    const { el, expires } = await mountLink(linkClient({ preview: async () => preview, use: async () => Promise.reject(expiredError()) }));
+    continueButton(el)!.click();
+    await vi.waitFor(() => expect(expires).toHaveLength(1));
+    expect(new URL(expires[0]!.url).search).toBe('?link_error=expired&client_id=cli_sample');
+  });
+
+  it('takes the client of the problem before the client of the page', async () => {
+    history.replaceState(null, '', `/link?client_id=cli_query#token=${TOKEN}`);
+    const problem = expiredError({ client_id: 'cli_sample', return_to: null });
+    const { expires } = await mountLink(linkClient({ preview: async () => Promise.reject(problem) }), { 'client-id': 'cli_query', 'return-to': 'https://old.example.com/' });
+    expect(new URL(expires[0]!.url).search).toBe('?link_error=expired&client_id=cli_sample');
+  });
+
+  it('gives no client to the sign-in page for an unknown token on a page without a client', async () => {
+    const { expires } = await mountLink(linkClient({ preview: async () => Promise.reject(expiredError()) }), { 'return-to': 'https://app.example.com/' });
+    expect(new URL(expires[0]!.url).search).toBe('?link_error=expired');
+  });
+
   it('takes the texts from the theme of the tenant', async () => {
     const client = linkClient();
     client.theme = vi.fn(async () => ({ texts: { 'info.link_confirm': 'Continue as {address}?', 'button.link_continue': 'Yes, continue' } })) as never;

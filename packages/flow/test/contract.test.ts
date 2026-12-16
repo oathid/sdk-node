@@ -105,6 +105,11 @@ export const preview3 = {
 /* Preview 3, part B: the magic link (POST /v1/links) and the members of its problem flow_expired. */
 export const preview3Links = {
   linkPreview: (v: FlowApi.LinkPreview): LinkPreview => v,
+  /* The preview has the client and the return URL of the flow of the token (oathid/oathid#217). */
+  linkPreviewClient: (v: FlowApi.LinkPreview): LinkPreview['client_id'] => v.client_id,
+  linkPreviewReturnTo: (v: FlowApi.LinkPreview): LinkPreview['return_to'] => v.return_to,
+  linkPreviewClientBack: (v: LinkPreview['client_id']): FlowApi.LinkPreview['client_id'] => v,
+  linkPreviewReturnToBack: (v: LinkPreview['return_to']): FlowApi.LinkPreview['return_to'] => v,
   linkResult: (v: FlowApi.LinkResult): LinkResult => v,
   linkRequest: (token: string, confirm?: boolean): FlowApi.LinkRequest => ({ token, ...(confirm ? { confirm } : {}) }),
   problemClient: (v: FlowApi.Problem): Problem['client_id'] => v.client_id,

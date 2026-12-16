@@ -42,7 +42,8 @@ export type ServerFeature =
   | 'module_config'
   | 'tenant_warnings'
   | 'account_linking'
-  | 'magic_link';
+  | 'magic_link'
+  | 'link_client';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -66,6 +67,7 @@ const TITLES: Record<ServerFeature, string> = {
   tenant_warnings: 'the warnings of a tenant (oathid/oathid#34, Preview 3)',
   account_linking: 'the link of a connection on the account page (oathid/oathid#39, Preview 3)',
   magic_link: 'the magic links, POST /v1/links (oathid/oathid#32, Preview 3)',
+  link_client: 'the client of the flow in the preview of a magic link (oathid/oathid#217, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
@@ -81,10 +83,14 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'tenant_warnings',
   'account_linking',
   'magic_link',
+  'link_client',
 ]);
 
-/* The features whose probe must have more than the server: a session, or a client (see requireAccountLinking, createThirdPartyClient). */
-type ProbedLater = 'consent' | 'account_linking';
+/*
+ * The features whose probe must have more than the server: a session, a client or the token
+ * of a magic link (see requireAccountLinking, createThirdPartyClient, linkClientSkip).
+ */
+type ProbedLater = 'consent' | 'account_linking' | 'link_client';
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -355,4 +361,17 @@ export async function requireAccountLinking(page: Page, connectionId: string): P
       ? null
       : `the step ${flow.step?.name ?? '(none)'} of the settings flow has no redirect node link_connection in the group connection for an enabled connection with a button`,
   );
+}
+
+/**
+ * The preview of a magic link (`POST /v1/links` without `confirm`) gives the client of the
+ * flow of the token (Preview 3). A token is necessary for the probe. Thus the magic link test
+ * gives the preview response of the link page, and the probe sends no request. Gives null if
+ * the server has the feature. Else it gives the skip text of the steps that use the feature:
+ * those steps skip, and the other steps of the test run.
+ */
+export function linkClientSkip(preview: unknown): string | null {
+  const client = (preview as { client_id?: unknown } | null)?.client_id;
+  if (typeof client === 'string' && client !== '') return null;
+  return `The server has no ${TITLES.link_client}: the preview gave ${JSON.stringify(client ?? null)} as client_id. The steps run when the server image of the stack has the feature.`;
 }

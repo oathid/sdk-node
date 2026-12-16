@@ -130,9 +130,10 @@ describe('FlowClient in browser mode', () => {
   });
 
   it('previews the token of a magic link without the confirmation, with the cookies and without a CSRF token', async () => {
-    const fetch = mockFetch(json({ address: 'a...@example.com', flow_type: 'sign_in' }));
+    const preview = { address: 'a...@example.com', flow_type: 'sign_in', client_id: 'cli_sample', return_to: null };
+    const fetch = mockFetch(json(preview));
     const client = new FlowClient({ baseUrl: 'http://localhost:8000', fetch });
-    expect(await client.previewLink('dG9rZW4')).toEqual({ address: 'a...@example.com', flow_type: 'sign_in' });
+    expect(await client.previewLink('dG9rZW4')).toEqual(preview);
     const [url, init] = fetch.mock.calls[0]!;
     expect(url).toBe('http://localhost:8000/v1/links');
     expect(init?.method).toBe('POST');
