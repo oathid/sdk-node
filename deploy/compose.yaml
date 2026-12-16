@@ -27,7 +27,7 @@ name: oathid
 # digest together. If a gate does not pass with the new release, only that pull
 # request stops. CI examines the image with .github/scripts/server-image.sh.
 x-oathid-image: &oathid-image
-  image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:0.34.0@sha256:082bcfaed38a2756b2100745732b7c510ce6e5612673262447c8db404016db19}
+  image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:0.35.0@sha256:acb603dfede13ec87dfd3e17f90295ec318ee4a451258e078a6d41a11b447656}
 
 x-oathid-env: &oathid-env
   OATHID_DATABASE_URL: postgres://oathid:oathid-dev-only@postgres:5432/oathid?sslmode=disable
@@ -61,7 +61,7 @@ x-oathid-env: &oathid-env
   # issuer on its own loopback address, or on the network of this stack. If this
   # variable does not have the address, oathid refuses the call. A server
   # without connections ignores the variable.
-  OATHID_UPSTREAM_ALLOWED_NETWORKS: 127.0.0.1/32,::1/128,172.30.57.0/24
+  OATHID_OUTBOUND_ALLOWED_NETWORKS: 127.0.0.1/32,::1/128,172.30.57.0/24
 
 services:
   postgres:
