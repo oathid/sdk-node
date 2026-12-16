@@ -189,6 +189,8 @@ interface UpstreamFlow {
 export interface UpstreamStart {
   /** Waits for the next authorize URL. */
   next(): Promise<string>;
+  /** Gives all the authorize URLs that the route got, also the URLs that next() gave. */
+  all(): string[];
 }
 
 /* The start URL of a connection: `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. */
@@ -208,6 +210,7 @@ const replacePage = (url: string) => `<!doctype html><html lang="en"><title>Redi
 export async function routeUpstreamStart(page: Page): Promise<UpstreamStart> {
   const issuer = new URL(env.issuer);
   const found: string[] = [];
+  const all: string[] = [];
   await page.route(
     (url) => url.origin === issuer.origin && START_PATH.test(url.pathname),
     async (route) => {
@@ -216,6 +219,7 @@ export async function routeUpstreamStart(page: Page): Promise<UpstreamStart> {
       const target = location ? new URL(location, route.request().url()).href : undefined;
       if (target?.startsWith(`${upstreamIssuer}/oauth2/authorize?`)) {
         found.push(target);
+        all.push(target);
         await route.fulfill({
           status: 200,
           contentType: 'text/html',
@@ -233,6 +237,7 @@ export async function routeUpstreamStart(page: Page): Promise<UpstreamStart> {
       await expect.poll(() => found.length, { message: 'the start URL of the connection sends the browser to the upstream tenant' }).toBeGreaterThan(0);
       return found.shift()!;
     },
+    all: () => [...all],
   };
 }
 
@@ -243,22 +248,52 @@ interface UpstreamFlow {
   result?: { redirect_to?: unknown } | null;
 }
 
+/*
+ * The values of a step of the upstream flow: the sign-in, or with `stepUp` the step-up, with
+ * an email code. Gives undefined for a different step.
+ */
+async function upstreamValues(step: string, email: string, inbox: Inbox, stepUp: boolean): Promise<Record<string, unknown> | undefined> {
+  switch (step) {
+    case 'identifier':
+      return stepUp ? undefined : { identifier: email, method: 'email_code' };
+    case 'step_up':
+      return stepUp ? { method: 'email_code' } : undefined;
+    case 'code':
+      return { code: await inbox.nextCode() };
+    case 'passkey_enroll':
+      return { action: 'skip' };
+    default:
+      return undefined;
+  }
+}
+
 /**
  * The part of the provider: the person signs in at the upstream tenant with an email code.
  * The test sends the authorize request that the start URL gave (see routeUpstreamStart).
  * The authorize endpoint gives the redirect to the UI path of the upstream tenant
- * (`{ui_url}/sign-in?flow=`). No UI serves that tenant, thus the test sends the steps to the
- * Flow API of the upstream tenant. The requests of page.request have the cookies of the browser. An example
- * is the flow cookie of the authorize response. At the end, the browser opens the
+ * (`{ui_url}/sign-in?flow=`). The start URL of a step-up sends `max_age=0`. If the browser
+ * has a session at the upstream tenant, the redirect then goes to its step_up flow
+ * (`{ui_url}/step-up?flow=`). Give `stepUp` for that redirect. The person then confirms with
+ * an email code. No UI serves that
+ * tenant, thus the test sends the steps to the Flow API of the upstream tenant. The requests
+ * of page.request have the cookies of the browser. An example is the flow cookie of the authorize response. At the end, the browser opens the
  * `redirect_to` of the result. The upstream tenant sends the browser to the callback URL of
  * the connection.
  */
-export async function signInAtUpstream(page: Page, start: UpstreamStart, email: string, inbox: Inbox): Promise<void> {
+export async function signInAtUpstream(
+  page: Page,
+  start: UpstreamStart,
+  email: string,
+  inbox: Inbox,
+  { stepUp = false }: { stepUp?: boolean } = {},
+): Promise<void> {
   const headers = { Accept: 'application/json', Origin: new URL(UPSTREAM_UI).origin };
   const authorize = await page.request.get(await start.next(), { headers: { Accept: 'text/html' }, maxRedirects: 0 });
   expect([302, 303], 'the status of the authorize endpoint of the upstream tenant').toContain(authorize.status());
   const ui = new URL(authorize.headers()['location'] ?? '', UPSTREAM_UI);
-  expect(`${ui.origin}${ui.pathname}`, 'the authorize endpoint sends the browser to the UI of the upstream tenant').toBe(`${UPSTREAM_UI}/sign-in`);
+  expect(`${ui.origin}${ui.pathname}`, 'the authorize endpoint sends the browser to the UI of the upstream tenant').toBe(
+    `${UPSTREAM_UI}/${stepUp ? 'step-up' : 'sign-in'}`,
+  );
   const flowId = ui.searchParams.get('flow');
   expect(flowId, 'the flow ID in the UI URL of the upstream tenant').toBeTruthy();
   const read = await page.request.get(`${upstreamIssuer}/v1/flows/${flowId}`, { headers });
@@ -266,15 +301,8 @@ export async function signInAtUpstream(page: Page, start: UpstreamStart, email: 
   let flow = (await read.json()) as UpstreamFlow;
   for (let i = 0; i < 6 && flow.state === 'active'; i++) {
     const step = flow.step?.name ?? '';
-    const values: Record<string, unknown> =
-      step === 'identifier'
-        ? { identifier: email, method: 'email_code' }
-        : step === 'code'
-          ? { code: await inbox.nextCode() }
-          : step === 'passkey_enroll'
-            ? { action: 'skip' }
-            : {};
-    if (!Object.keys(values).length) throw new Error(`The upstream flow has the step "${step}". The test does not know it.`);
+    const values = await upstreamValues(step, email, inbox, stepUp);
+    if (!values) throw new Error(`The upstream flow has the step "${step}". The test does not know it.`);
     const res = await page.request.post(`${upstreamIssuer}/v1/flows/${flowId}/submit`, {
       headers: { ...headers, 'X-OathID-CSRF': flow.csrf_token ?? '' },
       data: { step, values },
@@ -285,5 +313,7 @@ export async function signInAtUpstream(page: Page, start: UpstreamStart, email: 
   expect(flow.state, 'the state of the upstream flow').toBe('completed');
   const target = flow.result?.redirect_to;
   expect(typeof target, 'the redirect_to of the upstream result').toBe('string');
-  await page.goto(target as string);
+  // The callback sends the browser to a screen of the account app. A completed flow can open a
+  // different page immediately, thus the caller waits for the next page.
+  await page.goto(target as string, { waitUntil: 'commit' });
 }

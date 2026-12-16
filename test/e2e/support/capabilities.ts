@@ -44,6 +44,7 @@ export type ServerFeature =
   | 'account_linking'
   | 'magic_link'
   | 'link_client'
+  | 'step_up_connection'
   // The directory module of a tenant (oathid/sdk-node#107).
   | 'directory_module';
 
@@ -70,6 +71,7 @@ const TITLES: Record<ServerFeature, string> = {
   account_linking: 'the link of a connection on the account page (oathid/oathid#39, Preview 3)',
   magic_link: 'the magic links, POST /v1/links (oathid/oathid#32, Preview 3)',
   link_client: 'the client of the flow in the preview of a magic link (oathid/oathid#217, Preview 3)',
+  step_up_connection: 'the step-up through an OIDC connection (oathid/oathid#36, Preview 3)',
   directory_module: 'the directory module for LDAP and Active Directory (oathid/oathid#38, Preview 3)',
 };
 
@@ -87,14 +89,16 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'account_linking',
   'magic_link',
   'link_client',
+  'step_up_connection',
   'directory_module',
 ]);
 
 /*
  * The features whose probe must have more than the server: a session, a client or the token
- * of a magic link (see requireAccountLinking, createThirdPartyClient, linkClientSkip).
+ * of a magic link (see requireAccountLinking, requireStepUpConnection, createThirdPartyClient,
+ * linkClientSkip).
  */
-type ProbedLater = 'consent' | 'account_linking' | 'link_client';
+type ProbedLater = 'consent' | 'account_linking' | 'link_client' | 'step_up_connection';
 
 /** A probe gives null if the server has the feature, else the response that shows the missing feature. */
 type Probe = () => Promise<string | null>;
@@ -362,11 +366,7 @@ export async function createThirdPartyClient(options: { name: string; redirectUr
  * it does not change the flow cookie of the page.
  */
 export async function requireAccountLinking(page: Page, connectionId: string): Promise<void> {
-  const flowId = new URL(page.url()).searchParams.get('flow');
-  if (!flowId) throw new Error(`requireAccountLinking: the URL of the page has no flow: ${page.url()}`);
-  const res = await page.request.get(`${env.issuer}/v1/flows/${encodeURIComponent(flowId)}`, { headers: { Accept: 'application/json' } });
-  if (res.status() !== 200) throw new Error(`GET /v1/flows/{flow_id} of the account page: HTTP ${res.status()}`);
-  const flow = (await res.json()) as { step?: { name?: string; nodes?: Array<{ type?: string; name?: string; value?: string; group?: string }> } };
+  const flow = await pageFlow(page, 'requireAccountLinking');
   const node = (flow.step?.nodes ?? []).find((n) => n.type === 'redirect' && n.name === 'link_connection' && n.value === connectionId);
   apply(
     'account_linking',
@@ -387,4 +387,38 @@ export function linkClientSkip(preview: unknown): string | null {
   const client = (preview as { client_id?: unknown } | null)?.client_id;
   if (typeof client === 'string' && client !== '') return null;
   return `The server has no ${TITLES.link_client}: the preview gave ${JSON.stringify(client ?? null)} as client_id. The steps run when the server image of the stack has the feature.`;
+}
+
+interface PageFlow {
+  step?: { name?: string; nodes?: Array<{ type?: string; name?: string; value?: string; group?: string }> };
+}
+
+/* Reads the flow of the page (the query parameter flow) with the cookies of the browser. It does not start a flow. */
+async function pageFlow(page: Page, caller: string): Promise<PageFlow> {
+  const flowId = new URL(page.url()).searchParams.get('flow');
+  if (!flowId) throw new Error(`${caller}: the URL of the page has no flow: ${page.url()}`);
+  const res = await page.request.get(`${env.issuer}/v1/flows/${encodeURIComponent(flowId)}`, { headers: { Accept: 'application/json' } });
+  if (res.status() !== 200) throw new Error(`${caller}: GET /v1/flows/{flow_id} of the page: HTTP ${res.status()}`);
+  return (await res.json()) as PageFlow;
+}
+
+/**
+ * Makes sure that the step `step_up` offers the OIDC connection of the identity (Preview 3,
+ * server release 0.29.0). A session is necessary for the probe. Call it in a test when the
+ * page shows the step `step_up` of a person who signed in through the connection. The probe
+ * reads the flow of the page with the cookies of the browser. The step must have the
+ * redirect node `connection` of the connection in the group `connection`. Without the node,
+ * the test skips. The probe reads the flow only: it does not start a flow, and it does not
+ * change the flow cookie of the page.
+ */
+export async function requireStepUpConnection(page: Page, connectionId: string): Promise<void> {
+  const flow = await pageFlow(page, 'requireStepUpConnection');
+  const step = flow.step?.name ?? '(none)';
+  const node = (flow.step?.nodes ?? []).find((n) => n.type === 'redirect' && n.name === 'connection' && n.value === connectionId);
+  apply(
+    'step_up_connection',
+    step === 'step_up' && node?.group === 'connection'
+      ? null
+      : `the step ${step} of the flow of the page has no redirect node connection in the group connection for the OIDC connection of the identity`,
+  );
 }
