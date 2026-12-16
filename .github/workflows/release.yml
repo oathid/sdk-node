@@ -89,11 +89,9 @@ on:
   workflow_dispatch:
 
 # Each job sets its own permissions. Only the job "npm" asks for id-token:
-# write. In a call from ci.yml, this block can also limit the jobs. In run
-# 49717342974, this block did not have id-token: write, and the job "npm" got
-# no id-token. Thus this block has each permission that a job asks for. The
-# caller job in ci.yml must also give each of these permissions, also for a
-# job that skips.
+# write. In a call from ci.yml, this block can also limit the jobs. Thus this
+# block has each permission that a job asks for. The caller job in ci.yml must
+# also give each of these permissions, also for a job that skips.
 permissions:
   contents: write
   packages: write
