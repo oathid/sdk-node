@@ -338,9 +338,42 @@ paths:
           `private_key_jwt`: OathID deletes the secret. The previous secret stops
           immediately.
 
-        A request without a change of the method gives no `client_secret`. The audit
-        event `client.updated` records the change of the method and the action on the
-        secret, never the secret.
+        A client on `client_secret_basic` or `client_secret_post` can have no stored
+        secret. A change of the method in an earlier release can put a client in this
+        state. A request can send the member `token_endpoint_auth_method` with the
+        value `client_secret_basic` or `client_secret_post`. For such a client, that
+        request makes a new secret, also if the value is the current method. The
+        response contains the
+        `client_secret` one time only. A request without the member
+        `token_endpoint_auth_method` changes nothing about the secret and gives no
+        `client_secret`. To get a secret without a change of the method, use
+        `rotateClientSecret`.
+
+        The audit event `client.updated` records the change of the method and the
+        action on the secret, never the secret.
+
+        A change of `scopes` or of the grant `refresh_token` can change the scopes
+        that the client can get: `offline_access` is permitted only with the grant
+        `refresh_token`.
+        Such a change has these effects, in the same transaction:
+
+        - The active refresh tokens, the codes and the active consents of the client
+          lose each scope that the client loses or gets. This includes each code that
+          was used, because an exchange of such a code can be in progress. While the client does
+          not have a scope, no grant can hold it correctly. Thus a scope that the
+          client gets again does not come back through an earlier grant.
+        - A consent without scopes is revoked. For a client without the first-party
+          flag, the next authorization request with a scope that the consent lost
+          shows the consent step.
+        - If the client has the grant `refresh_token`, a removal of `offline_access`
+          revokes the refresh tokens of the client. The cause is
+          `refresh_token_grant_removed`. The codes stay, and they lose
+          `offline_access`.
+
+        The audit event `client.updated` records `tokens_scope_reduced`,
+        `codes_scope_reduced` (each changed code, pending or used),
+        `consents_reduced` (the consents that keep a scope) and `consents_revoked`,
+        each only if the count is more than 0.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -396,7 +429,12 @@ paths:
       operationId: rotateClientSecret
       x-oathid-roles: [owner, tenant_admin]
       summary: Rotate the secret of a confidential client
-      description: The response contains the new `client_secret` one time only. The previous secret stops at once. Only a client with `client_secret_basic` or `client_secret_post` has a secret. For a different client, the response is `409`.
+      description: |
+        The response contains the new `client_secret` one time only. The previous
+        secret stops immediately. Only a client with `client_secret_basic` or
+        `client_secret_post` has a secret. For a different client, the response is
+        `409`. A client on one of these methods without a stored secret gets its
+        secret with this operation.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
@@ -1729,7 +1767,29 @@ paths:
       operationId: listAuditEvents
       x-oathid-roles: [owner, tenant_admin, support_agent, auditor]
       summary: List audit events
-      description: The newest events come first.
+      description: |
+        The newest events come first.
+
+        The list also has the events of the API keys that can use each tenant. These
+        keys are the keys with `tenant_ids` = `["*"]` and the owner keys. An owner key
+        can use each tenant because of its role.
+
+        The events are `api_key.created` and `api_key.revoked`. These events are in
+        the record of the install (`GET /audit-events`) and have the same `id` there.
+        Thus a tenant that is newer than a key also shows the events of the key. The
+        `details` of these events have only the member `role`.
+
+        A key with a list of tenants shows only in the list of each tenant of its
+        list. Each of these tenants has a copy of the events of the key.
+
+        In the list of a tenant, each event `api_key.created` and `api_key.revoked`
+        has the `actor`, but no `ip_address` and no `trace_id`. This rule applies to
+        the events of all keys, also to the copies of the events of a key with a list
+        of tenants. The IP address and the trace ID of an operator of the install are
+        not data of the tenant. The list of the install without `tenant_id` shows
+        these values.
+
+        The filters and the cursor apply to all events of the list.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -1762,10 +1822,16 @@ paths:
       summary: List the audit events without a tenant
       description: |
         Only the role `owner` can use this endpoint. The list has the audit events that
-        have no tenant, for example `api_key.created` and `api_key.revoked`. The
-        parameter `tenant_id` selects the events of one tenant in their place. For a
-        deleted tenant, only the event `tenant.deleted` stays. The newest events come
-        first.
+        have no tenant, for example `api_key.created` and `api_key.revoked`. The newest
+        events come first.
+
+        The parameter `tenant_id` selects the events of one tenant in their place. For
+        a tenant that exists, that list is the same as the list of
+        `GET /tenants/{tenant_id}/audit-events`. It also has the events of the API
+        keys that can use each tenant. In that list, each event `api_key.created` and
+        `api_key.revoked` has no `ip_address` and no `trace_id`. The list without
+        `tenant_id` shows these values. For a deleted tenant, only the event
+        `tenant.deleted` stays.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -2571,6 +2637,14 @@ components:
           items:
             type: string
           default: [openid, profile, email, offline_access]
+          description: |
+            The scopes that the client can get. A removal or an addition of a scope
+            also removes it from the active refresh tokens, the codes and the consents
+            of the client. Thus a refresh after the removal gives tokens
+            without the scope, also when the client gets the scope again. An access
+            token keeps its scopes until it expires. If the client has the grant
+            `refresh_token`, a removal of `offline_access` revokes the refresh tokens
+            of the client.
         token_endpoint_auth_method:
           type: string
           enum: [none, client_secret_basic, client_secret_post, private_key_jwt]
@@ -2603,8 +2677,10 @@ components:
             authorization request of the client shows the consent step again. The
             tokens of the previous consent stay valid until the person accepts the new
             version. Then a token is valid only if the new consent contains its
-            scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
-            merge patch sets the default.
+            scopes. A refresh can ask for fewer scopes. A removal or an addition of a
+            scope of the client removes that scope from each consent for the client.
+            A consent without scopes is revoked. An empty value or `null` in a merge
+            patch sets the default.
           example: '2026-12'
         ios_app_ids:
           type: array

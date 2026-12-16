@@ -231,14 +231,19 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
       record(200);
       return fulfill(route, 200, answer);
     }
-    const credential = 'status' in served ? null : served;
+    // Without a credential, the app sends no other request. The mock refuses such a request.
+    if ('status' in served) {
+      record(500);
+      return fulfill(route, 500, problem(500, 'The mock has no credential for this request.', 'internal'));
+    }
+    const credential = served;
     // As on the server (release 0.33.1): an owner key and a key with ["*"] have all tenants. A key
     // of a different role has only the tenants of its list: an empty list gives no tenant.
-    const allTenants = credential !== null && (credential.role === 'owner' || credential.tenant_ids.includes('*'));
-    const hasTenant = (id: string) => credential === null || allTenants || credential.tenant_ids.includes(id);
+    const allTenants = credential.role === 'owner' || credential.tenant_ids.includes('*');
+    const hasTenant = (id: string) => allTenants || credential.tenant_ids.includes(id);
     const parts = path.split('/').filter(Boolean);
     const [, tenantId, collection, itemId, sub] = parts[0] === 'tenants' ? parts : [];
-    if (credential && operation) {
+    if (operation) {
       const tenantDenied = tenantId !== undefined && !hasTenant(tenantId);
       if (!operation.roles.includes(credential.role) || tenantDenied) {
         record(403);
@@ -252,7 +257,7 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
     };
     if (method !== 'GET') return send(405, problem(405, 'The method is not allowed.', 'method_not_allowed'));
     // The role support_agent gets a TenantSummary of each tenant.
-    const shape = (tenant: (typeof tenants)[number]) => (credential && SUMMARY_ROLES.includes(credential.role) ? summaryOf(tenant) : tenant);
+    const shape = (tenant: (typeof tenants)[number]) => (SUMMARY_ROLES.includes(credential.role) ? summaryOf(tenant) : tenant);
     if (path === '/tenants') return send(200, list(tenants.filter((t) => hasTenant(t.id)).map(shape)));
     if (path === '/api-keys') return send(200, list(apiKeys));
     const tenant = tenants.find((t) => t.id === tenantId);

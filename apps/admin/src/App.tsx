@@ -208,22 +208,19 @@ export function App() {
     navigate({ name: 'tenants' });
   }
 
-  const layout = (
-    <Layout route={route} signedIn={apiKey !== null && ready} onSignOut={() => signOut(t('app.signedOut'))}>
-      {route.name === 'sign-in' ? (
-        <SignInPage message={message} onSignedIn={signedIn} />
-      ) : principal.state.status !== 'ok' ? (
-        <PrincipalStatusPage state={principal.state} onRetry={retry} onSignOut={() => signOut(t('app.signedOut'))} />
-      ) : (
-        <Page key={href} route={route} />
-      )}
-    </Layout>
-  );
   // The pages, the navigation and the header use the permissions of the principal. The app
   // shows them only after it knows the principal. The sign-in and status pages do not use them.
-  return principal.state.status === 'ok' ? (
-    <PermissionsProvider principal={principal.state.principal}>{layout}</PermissionsProvider>
-  ) : (
-    layout
+  return (
+    <PermissionsProvider principal={principal.state.status === 'ok' ? principal.state.principal : undefined}>
+      <Layout route={route} signedIn={apiKey !== null && ready} onSignOut={() => signOut(t('app.signedOut'))}>
+        {route.name === 'sign-in' ? (
+          <SignInPage message={message} onSignedIn={signedIn} />
+        ) : principal.state.status !== 'ok' ? (
+          <PrincipalStatusPage state={principal.state} onRetry={retry} onSignOut={() => signOut(t('app.signedOut'))} />
+        ) : (
+          <Page key={href} route={route} />
+        )}
+      </Layout>
+    </PermissionsProvider>
   );
 }

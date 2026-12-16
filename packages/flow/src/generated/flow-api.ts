@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 91bb0d8af28c0f67b5f17006cd94a7b0aef2f4b2)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 50254b83c33651f24736054f17227e0cde11d336)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
