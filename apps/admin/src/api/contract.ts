@@ -34,6 +34,8 @@ import type {
 } from './types';
 // Connections and identity imports (oathid/sdk-node#15).
 import type { Connection, ConnectionCreate, ConnectionWrite, IdentityImport } from './types';
+// Module configuration and tenant secrets (oathid/sdk-node#79).
+import type { Module, TenantPatch, TenantSecret, TenantSecretWrite } from './types';
 
 /*
  * Contract checks. The type checker does these checks (`yarn typecheck`).
@@ -79,6 +81,11 @@ export const fromServer = {
   connectionList: (v: AdminApi.ConnectionList): ListResponse<Connection> => v,
   identityImport: (v: AdminApi.IdentityImport): IdentityImport => v,
   identityImportList: (v: AdminApi.IdentityImportList): ListResponse<IdentityImport> => v,
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  module: (v: AdminApi.Module): Module => v,
+  moduleList: (v: AdminApi.ModuleList): ListResponse<Module> => v,
+  tenantSecret: (v: AdminApi.TenantSecret): TenantSecret => v,
+  tenantSecretList: (v: AdminApi.TenantSecretList): ListResponse<TenantSecret> => v,
 };
 
 export const toServer = {
@@ -98,4 +105,8 @@ export const toServer = {
   // Merge Patch: the result of the patch is a ConnectionWrite. The import body is NDJSON text.
   connectionCreate: (v: ConnectionCreate): AdminApi.ConnectionCreate => v,
   connectionWrite: (v: ConnectionWrite): AdminApi.ConnectionUpdate => v,
+  // Module configuration and tenant secrets (oathid/sdk-node#79). The modules page sends a
+  // JSON Merge Patch of the tenant with the members modules and module_config of the settings.
+  tenantPatch: (v: TenantPatch): AdminApi.TenantUpdate => v,
+  tenantSecretWrite: (v: TenantSecretWrite): AdminApi.TenantSecretWrite => v,
 };

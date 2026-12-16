@@ -6,6 +6,7 @@ import { DataTable, type Column } from '../components/DataTable';
 import { flowTypeLabel, methodLabel } from '../flow-definitions';
 import { formatBoolean } from '../format';
 import { RouteLink } from '../components/Permitted';
+import { TenantWarnings } from '../components/TenantWarnings';
 import { t } from '../i18n';
 
 interface Row {
@@ -48,6 +49,8 @@ export function FlowDefinitionsPage({ tenantId }: { tenantId: string }) {
     <>
       <PageHeading>{t('flowDefinitions.title')}</PageHeading>
       <p className="lead">{t('flowDefinitions.lead')}</p>
+      {/* The warnings of the tenant (oathid/sdk-node#79). */}
+      <TenantWarnings tenantId={tenantId} />
       {state.status === 'loading' && <Loading>{t('flowDefinitions.loading')}</Loading>}
       {state.status === 'error' && <ErrorAlert error={state.error} heading={t('flowDefinitions.error')} />}
       {state.status === 'ok' && (

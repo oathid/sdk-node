@@ -10,6 +10,22 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-16
+
+### Added
+
+- The admin app has a modules page for each tenant. The page shows the module of each slot
+  of the interface catalog. It makes a form for the configuration of the module from its
+  JSON Schema. A field for a secret is a select of the names of the tenant secrets. The save
+  is a JSON Merge Patch of the tenant with `If-Match`.
+- The admin app has a secrets page for each tenant. The page lists the names and the times
+  of the secrets, sets a value, and deletes a secret after a confirmation. A value field
+  writes only, and the page never shows a value.
+- The flow definitions page offers the methods `password`, `sms_code` and `magic_link` for
+  the `sign_in` and `registration` flows, and the member `profile_step`.
+- The tenant page and the flow definitions pages show the warnings of the tenant, for example
+  a password method without a list of breached passwords.
+
 ## [0.19.0] - 2026-12-15
 
 ### Added
@@ -336,7 +352,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/oathid/sdk-node/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/oathid/sdk-node/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/oathid/sdk-node/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/oathid/sdk-node/compare/v0.16.0...v0.17.0
