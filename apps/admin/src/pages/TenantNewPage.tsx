@@ -1,4 +1,5 @@
 import { api } from '../api/client';
+import { isHost } from '../hosts';
 import type { Tenant, TenantCreate } from '../api/types';
 import { Data, PageHeading, Properties, usePageTitle } from '../components/common';
 import { FormError } from '../components/FormError';
@@ -9,7 +10,6 @@ import { t } from '../i18n';
 
 // The pattern of TenantCreate.slug in the Admin API document.
 const SLUG = /^[a-z0-9][a-z0-9-]{1,62}$/;
-const HOST = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
 
 interface Values {
   slug: string;
@@ -37,7 +37,7 @@ function validate(v: Values): Partial<Record<keyof Values, string>> {
   if (!slug) errors.slug = t('tenantNew.error.slugMissing');
   else if (!SLUG.test(slug)) errors.slug = t('tenantNew.error.slugInvalid');
   if (!v.name.trim()) errors.name = t('tenantNew.error.nameMissing');
-  if (domain && !HOST.test(domain)) errors.domain = t('tenantNew.error.domainInvalid');
+  if (domain && !isHost(domain)) errors.domain = t('tenantNew.error.domainInvalid');
   if (issuer && !isHttpUrl(issuer)) errors.issuer = t('tenantNew.error.urlInvalid');
   else if (!issuer && !domain) errors.issuer = t('tenantNew.error.issuerMissing');
   if (uiUrl && !isHttpUrl(uiUrl)) errors.ui_url = t('tenantNew.error.urlInvalid');
