@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Tagged } from '../api/client';
 import { useTaggedResource, type TaggedResource } from '../api/hooks';
-import type { FlowDefinition, FlowDefinitionUpdate, FlowMethod, FlowType } from '../api/types';
+import type { FlowDefinition, FlowDefinitionUpdate, FlowMethod, FlowType, ProfileStep } from '../api/types';
 import { ErrorAlert, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { SaveActions } from '../components/editing';
 import { Permitted } from '../components/Permitted';
@@ -11,8 +11,9 @@ import { useEditForm, type EditForm } from '../components/useEditForm';
 import { flowTypeLabel, methodLabel, methodList, moveMethod, toggleMethod } from '../flow-definitions';
 import { unknownFields } from '../format';
 import { t } from '../i18n';
+import { TenantWarnings } from '../components/TenantWarnings';
 
-const KNOWN = ['type', 'enabled', 'methods', 'registration_enabled', 'passkey_enrollment', 'schema_id', 'updated_at'] as const;
+const KNOWN = ['type', 'enabled', 'methods', 'registration_enabled', 'passkey_enrollment', 'schema_id', 'profile_step', 'updated_at'] as const;
 
 export interface FlowValues {
   enabled: boolean;
@@ -21,16 +22,21 @@ export interface FlowValues {
   registration_enabled: boolean;
   passkey_enrollment: '' | 'offer' | 'skip';
   schema_id: string;
+  /** The profile step of the `sign_in` and `registration` flows. Empty: the default of the server. */
+  profile_step: '' | ProfileStep;
 }
 
-const FIELDS = ['enabled', 'methods', 'registration_enabled', 'passkey_enrollment', 'schema_id'] as const;
+const FIELDS = ['enabled', 'methods', 'registration_enabled', 'passkey_enrollment', 'schema_id', 'profile_step'] as const;
 const POINTERS: Record<string, (typeof FIELDS)[number]> = {
   enabled: 'enabled',
   methods: 'methods',
   registration_enabled: 'registration_enabled',
   passkey_enrollment: 'passkey_enrollment',
   schema_id: 'schema_id',
+  profile_step: 'profile_step',
 };
+
+const isProfileStep = (value: unknown): value is ProfileStep => value === 'missing_traits' || value === 'registration';
 
 export function toValues(definition: FlowDefinition): FlowValues {
   return {
@@ -39,6 +45,7 @@ export function toValues(definition: FlowDefinition): FlowValues {
     registration_enabled: definition.registration_enabled === true,
     passkey_enrollment: definition.passkey_enrollment === 'offer' || definition.passkey_enrollment === 'skip' ? definition.passkey_enrollment : '',
     schema_id: definition.schema_id ?? '',
+    profile_step: isProfileStep(definition.profile_step) ? definition.profile_step : '',
   };
 }
 
@@ -63,6 +70,8 @@ export function flowDefinitionRequest(values: FlowValues, base: FlowDefinition):
   else delete body.passkey_enrollment;
   if (values.schema_id.trim()) body.schema_id = values.schema_id.trim();
   else delete body.schema_id;
+  if (values.profile_step) body.profile_step = values.profile_step;
+  else delete body.profile_step;
   return body;
 }
 
@@ -218,6 +227,19 @@ function FlowDefinitionEditor({
             autoComplete="off"
             spellCheck={false}
           />
+          <SelectField
+            id="profile_step"
+            label={t('flowDefinition.profileStep')}
+            value={form.values.profile_step}
+            onChange={(value) => form.set('profile_step')(isProfileStep(value) ? value : '')}
+            options={[
+              { value: '', label: t('flowDefinition.profileStep.unset') },
+              { value: 'missing_traits', label: t('flowDefinition.profileStep.missing_traits') },
+              { value: 'registration', label: t('flowDefinition.profileStep.registration') },
+            ]}
+            hint={t('flowDefinition.profileStepHint')}
+            error={form.errors.profile_step}
+          />
         </>
       )}
       <SaveActions form={form} label={t('edit.save')} />
@@ -238,6 +260,8 @@ export function FlowDefinitionPage({ tenantId, flowType }: { tenantId: string; f
       {state.status === 'error' && <ErrorAlert error={state.error} heading={t('flowDefinition.error')} />}
       {state.status === 'ok' && definition && (
         <>
+          {/* The warnings of the tenant (oathid/sdk-node#79). A save of the definition can change them. */}
+          <TenantWarnings tenantId={tenantId} refresh={state.data.etag ?? definition.updated_at} />
           <Properties
             items={[
               [t('col.flowType'), <code key="type">{flowType}</code>],

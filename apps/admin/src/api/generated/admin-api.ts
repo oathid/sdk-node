@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit e5087283593bc7c042bf3fa90669647d5fcf7cab)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 0980c8cc6f5ba41ba237810c6542594a43f91e5d)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -126,7 +126,7 @@ export type TenantSettings = {
    *   pointer gives the location in the configuration.
    * - `not_found`: the binary has no module of the slot.
    */
-  module_config?: Record<string, Record<string, unknown>>;
+  module_config?: Record<string, Record<string, unknown> | null>;
 };
 
 /** The hooks of the tenant. `api/openapi/hooks.yaml` gives the request and response bodies. */
@@ -742,7 +742,9 @@ export type IdentitySchemaCreate = {
   name: string;
   /**
    * A JSON Schema (draft 2020-12) for the traits. A string property with
-   * `"x-oathid": {"identifier": "email"}` is an identifier. The keyword
+   * `"x-oathid": {"identifier": "email"}` is an email identifier. A string
+   * property with `"x-oathid": {"identifier": "phone"}` is a phone identifier:
+   * OathID keeps the phone number in the E.164 format. The keyword
    * `required` of the schema marks the necessary traits. The step `profile` of
    * the Flow API shows an input for each necessary trait that the identity does
    * not have.
@@ -757,7 +759,9 @@ export type IdentitySchema = {
   name: string;
   /**
    * A JSON Schema (draft 2020-12) for the traits. A string property with
-   * `"x-oathid": {"identifier": "email"}` is an identifier. The keyword
+   * `"x-oathid": {"identifier": "email"}` is an email identifier. A string
+   * property with `"x-oathid": {"identifier": "phone"}` is a phone identifier:
+   * OathID keeps the phone number in the E.164 format. The keyword
    * `required` of the schema marks the necessary traits. The step `profile` of
    * the Flow API shows an input for each necessary trait that the identity does
    * not have.

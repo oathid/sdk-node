@@ -170,6 +170,17 @@ function MainNav({ route }: { route: Route }) {
                 {t('nav.identityImports')}
               </NavLink>
             </li>
+            {/* Module configuration and tenant secrets (oathid/sdk-node#79). */}
+            <li>
+              <NavLink target={{ name: 'modules', tenantId }} current={route} section={[]}>
+                {t('nav.modules')}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink target={{ name: 'secrets', tenantId }} current={route} section={[]}>
+                {t('nav.secrets')}
+              </NavLink>
+            </li>
           </ul>
         </>
       )}

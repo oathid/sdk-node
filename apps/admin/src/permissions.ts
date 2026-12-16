@@ -47,6 +47,10 @@ export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly Operati
   'identity-imports': ['listIdentityImports'],
   'identity-import-new': ['startIdentityImport'],
   'identity-import': ['getIdentityImport'],
+  // Module configuration and tenant secrets (oathid/sdk-node#79). The modules page reads the
+  // tenant and the module catalog. It reads the secret names only if the role can list them.
+  modules: ['getTenant', 'listModules'],
+  secrets: ['listSecrets'],
 };
 
 /** The pages of a tenant, in the sequence of preference for the first page of the tenant. */

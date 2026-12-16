@@ -36,6 +36,11 @@ export type ServerFeature =
   | 'password'
   | 'sms_code'
   | 'identity_import'
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  | 'admin_modules'
+  | 'tenant_secrets'
+  | 'module_config'
+  | 'tenant_warnings'
   | 'account_linking';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
@@ -54,6 +59,10 @@ const TITLES: Record<ServerFeature, string> = {
   password: 'the passwords (oathid/oathid#34, Preview 3)',
   sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
   identity_import: 'the identity import (oathid/oathid#42, Preview 3)',
+  admin_modules: 'the module catalog, GET /admin/v1/modules (oathid/oathid#30, Preview 3)',
+  tenant_secrets: 'the tenant secrets (oathid/oathid#30, Preview 3)',
+  module_config: 'the module configuration of a tenant (oathid/oathid#194, Preview 3)',
+  tenant_warnings: 'the warnings of a tenant (oathid/oathid#34, Preview 3)',
   account_linking: 'the link of a connection on the account page (oathid/oathid#39, Preview 3)',
 };
 
@@ -64,6 +73,10 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'password',
   'sms_code',
   'identity_import',
+  'admin_modules',
+  'tenant_secrets',
+  'module_config',
+  'tenant_warnings',
   'account_linking',
 ]);
 
@@ -180,7 +193,42 @@ const PROBES: Record<Exclude<ServerFeature, ProbedLater>, Probe> = {
       ? null
       : `GET /admin/v1/tenants/{tenant_id}/identity-imports gave HTTP ${res.status}, not 200 with a list`;
   },
+  // The Admin API lists the modules of the binary (Preview 3). An earlier server has no route: 404.
+  admin_modules: () => listProbe('/modules'),
+  // The Admin API lists the secrets of a tenant (Preview 3). An earlier server has no route: 404.
+  async tenant_secrets() {
+    return listProbe(`/tenants/${await devTenantId()}/secrets?limit=1`);
+  },
+  // The read of a tenant gives `settings.module_config` (Preview 3). An earlier server does not give the member.
+  async module_config() {
+    const res = await admin<{ settings?: { module_config?: unknown } }>(`/tenants/${await devTenantId()}`);
+    const config = res.body?.settings?.module_config;
+    return res.status === 200 && typeof config === 'object' && config !== null && !Array.isArray(config)
+      ? null
+      : `GET /admin/v1/tenants/{tenant_id} gave HTTP ${res.status} without the object settings.module_config`;
+  },
+  // The read of one tenant gives the list warnings (Preview 3). An earlier server does not give the member.
+  async tenant_warnings() {
+    const res = await admin<{ warnings?: unknown }>(`/tenants/${await devTenantId()}`);
+    return res.status === 200 && Array.isArray(res.body?.warnings)
+      ? null
+      : `GET /admin/v1/tenants/{tenant_id} gave HTTP ${res.status} without the list warnings`;
+  },
 };
+
+/** A server with a list of the Admin API gives 200 with the member data. An earlier server gives 404, and the body can be a text that is not JSON. */
+async function listProbe(path: string): Promise<string | null> {
+  let res: Awaited<ReturnType<typeof admin<{ data?: unknown }>>>;
+  try {
+    res = await admin<{ data?: unknown }>(path);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return `GET /admin/v1${path.replace(/\?.*$/, '')} gave a body that is not JSON (${error.message}), not 200 with a list`;
+  }
+  return res.status === 200 && Array.isArray(res.body?.data)
+    ? null
+    : `GET /admin/v1${path.replace(/\?.*$/, '')} gave HTTP ${res.status}, not 200 with a list`;
+}
 
 /**
  * A server with a flow method accepts it in the `methods` of a flow definition. The probe
