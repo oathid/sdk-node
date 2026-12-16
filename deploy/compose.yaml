@@ -3,7 +3,7 @@
 # admin-ui) and the sample app from this repository. It is for CI and a local computer only. It uses public
 # development secrets. Do not use it in production.
 #
-# The server image is private: docker login ghcr.io first. To use a
+# The server image is public, thus a docker login is not necessary. To use a
 # different server image, set OATHID_SERVER_IMAGE.
 #
 # Start:  docker compose -f deploy/compose.yaml up --build --wait

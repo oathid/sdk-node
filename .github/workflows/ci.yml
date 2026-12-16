@@ -3,8 +3,8 @@
 # pinned commit SHA. After all jobs pass on a push to main, the release job
 # makes the next version (record 0018).
 #
-# The e2e jobs pull the private server image ghcr.io/oathid/oathid. The
-# owner must give this repository read access to that package.
+# The e2e jobs pull the server image ghcr.io/oathid/oathid. The image is
+# public.
 #
 # The job "changes" classifies the change. If each changed file is a Markdown
 # file (*.md) or a file in docs/, the jobs build, ui-tests, e2e and load skip,

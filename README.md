@@ -5,7 +5,9 @@ components and the first-party UIs. The server is in the repository `oathid/oath
 
 OathID uses the Apache License 2.0.
 
-Status: release 1 (0.1.0 developer preview) is in progress. The repository is private.
+Status: developer preview (0.x). Do not use a 0.x release in production. The repository,
+the packages and the UI images are public. The
+[releases](https://github.com/oathid/sdk-node/releases) give the current version.
 
 ## Workspace
 
