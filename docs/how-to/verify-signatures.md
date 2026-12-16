@@ -12,11 +12,21 @@ Each release of `oathid/sdk-node` has cosign signatures for these items:
 - The file `checksums.txt`. This file has the SHA-256 checksum of each package file
   (`.tgz`) of the release.
 
-The signatures use a key. They are not in the public transparency log (Rekor). Thus you
-can examine them without access to the internet. The commands on this page are for
-cosign v2.6.6.
+The signatures use a key. Cosign also writes each signature to Rekor, the public
+transparency log of Sigstore. A log entry is a public record of a signature: it has
+the signature, the public key and the SHA-256 digest of the signed item. Thus a
+signature from a stolen private key also shows in the log.
 
-Release 0.5.0 and the releases before it have no signatures.
+- With access to the internet, examine each signature with the public key and with
+  its log entry.
+- At a site without access to the internet, examine each signature with the public key
+  only (`--insecure-ignore-tlog=true`).
+
+The commands on this page are for cosign v2.6.6.
+
+Release 0.5.0 and the releases before it have no signatures. A release with log
+entries has the file `checksums.txt.bundle`. The earlier releases have no log entries:
+examine them with `--insecure-ignore-tlog=true`.
 
 ## Release files
 
@@ -25,6 +35,7 @@ Release 0.5.0 and the releases before it have no signatures.
 | `oathid-*.tgz` | The package files |
 | `checksums.txt` | The SHA-256 checksum of each package file |
 | `checksums.txt.sig` | The signature of `checksums.txt` |
+| `checksums.txt.bundle` | The signature of `checksums.txt` and the proof of its log entry in Rekor |
 | `cosign.pub` | The public key |
 
 Cosign keeps the signature of an image in the repository of the image, with the tag
@@ -45,9 +56,10 @@ cmp cosign.pub /path/to/trusted/cosign.pub
 If the two files are not the same, do not use the release. Tell the maintainers about
 the problem. [SECURITY.md](../../SECURITY.md) gives the procedure.
 
-Cosign shows the warning below. Without access to the internet, cosign also shows a
-warning about the TUF repository. These warnings are normal, because the signatures are
-not in the transparency log.
+With `--insecure-ignore-tlog=true`, cosign shows the warning below. Without access to
+the internet, cosign also shows a warning about the TUF repository. These warnings are
+normal at a site without access to the internet. Examine the log entries before, on a
+computer with access to the internet.
 
 ```text
 WARNING: Skipping tlog verification is an insecure practice that lacks transparency and auditability verification for the signature.
@@ -63,14 +75,23 @@ WARNING: Skipping tlog verification is an insecure practice that lacks transpare
    cd oathid-sdk-0.6.0
    ```
 
-2. Examine the signature of `checksums.txt`:
+2. Examine the signature of `checksums.txt` with its log entry:
+
+   ```bash
+   cosign verify-blob --key cosign.pub --bundle checksums.txt.bundle checksums.txt
+   ```
+
+   The command writes `Verified OK`. Cosign examines the signature with the public key
+   of the project, and the log entry with the public key of Rekor. Cosign gets the
+   public key of Rekor from the Sigstore TUF repository.
+
+   Without access to the internet, or for a release without `checksums.txt.bundle`,
+   examine the signature with the public key only:
 
    ```bash
    cosign verify-blob --key cosign.pub --insecure-ignore-tlog=true \
      --signature checksums.txt.sig checksums.txt
    ```
-
-   The command writes `Verified OK`.
 
 3. Examine the checksums of the package files:
 
@@ -92,16 +113,33 @@ If a command shows an error, do not use the package files.
 
    The command writes `sha256:<hex>`.
 
-2. Examine the signature of the image:
+2. Examine the signature of the image and its log entry:
 
    ```bash
-   cosign verify --key cosign.pub --insecure-ignore-tlog=true \
-     ghcr.io/oathid/account-ui@sha256:<hex>
+   cosign verify --key cosign.pub ghcr.io/oathid/account-ui@sha256:<hex> > account-ui.json
    ```
 
-   The command writes `The signatures were verified against the specified public key`.
+   The command writes these lines:
 
-3. Do steps 1 and 2 again for `ghcr.io/oathid/admin-ui`.
+   ```text
+     - The cosign claims were validated
+     - Existence of the claims in the transparency log was verified offline
+     - The signatures were verified against the specified public key
+   ```
+
+   For a release without log entries, add `--insecure-ignore-tlog=true`.
+
+3. Optional: read the log entry in Rekor. Get the log index:
+
+   ```bash
+   jq '.[0].optional.Bundle.Payload.logIndex' account-ui.json
+   ```
+
+   For `checksums.txt`, use `jq .rekorBundle.Payload.logIndex checksums.txt.bundle`.
+   Open `https://search.sigstore.dev/?logIndex=<index>` in a browser. The entry has the
+   public key of the project and the SHA-256 digest of the signed item.
+
+4. Do steps 1 to 3 again for `ghcr.io/oathid/admin-ui`.
 
 For an image on Docker Hub, use `docker.io/oathid/account-ui` and
 `docker.io/oathid/admin-ui` in place of the `ghcr.io` names. The digest is the same.
@@ -112,8 +150,10 @@ you examined.
 
 ## Examine an image in an air gap
 
-Copy the image and its signature to the site without access to the internet. Then
-examine the signature at that site.
+First, examine the image and its log entry on a computer with access to the internet
+(see "Examine an image with access to the registry"). Then copy the image and its
+signature to the site without access to the internet. At that site, examine the
+signature with the public key only.
 
 Use the digest of the image index. The two procedures below copy only the signature of
 the image index, not the signatures of the platform images.
@@ -219,3 +259,5 @@ the image and the signature tag. The tool must keep the digests.
 | `no signatures found` | The registry does not have the signature tag of this digest. | Copy the signature tag. Use the digest of the image index. |
 | `invalid signature when validating ASN.1 encoded signature` | The file or the image changed, or the public key is not correct. | Do not use the release. Compare `cosign.pub` with your copy. |
 | The release has no file `checksums.txt.sig`. | The release has no signatures. | Do not use the release where signatures are necessary. |
+| `signature not found in transparency log` | The signature has no entry in Rekor. The earlier releases have no log entries. | For an earlier release, add `--insecure-ignore-tlog=true`. For a release with log entries, do not use the release, and tell the maintainers. |
+| `getting Rekor public keys` | Cosign cannot get the public key of Rekor from the Sigstore TUF repository. | Examine the log entries on a computer with access to the internet. |

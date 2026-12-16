@@ -100,8 +100,11 @@ Thus also set the variable in `admin-ui` when a load balancer is in front of it.
 The release workflow signs the two images with cosign and a key, by digest, for all
 platforms, on `ghcr.io` and on Docker Hub. The GitHub release also has `checksums.txt` with the SHA-256 checksums of the
 package files, its signature `checksums.txt.sig`, and the public key `cosign.pub`. The
-reference copy of the public key is `deploy/cosign.pub`. The signatures are not in the
-public transparency log. Thus you can examine them without access to the internet. Read
+reference copy of the public key is `deploy/cosign.pub`. Cosign also writes each
+signature to Rekor, the public transparency log of Sigstore. `checksums.txt.bundle` has
+the proof of the log entry of `checksums.txt`. With access to the internet, examine the
+signatures with the key and with their log entries. At a site without access to the
+internet, examine them with the key only. Read
 [Examine the signatures of a release](docs/how-to/verify-signatures.md).
 
 ## Requirements
@@ -256,8 +259,30 @@ The job `npm` of the release workflow publishes the `.tgz` files of the GitHub r
 to npmjs.com with npm trusted publishing (OIDC). The workflow has no npm token. The job
 runs only if the repository variable `NPM_PUBLISH` is `true`. The trusted publisher of
 each package is the workflow `ci.yml` of `oathid/sdk-node`, with the environment
-`release`. A release that starts with `workflow_dispatch` cannot publish to npmjs.com.
-Then publish the `.tgz` files of the release with `npm publish`.
+`release`. A release that starts with `workflow_dispatch` of `release.yml` cannot publish
+to npmjs.com.
+
+If the job `npm` of a release fails, use "Re-run failed jobs" of the CI run. A re-run
+uses the workflow files of the commit of the first run. If the cause is an error in a
+workflow file, merge the correction to `main`. Then publish the existing GitHub release
+with the manual npm path of `ci.yml`:
+
+```bash
+gh workflow run ci.yml --repo oathid/sdk-node --ref main -f npm_release=vX.Y.Z
+```
+
+The manual npm path runs only the job `npm`. It makes no tag, no build, no images and no
+GitHub release. The job stops with an error in these conditions:
+
+- The ref is not `main`.
+- The input does not have the format `vX.Y.Z`.
+- The repository variable `NPM_PUBLISH` is not `true`.
+- The GitHub release does not exist, or it is a draft.
+
+The job does not publish a version that npmjs.com has. If npmjs.com has a higher `latest`
+version of a package, the job publishes that package with the dist-tag `backport`. Thus
+`latest` does not move back. The provenance of a manual run names the commit of the
+manual run on `main`, not the commit of the release tag.
 
 ## Versions
 

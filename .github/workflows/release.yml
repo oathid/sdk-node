@@ -4,7 +4,8 @@
 #      (.github/scripts/next-release.ts). No releasable commit: no release.
 #      Then it selects the signing mode (see "Signatures" below). An
 #      incorrect key stops the release before the tag.
-#   2. Moves the unreleased entries of CHANGELOG.md to the new version, commits
+#   2. Moves the fragments of changelog.d/ to the new version in CHANGELOG.md
+#      and deletes them (record 0026). Commits
 #      "docs(changelog): release x.y.z", tags that commit and pushes the commit
 #      and the tag vX.Y.Z in one atomic push. The push uses SSH with the deploy
 #      key of the secret RELEASE_DEPLOY_KEY of the environment "release", because
@@ -25,8 +26,8 @@
 #      network). Signs each image by digest: the index and the image of each
 #      platform.
 #   5. Makes the GitHub release with the notes, the .tgz files, checksums.txt
-#      and, if the release is signed, checksums.txt.sig and cosign.pub. A 0.x
-#      release is a prerelease.
+#      and, if the release is signed, checksums.txt.sig, checksums.txt.bundle
+#      and cosign.pub. A 0.x release is a prerelease.
 #   6. Publishes the three .tgz files to GitHub Packages
 #      (https://npm.pkg.github.com). Each package has its own package page. The
 #      field "repository" of each package links the page to oathid/sdk-node.
@@ -35,6 +36,8 @@
 #   7. The job "npm" publishes the three .tgz files of the GitHub release to
 #      npmjs.com with npm trusted publishing and provenance, only if the
 #      repository variable NPM_PUBLISH is "true". Read the comment of that job.
+#      The manual npm path runs only this job, for an existing GitHub release:
+#        gh workflow run ci.yml --ref main -f npm_release=vX.Y.Z
 #   8. The job "docker-hub" copies the two images to Docker Hub
 #      (docker.io/oathid), with the same digests and tags, and signs them.
 #      Only if the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist. Read
@@ -42,27 +45,33 @@
 #   The jobs "npm" and "docker-hub" start after the job "release". If one of
 #   them fails, the GitHub release, the images on ghcr.io and the packages on
 #   GitHub Packages exist. Use "Re-run failed jobs" of the CI run. The two jobs
-#   do not do again the work that is done.
+#   do not do again the work that is done. A re-run uses the workflow files of
+#   the commit of the first run. Thus a correction of a workflow file does not
+#   apply to a re-run. If the job "npm" failed because of an error in a
+#   workflow file, merge the correction, then use the manual npm path (step 7).
+#   On the manual npm path (input npm_release), the jobs "release" and
+#   "docker-hub" skip.
 # The only commit of a release on main is the changelog commit (record 0022).
 # The tag is the version: no other file in the repository has it.
 #
-# Signatures (record 0012, issue #4). Cosign v2.6.6 (Apache-2.0) signs with a
+# Signatures (record 0034, issue #4). Cosign v2.6.6 (Apache-2.0) signs with a
 # key, as the release of oathid/oathid does. The workflow does not use
-# keyless signatures.
-# --tlog-upload=false keeps the signatures out of the public transparency log.
-# Thus a site without access to the internet can examine them
-# (docs/how-to/verify-signatures.md). The signing mode:
+# keyless signatures. Cosign also writes each signature to the public
+# transparency log Rekor. The log entry is a public record of each signature.
+# A site without access to the internet examines the signatures with the
+# public key only (docs/how-to/verify-signatures.md). The signing mode:
 #   - The secrets COSIGN_PRIVATE_KEY and COSIGN_PASSWORD exist: the release is
 #     signed. If deploy/cosign.pub exists, it must be the public key of
-#     COSIGN_PRIVATE_KEY. If not, the release stops.
+#     COSIGN_PRIVATE_KEY. If not, the release stops. Rekor must also be
+#     available before the tag.
 #   - The secrets do not exist and deploy/cosign.pub does not exist: the
 #     release is not signed, and the run gives a warning.
 #   - The secrets do not exist, but deploy/cosign.pub exists: the release
 #     stops. A public key in the repository tells the users that each
 #     release is signed.
 # The signatures of the images and of checksums.txt occur after the tag. If
-# one of these steps stops with an error, the tag exists, but the GitHub
-# release does not.
+# one of these steps stops with an error, for example after a Rekor outage,
+# the tag exists, but the GitHub release does not.
 # A new run does not release the tag again. Do the remaining steps by hand
 # with the commands of the steps below and the private key.
 
@@ -70,14 +79,31 @@ name: Release
 
 on:
   workflow_call:
+    inputs:
+      # The manual npm path of CI (ci.yml). Empty: a normal release.
+      npm_release:
+        description: "Publish only this existing GitHub release to npmjs.com (format vX.Y.Z). Empty: a normal release."
+        type: string
+        required: false
+        default: ""
   workflow_dispatch:
 
+# Each job sets its own permissions. Only the job "npm" asks for id-token:
+# write. In a call from ci.yml, this block can also limit the jobs. In run
+# 49717342974, this block did not have id-token: write, and the job "npm" got
+# no id-token. Thus this block has each permission that a job asks for. The
+# caller job in ci.yml must also give each of these permissions, also for a
+# job that skips.
 permissions:
   contents: write
   packages: write
+  id-token: write
 
+# The manual npm path has its own group. In one group, a newer pending run
+# cancels an older pending run. Thus a release of a push to main cannot
+# cancel a pending manual run.
 concurrency:
-  group: release
+  group: ${{ inputs.npm_release && 'release-npm' || 'release' }}
   cancel-in-progress: false
 
 env:
@@ -87,10 +113,17 @@ env:
 jobs:
   release:
     name: Tag, build and publish
+    # The job skips on the manual npm path.
+    if: ${{ !inputs.npm_release }}
     runs-on: ubuntu-24.04
     # The environment "release" holds RELEASE_DEPLOY_KEY and the cosign secrets.
     # Only the branch main can use it.
     environment: release
+    # The push of the tag uses the deploy key. GITHUB_TOKEN makes the GitHub
+    # release, and pushes the images and the packages to GitHub.
+    permissions:
+      contents: write
+      packages: write
     # For the jobs "npm" and "docker-hub".
     outputs:
       release: ${{ steps.push.outputs.release }}
@@ -191,6 +224,17 @@ jobs:
             echo "::notice::deploy/cosign.pub does not exist. The release gets the public key of the secret COSIGN_PRIVATE_KEY."
             cp "$RUNNER_TEMP/cosign.pub" "$RUNNER_TEMP/assets/cosign.pub"
           fi
+          # Cosign writes each signature to the transparency log Rekor. If
+          # Rekor is not available after the tag, the signatures stop the
+          # release. This check stops the release before the tag instead.
+          # The checks of the signatures get the public key of Rekor from the
+          # Sigstore TUF repository, thus it must also be available.
+          for url in https://rekor.sigstore.dev/api/v1/log https://tuf-repo-cdn.sigstore.dev/timestamp.json; do
+            if ! curl -fsS --retry 3 --max-time 30 -o /dev/null "$url"; then
+              echo "::error::$url is not available. The release stops before the tag. Start the release again later."
+              exit 1
+            fi
+          done
           echo "enabled=true" >> "$GITHUB_OUTPUT"
       # With auto-merge, a burst of merges starts several runs on main. Only the run of
       # the newest commit releases. An older run sees that main moved, writes
@@ -325,12 +369,24 @@ jobs:
           (cd "$RUNNER_TEMP/packages" && sha256sum -- *.tgz) > "$RUNNER_TEMP/assets/checksums.txt"
           cat "$RUNNER_TEMP/assets/checksums.txt"
           if [ "$SIGN" = true ]; then
-            # With a key and no transparency log, cosign writes no certificate,
-            # and its bundle holds only the signature. Thus the release gets
-            # the .sig file only.
-            cosign sign-blob --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --yes \
+            # Cosign writes the signature to Rekor. The bundle has the
+            # signature and the proof of its log entry. A key signature has no
+            # certificate. The check examines the signature with the public
+            # key of the release and with its log entry.
+            cosign sign-blob --key env://COSIGN_PRIVATE_KEY --yes \
               --output-signature "$RUNNER_TEMP/assets/checksums.txt.sig" \
+              --bundle "$RUNNER_TEMP/assets/checksums.txt.bundle" \
               "$RUNNER_TEMP/assets/checksums.txt"
+            cosign verify-blob --key "$RUNNER_TEMP/assets/cosign.pub" \
+              --bundle "$RUNNER_TEMP/assets/checksums.txt.bundle" \
+              "$RUNNER_TEMP/assets/checksums.txt"
+            # The air-gap procedure uses the .sig file: it must have the
+            # signature of the bundle.
+            if [ "$(cat "$RUNNER_TEMP/assets/checksums.txt.sig")" != "$(jq -r .base64Signature "$RUNNER_TEMP/assets/checksums.txt.bundle")" ]; then
+              echo "::error::checksums.txt.sig does not have the signature of checksums.txt.bundle."
+              exit 1
+            fi
+            echo "Rekor log index of checksums.txt: $(jq -r .rekorBundle.Payload.logIndex "$RUNNER_TEMP/assets/checksums.txt.bundle")"
           fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.push.outputs.release == 'true'
@@ -397,7 +453,8 @@ jobs:
         run: |
           # Sign by digest, never by tag. --recursive also signs the image of
           # each platform in the index. Cosign pushes each signature to the
-          # tag sha256-<digest>.sig of the same image repository.
+          # tag sha256-<digest>.sig of the same image repository, and writes
+          # it to the transparency log Rekor (record 0034).
           # The two images are signed at the same time. The step fails if
           # one signature fails.
           # First examine the two digests, thus no signature starts before an
@@ -415,7 +472,7 @@ jobs:
           for ref in $refs; do
             image=${ref%%@*}
             digest=${ref#*@}
-            cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
+            cosign sign --key env://COSIGN_PRIVATE_KEY --recursive --yes \
               "ghcr.io/oathid/$image@$digest" > "$RUNNER_TEMP/sign-$image.log" 2>&1 &
             pids="$pids $!:$image@$digest"
           done
@@ -433,7 +490,15 @@ jobs:
               failed=1
             fi
           done
-          exit "$failed"
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          # Examine each image index with the public key of the release and
+          # with its Rekor entry.
+          for ref in $refs; do
+            out=$(cosign verify --key "$RUNNER_TEMP/assets/cosign.pub" "ghcr.io/oathid/$ref")
+            echo "Verified ghcr.io/oathid/$ref (Rekor log index: $(printf '%s\n' "$out" | jq -r '[.[].optional.Bundle.Payload.logIndex | tostring] | join(" ")'))"
+          done
       - name: Make the GitHub release
         if: steps.push.outputs.release == 'true'
         env:
@@ -443,7 +508,7 @@ jobs:
           prerelease=""
           case "$VERSION" in v0.*) prerelease="--prerelease" ;; esac
           # assets/ has checksums.txt, and for a signed release also
-          # checksums.txt.sig and cosign.pub.
+          # checksums.txt.sig, checksums.txt.bundle and cosign.pub.
           # shellcheck disable=SC2086 # $prerelease is empty or one flag.
           gh release create "$VERSION" $prerelease \
             --title "OathID SDK for Node.js $VERSION" \
@@ -475,7 +540,10 @@ jobs:
   # Publishes the three .tgz files of the GitHub release to npmjs.com. The job
   # uses npm trusted publishing (https://docs.npmjs.com/trusted-publishers): npm
   # gets a short-lived token for each package with the OIDC token of this job.
-  # The workflow has no npm token. Only this job has id-token: write.
+  # The workflow has no npm token. Only this job has id-token: write. The
+  # caller job in ci.yml and the top-level permissions of this workflow must
+  # also have id-token: write. If not, the job gets no OIDC token, and its
+  # first step stops with an error.
   # The job runs only if the repository variable NPM_PUBLISH is "true". Set it
   # only after each package exists on npmjs.com with a trusted publisher:
   #   Organization: oathid, Repository: sdk-node, Workflow filename: ci.yml,
@@ -483,22 +551,98 @@ jobs:
   # The workflow filename is ci.yml, because CI calls this workflow
   # (workflow_call), and npm examines the name of the calling workflow. Thus a
   # run of this workflow with workflow_dispatch cannot publish to npmjs.com.
-  # Then publish the .tgz files of the release with npm publish.
-  # npm makes a provenance attestation for each package. The tag is latest, or
-  # next for a version with a hyphen, as on GitHub Packages. The job does not
-  # publish a version that npmjs.com has. Thus "Re-run failed jobs" publishes
-  # only the remaining packages.
+  # The job has two paths:
+  #   - The normal path: after the job "release" makes a release, the job
+  #     publishes that version.
+  #   - The manual npm path: a manual run of ci.yml on main with the input
+  #     npm_release=vX.Y.Z. The jobs "release" and "docker-hub" skip, and this
+  #     job publishes the existing GitHub release vX.Y.Z:
+  #       gh workflow run ci.yml --ref main -f npm_release=vX.Y.Z
+  #     Use it if the job "npm" of a release failed, and a re-run cannot help.
+  #     The job stops with an error in these conditions: the ref is not main,
+  #     the input does not have the format vX.Y.Z, NPM_PUBLISH is not "true",
+  #     or the GitHub release does not exist or is a draft.
+  #     The provenance of a manual run names the commit of the manual run on
+  #     main, not the commit of the release tag.
+  # npm makes a provenance attestation for each package. The dist-tag is
+  # latest, or next for a version with a hyphen, as on GitHub Packages. The
+  # dist-tag latest never moves back: if npmjs.com has a higher latest version
+  # of a package, the job publishes that package with the dist-tag backport.
+  # The jobs "npm" of the two paths share the concurrency group npm-publish.
+  # Thus two jobs cannot read the same latest version at the same time. Each
+  # workflow-level group starts one run at a time. Thus the group npm-publish
+  # has a maximum of two jobs: one job that runs and one job that waits. Thus
+  # no job is cancelled.
+  # The job does not publish a version that npmjs.com has. Thus "Re-run failed
+  # jobs" and the manual npm path publish only the remaining packages.
   npm:
     name: Publish to npmjs.com
     needs: release
-    if: needs.release.outputs.release == 'true' && vars.NPM_PUBLISH == 'true'
+    # !cancelled(): on the manual npm path, the job "release" skips. Without
+    # !cancelled(), a job whose need skips also skips. On the normal path, the
+    # job "release" must end with success and make a release.
+    if: >-
+      ${{ !cancelled() && (inputs.npm_release ||
+      (needs.release.result == 'success' && needs.release.outputs.release == 'true' && vars.NPM_PUBLISH == 'true')) }}
     runs-on: ubuntu-24.04
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
     # The trusted publisher of each package names this environment.
     environment: release
     permissions:
       contents: read
       id-token: write
     steps:
+      # Without id-token: write, GitHub gives the job no OIDC token, and npm
+      # stops with ENEEDAUTH. The step does not print the variable.
+      - name: Make sure that the job can get an OIDC token
+        run: |
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::error::The job has no id-token permission (ACTIONS_ID_TOKEN_REQUEST_URL is empty). npm trusted publishing cannot work. The job, the top-level permissions of release.yml and the caller job in ci.yml must have id-token: write."
+            exit 1
+          fi
+      # The normal path: the version of the job "release". The manual npm path:
+      # the input npm_release, after the guards.
+      - name: Version to publish
+        id: version
+        env:
+          INPUT: ${{ inputs.npm_release }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          RELEASE_NUMBER: ${{ needs.release.outputs.number }}
+          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$INPUT" ]; then
+            echo "version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
+            echo "number=$RELEASE_NUMBER" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::The manual npm path runs only on refs/heads/main, not on $GITHUB_REF. Start it with --ref main."
+            exit 1
+          fi
+          # bash =~ examines all of the text, not each line.
+          re='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          if [[ ! "$INPUT" =~ $re ]]; then
+            echo "::error::The input npm_release does not have the format vX.Y.Z (for example v0.25.0)."
+            exit 1
+          fi
+          if [ "$NPM_PUBLISH" != true ]; then
+            echo "::error::The repository variable NPM_PUBLISH is not \"true\". Set it only after each package has its trusted publisher on npmjs.com (read the comment of the job npm)."
+            exit 1
+          fi
+          if ! draft=$(gh release view "$INPUT" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
+            echo "::error::The GitHub release $INPUT does not exist. The manual npm path publishes only an existing GitHub release."
+            exit 1
+          fi
+          if [ "$draft" != false ]; then
+            echo "::error::The GitHub release $INPUT is a draft. The manual npm path publishes only a published GitHub release."
+            exit 1
+          fi
+          echo "Manual npm path: publish the GitHub release $INPUT."
+          echo "version=$INPUT" >> "$GITHUB_OUTPUT"
+          echo "number=${INPUT#v}" >> "$GITHUB_OUTPUT"
       # Only .nvmrc is necessary.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -512,7 +656,7 @@ jobs:
       - name: Download and examine the package files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.release.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           dir="$RUNNER_TEMP/npm"
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
@@ -521,8 +665,8 @@ jobs:
           sha256sum --strict -c checksums.txt
       - name: Publish to npmjs.com
         env:
-          VERSION: ${{ needs.release.outputs.version }}
-          NUMBER: ${{ needs.release.outputs.number }}
+          VERSION: ${{ steps.version.outputs.version }}
+          NUMBER: ${{ steps.version.outputs.number }}
           REGISTRY: https://registry.npmjs.org
         run: |
           # npm 11.5.1 is the first version with trusted publishing.
@@ -532,8 +676,6 @@ jobs:
             echo "::error::npm $npm_version cannot use trusted publishing. npm $min or a newer version is necessary."
             exit 1
           fi
-          tag=latest
-          case "$VERSION" in *-*) tag=next ;; esac
           published=""
           for pkg in $PACKAGES; do
             file="$RUNNER_TEMP/npm/$(echo "$pkg" | tr -d '@' | tr '/' '-')-$NUMBER.tgz"
@@ -547,6 +689,25 @@ jobs:
             if [ "$existing" = "$NUMBER" ]; then
               echo "::notice::npmjs.com has $pkg@$NUMBER. The job does not publish it again."
               continue
+            fi
+            # The dist-tag latest never moves back. Only a package that does not
+            # exist on npmjs.com (E404) has no latest version. Each other error
+            # of npm view stops the job.
+            tag=latest
+            case "$VERSION" in *-*) tag=next ;; esac
+            if [ "$tag" = latest ]; then
+              if ! current=$(npm view "$pkg" dist-tags.latest --registry "$REGISTRY" --prefer-online 2> "$RUNNER_TEMP/npm-view.err"); then
+                if ! grep -q E404 "$RUNNER_TEMP/npm-view.err"; then
+                  cat "$RUNNER_TEMP/npm-view.err" >&2
+                  echo "::error::npm cannot read the dist-tag latest of $pkg on npmjs.com. The job does not publish, thus latest cannot move back."
+                  exit 1
+                fi
+                current=""
+              fi
+              if [ -n "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$NUMBER" | sort -V | tail -n 1)" = "$current" ]; then
+                tag=backport
+                echo "::notice::The latest version of $pkg on npmjs.com is $current, which is higher than $NUMBER. The job publishes $pkg@$NUMBER with the dist-tag backport, thus latest does not move back."
+              fi
             fi
             if ! npm publish "$file" --registry "$REGISTRY" --access public --tag "$tag" --provenance; then
               echo "::error::npm cannot publish $pkg@$NUMBER to npmjs.com. Make sure that the package exists on npmjs.com and has the trusted publisher oathid/sdk-node, ci.yml, environment release (read the comment of this job)."
@@ -585,10 +746,11 @@ jobs:
   # The job copies the tag latest only if ghcr.io/oathid/<image>:latest has the
   # digest of this release. Thus a run of an earlier release does not move
   # latest back.
+  # The job skips on the manual npm path.
   docker-hub:
     name: Copy the UI images to Docker Hub
     needs: release
-    if: needs.release.outputs.release == 'true'
+    if: ${{ !inputs.npm_release && needs.release.outputs.release == 'true' }}
     runs-on: ubuntu-24.04
     # It holds the Docker Hub secrets and the cosign secrets.
     environment: release
@@ -704,11 +866,13 @@ jobs:
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/key" \
             --pattern cosign.pub
           # Sign by digest, never by tag. Cosign pushes each signature to the
-          # tag sha256-<hex>.sig of the same Docker Hub repository.
+          # tag sha256-<hex>.sig of the same Docker Hub repository, and writes
+          # it to the transparency log Rekor (record 0034). The check examines
+          # the signature with the key and with its Rekor entry.
           for ref in $IMAGES; do
-            "$bin/cosign" sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
+            "$bin/cosign" sign --key env://COSIGN_PRIVATE_KEY --recursive --yes \
               "docker.io/oathid/$ref"
-            "$bin/cosign" verify --key "$RUNNER_TEMP/key/cosign.pub" --insecure-ignore-tlog=true \
+            "$bin/cosign" verify --key "$RUNNER_TEMP/key/cosign.pub" \
               "docker.io/oathid/$ref" > /dev/null
             echo "Signed and verified docker.io/oathid/$ref"
           done

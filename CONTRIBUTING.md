@@ -166,26 +166,28 @@ for the people who use OathID, not as a copy of the commit messages.
   [`changelog.d/README.md`](changelog.d/README.md).
 - The `pre-push` hook and CI run `scripts/release/changelog.sh check`. The check stops
   the push or the build if a fragment is missing or incorrect, or if a change edits a
-  released section of `CHANGELOG.md`. The check examines the result of the merge of the
-  change into `main`.
-- Transition: until 2026-12-31, the check also accepts an entry in the section
-  `## [Unreleased]` of `CHANGELOG.md` in place of a fragment. After that date, only
-  fragments are permitted (issue #51).
+  released section of `CHANGELOG.md`. It also stops them if the section
+  `## [Unreleased]` of `CHANGELOG.md` has an entry. The check examines the result of the
+  merge of the change into `main`.
 
-The release workflow moves the fragments and the unreleased entries to the new version,
-deletes the fragments, commits
-`docs(changelog): release x.y.z`, and tags that commit. It pushes the commit and the tag
-together. Then the workflow does these steps:
+The release workflow moves the fragments to the new version, deletes the fragments,
+commits `docs(changelog): release x.y.z`, and tags that commit. It pushes the commit and
+the tag together. Then the workflow does these steps:
 
 1. It packs the npm packages, and writes `checksums.txt` with their SHA-256 checksums.
 2. It pushes the images `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`.
 3. It signs the images and `checksums.txt` with cosign, if the secrets
    `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` exist.
 4. It makes the GitHub release with the section of the version, the package files and
-   `checksums.txt`. A signed release also has `checksums.txt.sig` and `cosign.pub`.
+   `checksums.txt`. A signed release also has `checksums.txt.sig`,
+   `checksums.txt.bundle` and `cosign.pub`. Cosign writes each signature to the
+   transparency log Rekor.
 5. It publishes the packages to GitHub Packages.
 6. It publishes the packages to npmjs.com with npm trusted publishing, if the repository
-   variable `NPM_PUBLISH` is `true`.
+   variable `NPM_PUBLISH` is `true`. To publish an existing GitHub release to npmjs.com
+   again, use the manual npm path:
+   `gh workflow run ci.yml --ref main -f npm_release=vX.Y.Z`. Read "Publish to
+   npmjs.com" in [`README.md`](README.md#publish-to-npmjscom).
 7. It copies the images to `docker.io/oathid` and signs them, if the secrets
    `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` exist in the environment `release`.
 
@@ -193,7 +195,8 @@ If `deploy/cosign.pub` exists, the workflow must sign each release with its key.
 the two secrets, or with a different key, the release stops before the tag.
 
 A 0.x release is a prerelease on GitHub. On npmjs.com and on GitHub Packages, a
-release gets the tag `latest` (a version with a hyphen gets `next`). Do not commit version changes yourself: the tag is the
+release gets the tag `latest` (a version with a hyphen gets `next`). On npmjs.com,
+`latest` does not move back: a version lower than `latest` gets the tag `backport`. Do not commit version changes yourself: the tag is the
 version.
 
 ## Documentation and prose
