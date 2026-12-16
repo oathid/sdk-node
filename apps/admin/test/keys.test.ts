@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SigningKey } from '../src/api/types';
 import {
-  hasAllTenants,
   parseSchemaJson,
   revokeButtonId,
   roleLabel,
@@ -9,7 +8,10 @@ import {
   SCHEMA_TEMPLATE,
   schemaTraits,
   sortSigningKeys,
+  tenantErrorField,
+  tenantErrorTexts,
   toApiKeyRequest,
+  type ApiKeyValues,
 } from '../src/keys';
 import { parseHash, routeHref, type Route } from '../src/router';
 
@@ -115,26 +117,35 @@ describe('sortSigningKeys', () => {
 });
 
 describe('the API key form', () => {
-  it('sends the tenants only for selected tenants and a role that is not owner', () => {
+  it('sends ["*"] for all tenants and the selected tenants for selected tenants, for a role that is not owner', () => {
     expect(toApiKeyRequest({ name: ' Support ', role: 'support_agent', access: 'selected', tenant_ids: ['ten_1', 'ten_2'] })).toEqual({
       name: 'Support',
       role: 'support_agent',
       tenant_ids: ['ten_1', 'ten_2'],
     });
-    expect(toApiKeyRequest({ name: 'Audit', role: 'auditor', access: 'all', tenant_ids: ['ten_1'] })).toEqual({
-      name: 'Audit',
-      role: 'auditor',
-    });
-    expect(toApiKeyRequest({ name: 'Root', role: 'owner', access: 'selected', tenant_ids: ['ten_1'] })).toEqual({
-      name: 'Root',
-      role: 'owner',
-    });
+    for (const role of ['tenant_admin', 'support_agent', 'auditor'] as const) {
+      expect(toApiKeyRequest({ name: 'All', role, access: 'all', tenant_ids: ['ten_1'] }), role).toEqual({ name: 'All', role, tenant_ids: ['*'] });
+    }
   });
 
-  it('shows all tenants for an owner key and for a key without tenants', () => {
-    expect(hasAllTenants({ role: 'owner', tenant_ids: ['ten_1'] })).toBe(true);
-    expect(hasAllTenants({ role: 'auditor', tenant_ids: [] })).toBe(true);
-    expect(hasAllTenants({ role: 'auditor', tenant_ids: ['ten_1'] })).toBe(false);
+  it('sends no tenants for an owner key', () => {
+    expect(toApiKeyRequest({ name: 'Root', role: 'owner', access: 'selected', tenant_ids: ['ten_1'] })).toEqual({ name: 'Root', role: 'owner' });
+    expect(toApiKeyRequest({ name: 'Root', role: 'owner', access: 'all', tenant_ids: [] })).toEqual({ name: 'Root', role: 'owner' });
+  });
+
+  it('puts an error of the API on tenant_ids on a field that the form shows', () => {
+    const values = (role: ApiKeyValues['role'], access: ApiKeyValues['access']): ApiKeyValues => ({ name: 'Key', role, access, tenant_ids: [] });
+    expect(tenantErrorField(values('auditor', 'selected'))).toBe('tenant_ids');
+    expect(tenantErrorField(values('auditor', 'all'))).toBe('access');
+    expect(tenantErrorField(values('owner', 'selected'))).toBe('role');
+    expect(tenantErrorField(values('owner', 'all'))).toBe('role');
+  });
+
+  it('has a text for the codes required and not_permitted of the API on tenant_ids', () => {
+    expect(tenantErrorTexts()).toEqual({
+      required: 'Select one or more tenants, or select all tenants.',
+      not_permitted: 'All tenants cannot be together with a tenant ID. Select all tenants, or select one or more tenants.',
+    });
   });
 
   it('has a label for each role, and shows an unknown role as data', () => {

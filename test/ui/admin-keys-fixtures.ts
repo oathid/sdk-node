@@ -101,6 +101,16 @@ export const apiKeys = [
     revoked_at: null as string | null,
   },
   {
+    id: 'key_01JADMINS',
+    name: 'Tenant admins',
+    role: 'tenant_admin',
+    // The value of the contract for all tenants (oathid/sdk-node#120). The list shows "All tenants", not "*".
+    tenant_ids: ['*'],
+    created_at: '2026-11-10T09:00:00Z',
+    last_used_at: null,
+    revoked_at: null as string | null,
+  },
+  {
     id: 'key_01JSUPPORT',
     name: 'Support desk',
     role: 'support_agent',
@@ -113,6 +123,7 @@ export const apiKeys = [
     id: 'key_01JAUDIT',
     name: 'Old auditor',
     role: 'auditor',
+    // A key that is not an owner key, with an empty list, has no tenant.
     tenant_ids: [] as string[],
     created_at: '2026-10-01T09:00:00Z',
     last_used_at: '2026-10-20T09:00:00Z',
@@ -168,6 +179,21 @@ function rotate(keys: SigningKeyFixture[]): SigningKeyFixture[] {
 }
 
 /**
+ * The check of tenant_ids of POST /api-keys (admin.yaml, ApiKeyCreate, server release 0.33.1).
+ * A key of a role that is not owner must have at least one tenant ID, or ["*"] for all tenants.
+ * "*" must be the only item. An owner key must have no tenant.
+ */
+function apiKeyTenantsError(body: Record<string, unknown> | undefined): { pointer: string; code: string; detail: string } | null {
+  const ids = Array.isArray(body?.tenant_ids) ? (body.tenant_ids as unknown[]) : [];
+  if (body?.role === 'owner') {
+    return ids.length > 0 ? { pointer: '/tenant_ids', code: 'not_permitted', detail: 'an owner key has access to all tenants: the list must be empty' } : null;
+  }
+  if (ids.length === 0) return { pointer: '/tenant_ids', code: 'required', detail: 'give at least one tenant, or ["*"] for all tenants' };
+  if (ids.length > 1 && ids.includes('*')) return { pointer: '/tenant_ids', code: 'not_permitted', detail: '"*" gives all tenants: it must be the only item' };
+  return null;
+}
+
+/**
  * Mock the Admin API for the key pages. Return the list of requests that the app sent.
  * The first override with the method and the path of a request answers each such request.
  */
@@ -197,6 +223,8 @@ export async function mockKeysApi(page: Page, overrides: Override[] = []): Promi
     if (parts[0] === 'api-keys') {
       if (method === 'GET' && parts.length === 1) return fulfill(route, 200, { data: keyList, next_cursor: null });
       if (method === 'POST' && parts.length === 1) {
+        const refused = apiKeyTenantsError(body);
+        if (refused) return fulfill(route, 400, problem(400, 'The request is not valid.', 'validation_failed', { errors: [refused] }));
         const created = {
           id: 'key_01JNEW',
           name: String(body?.name ?? ''),

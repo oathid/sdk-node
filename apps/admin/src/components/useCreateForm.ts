@@ -12,6 +12,8 @@ interface CreateFormOptions<V, R> {
   submit: (values: V, idempotencyKey: string) => Promise<R>;
   /** Map a problem code without pointers, for example "identifier_taken", to a field and a text. */
   problemFields?: Record<string, { field: keyof V & string; text: string }>;
+  /** The text of a field error code of the API, by field id and code, in place of the general text of the code. */
+  fieldTexts?: Partial<Record<keyof V & string, Partial<Record<string, string>>>>;
 }
 
 export interface CreateForm<V, R> {
@@ -28,7 +30,7 @@ export interface CreateForm<V, R> {
 
 /** The state of a create form: values, errors, the submit and the result. */
 export function useCreateForm<V, R>(options: CreateFormOptions<V, R>): CreateForm<V, R> {
-  const { initial, fields, validate, pointers, submit, problemFields } = options;
+  const { initial, fields, validate, pointers, submit, problemFields, fieldTexts } = options;
   const [values, setValues] = useState<V>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof V & string, string>>>({});
   const [apiError, setApiError] = useState<AdminApiError | null>(null);
@@ -73,7 +75,7 @@ export function useCreateForm<V, R>(options: CreateFormOptions<V, R>): CreateFor
       (err: unknown) => {
         setBusy(false);
         const error = toApiError(err);
-        const { fields: mapped, unmatched: rest } = mapProblem(error, pointersOf(values), problemFields);
+        const { fields: mapped, unmatched: rest } = mapProblem(error, pointersOf(values), problemFields, fieldTexts);
         setErrors(mapped);
         setUnmatched(rest);
         setApiError(error);

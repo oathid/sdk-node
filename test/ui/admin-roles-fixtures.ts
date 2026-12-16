@@ -26,8 +26,11 @@ export interface Principal {
   tenant_ids: string[];
 }
 
-/** The credential of GET /me for a role. */
-export function principal(role: string, tenantIds: string[] = []): Principal {
+/**
+ * The credential of GET /me for a role. Without a list, an owner key has an empty list. A key of
+ * a different role has ["*"]: access to all tenants (oathid/sdk-node#120).
+ */
+export function principal(role: string, tenantIds: string[] = role === 'owner' ? [] : ['*']): Principal {
   return { type: 'api_key', id: `key_01J${role.toUpperCase().replace(/_/g, '')}`, name: `${role.replace(/_/g, ' ')} desk`, role, tenant_ids: tenantIds };
 }
 
@@ -199,8 +202,8 @@ export function summaryOf(tenant: (typeof tenants)[number]) {
  * Mock the Admin API for a credential. The mock gives the responses of GET /me in sequence,
  * and keeps the last response. The mock refuses each operation that the role cannot do with 403,
  * and each tenant that the key does not have with 403. The server gives 404 for such a tenant:
- * the 403 lets refused() find each request to it. As on the server (oathid/sdk-node#114), the
- * list of the tenants has only the tenants of the key. The role support_agent gets a TenantSummary.
+ * the 403 lets refused() find each request to it. As on the server (oathid/sdk-node#114, #120),
+ * the list of the tenants has only the tenants of the key. The role support_agent gets a TenantSummary.
  */
 export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promise<Recorded[]> {
   const answers = Array.isArray(me) ? [...me] : [me];
@@ -230,10 +233,14 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
       return fulfill(route, 200, answer);
     }
     const credential = 'status' in served ? null : served;
+    // As on the server (release 0.33.1): an owner key and a key with ["*"] have all tenants. A key
+    // of a different role has only the tenants of its list: an empty list gives no tenant.
+    const allTenants = credential !== null && (credential.role === 'owner' || credential.tenant_ids.includes('*'));
+    const hasTenant = (id: string) => credential === null || allTenants || credential.tenant_ids.includes(id);
     const parts = path.split('/').filter(Boolean);
     const [, tenantId, collection, itemId, sub] = parts[0] === 'tenants' ? parts : [];
     if (credential && operation) {
-      const tenantDenied = tenantId !== undefined && credential.tenant_ids.length > 0 && !credential.tenant_ids.includes(tenantId);
+      const tenantDenied = tenantId !== undefined && !hasTenant(tenantId);
       if (!operation.roles.includes(credential.role) || tenantDenied) {
         record(403);
         return fulfill(route, 403, problem(403, 'The role of the API key cannot do this operation.', 'forbidden'));
@@ -247,10 +254,7 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
     if (method !== 'GET') return send(405, problem(405, 'The method is not allowed.', 'method_not_allowed'));
     // The role support_agent gets a TenantSummary of each tenant.
     const shape = (tenant: (typeof tenants)[number]) => (credential && SUMMARY_ROLES.includes(credential.role) ? summaryOf(tenant) : tenant);
-    if (path === '/tenants') {
-      const assigned = credential?.tenant_ids ?? [];
-      return send(200, list((assigned.length > 0 ? tenants.filter((t) => assigned.includes(t.id)) : tenants).map(shape)));
-    }
+    if (path === '/tenants') return send(200, list(tenants.filter((t) => hasTenant(t.id)).map(shape)));
     if (path === '/api-keys') return send(200, list(apiKeys));
     const tenant = tenants.find((t) => t.id === tenantId);
     if (!tenant) return send(404, problem(404, 'The tenant does not exist.', 'not_found'));

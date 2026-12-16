@@ -86,10 +86,28 @@ export function roleCan(role: string, operation: OperationId): boolean {
   return (OPERATION_ROLES[operation] as readonly string[]).includes(role);
 }
 
-/** Tell if the key has access to a tenant. An empty list of tenants gives access to all tenants. */
+/** The item of `tenant_ids` that gives a key access to all tenants (admin.yaml, ApiKey and Principal). */
+export const ALL_TENANTS = '*';
+
+/** The role and the tenants of an API key or of a principal. */
+export interface KeyTenants {
+  role: string;
+  tenant_ids?: readonly string[] | null;
+}
+
+/**
+ * Tell if the key has access to all tenants (oathid/sdk-node#120). An owner key has all tenants
+ * because of its role, with an empty list. A key of a different role has all tenants with
+ * `tenant_ids` = `["*"]`. For such a key, an empty list gives no tenant.
+ */
+export function hasAllTenants(key: KeyTenants): boolean {
+  return key.role === 'owner' || (Array.isArray(key.tenant_ids) && key.tenant_ids.includes(ALL_TENANTS));
+}
+
+/** Tell if the key has access to a tenant: all tenants (hasAllTenants), or a tenant of its list. Without a tenant, true. */
 export function tenantAllowed(principal: Principal, tenantId: string | null | undefined): boolean {
-  if (!tenantId || principal.tenant_ids.length === 0) return true;
-  return principal.tenant_ids.includes(tenantId);
+  if (!tenantId) return true;
+  return hasAllTenants(principal) || principal.tenant_ids.includes(tenantId);
 }
 
 export function createPermissions(principal: Principal | null): Permissions {

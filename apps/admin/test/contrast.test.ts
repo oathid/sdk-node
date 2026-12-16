@@ -134,4 +134,20 @@ describe('mapProblem', () => {
     const mapped = mapProblem({ code: 'identifier_taken', fieldErrors: [] }, {}, { identifier_taken: { field: 'email', text: 'Taken.' } });
     expect(mapped.fields).toEqual({ email: 'Taken.' });
   });
+
+  it('gives the text of a field error code for its field, else the general text of the code', () => {
+    const errors = [
+      { pointer: '/tenant_ids', code: 'required', detail: 'give at least one tenant' },
+      { pointer: '/name', code: 'required' },
+      { pointer: '/tenant_ids/0', code: 'not_found', detail: 'the tenant does not exist' },
+    ];
+    const texts = { tenants: { required: 'Select a tenant.' } };
+    expect(mapProblem({ code: 'validation_failed', fieldErrors: errors }, { tenant_ids: 'tenants', name: 'name' }, undefined, texts).fields).toEqual({
+      tenants: 'Select a tenant.',
+      name: 'Type a value.',
+    });
+    expect(mapProblem({ code: 'validation_failed', fieldErrors: errors.slice(2) }, { tenant_ids: 'tenants' }, undefined, texts).fields).toEqual({
+      tenants: 'the tenant does not exist (not_found)',
+    });
+  });
 });
