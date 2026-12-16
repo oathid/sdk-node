@@ -103,11 +103,14 @@ export const MIGRATE_HOOK_POINTERS: Record<string, MigrateHookField> = {
   [`${HOOK_POINTER}/failure_policy`]: 'failure_policy',
 };
 
-/** Tell if the text is an absolute https URL with a host, without a fragment. */
+/**
+ * Tell if the text is an absolute https URL with a host, without a fragment. The text must start
+ * with https:// in lowercase: the pattern of the contract is case sensitive.
+ */
 function isHttpsUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname !== '' && !value.includes('#');
+    return value.startsWith('https://') && url.protocol === 'https:' && url.hostname !== '' && !value.includes('#');
   } catch {
     return false;
   }

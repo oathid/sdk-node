@@ -180,6 +180,9 @@ describe('the check of the hook form', () => {
       url: 'Type a full URL that starts with https://.',
       secret: 'Type whsec_ and 16 to 64 bytes in standard Base64.',
     });
+    expect(validateMigrateHook(values({ mode: 'url', url: 'HTTPS://legacy.example.com/migrate', secret: SECRET }), empty)).toEqual({
+      url: 'Type a full URL that starts with https://.',
+    });
     expect(validateMigrateHook(values({ mode: 'url', url: URL_HOOK.url, secret: SECRET }), empty)).toEqual({});
     // The module form has no stored secret: a change to the URL form must have a secret.
     expect(validateMigrateHook(values({ mode: 'url', url: URL_HOOK.url }), tenant(MODULE_HOOK))).toHaveProperty('secret');
