@@ -6,9 +6,10 @@
 # The e2e jobs pull the server image ghcr.io/oathid/oathid. The image is
 # public.
 #
-# The job "changes" classifies the change. If each changed file is a Markdown
-# file (*.md) or a file in docs/, the jobs build, ui-tests, e2e and load skip,
-# and thus the release job skips too. Their checks show "skipped", thus a
+# The job "changes" classifies the change. A docs-only change has only
+# Markdown files (*.md) outside packages/ and files in docs/. For a docs-only
+# change, the jobs build, ui-tests, e2e and load skip, and thus the release
+# job skips too. Their checks show "skipped", thus a
 # required check does not stay pending. If the job "changes" fails, these jobs
 # run.
 # A matrix job that skips reports one check with the name of the job before
@@ -17,9 +18,10 @@
 # "UI tests (<engine>)".
 # The other jobs always run.
 #
-# For a push on main, the job "changes" also examines the files of each commit
-# since the last release tag. Thus a docs-only push releases the commits of a
-# previous run that made no release.
+# For a docs-only push on main, the job "changes" also calculates the next
+# version with .github/scripts/next-release.ts, as the release job does. If it
+# gets a version, all the jobs run. Thus a docs-only push releases the commits
+# of a previous run that made no release.
 
 name: CI
 
@@ -56,6 +58,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The classifier runs next-release.ts, and Node.js 26 runs TypeScript.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - name: Tests of the change classifier
         run: .github/scripts/classify-change_test.sh
       - name: Tests of the CI scripts (matrix result, apt sources, server image)
