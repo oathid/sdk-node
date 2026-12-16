@@ -124,6 +124,8 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'link.forgot_password': 'Forgot your password?',
   'button.password_show': 'Show the password',
   'success.password_saved': 'The password is saved.',
+  /* The linked accounts of the account page (Preview 3, part B, the group connection). */
+  'error.connection_linked_other': 'This {name} account belongs to a different account.',
 };
 
 /*

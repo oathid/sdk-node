@@ -15,9 +15,10 @@ import {
   type TextNode,
   type UnknownNode,
 } from '@oathid/flow';
+import { withCredentialDates } from './credential-dates';
 import { OathIDFlowElement } from './flow-element';
 import { DEFAULT_TEXTS, isTestLocale } from './i18n';
-import { nodeGroup, stepBlocks, stepGroups, type StepBlock } from './render';
+import { isKnownNode, nodeGroup, stepBlocks, stepGroups, type StepBlock } from './render';
 
 interface SectionMessage {
   text: string;
@@ -51,6 +52,14 @@ const EXPORT_SECTION = 'export';
 
 /* The query marker of the return from the step_up flow of an export. */
 const EXPORT_MARKER = 'export';
+
+/* The group of the linked accounts in the step `settings` (Preview 3). */
+const CONNECTION_GROUP = 'connection';
+/*
+ * The step messages of the return from a provider after "Link {name}". OathID sends the
+ * browser back to the account page, thus the page reads the flow again with these messages.
+ */
+const CONNECTION_RESULTS = new Set(['success.connection_linked', 'error.connection_linked_other', 'error.connection_failed']);
 
 /* Save a file through a temporary download link. */
 function saveFile(host: HTMLElement, data: Blob, filename: string): void {
@@ -122,6 +131,11 @@ export function describeUserAgent(userAgent: string | null | undefined): { brows
  *
  * In a browser without WebAuthn, the section of the passkeys tells that this browser cannot
  * use passkeys, in place of the button "Add a passkey".
+ *
+ * The group `connection` is the section of the linked accounts. Each "Link {name}" link opens
+ * the start URL of the connection in the same window. After the provider, OathID sends the
+ * browser back to this page with the flow. The section of the linked accounts then shows the
+ * result, and its heading gets the focus. The date of each credential uses `Intl`.
  *
  * Without a session, the server returns 401. The page then goes to the sign-in page
  * (attribute `sign-in-url`, default `/sign-in`) with `client_id` and the `return_to` of
@@ -218,6 +232,11 @@ export class OathIDAccountElement extends OathIDFlowElement {
       this.exportChecked = true;
       this.resumeExport();
     }
+    if (this.focusAfterRender === 'step' && this.messageGroup === undefined && isConnectionReturn(step)) {
+      /* The result of "Link {name}": the section of the linked accounts shows it, as after a submit in a group. */
+      this.messageGroup = CONNECTION_GROUP;
+      this.focusSection = `group:${CONNECTION_GROUP}`;
+    }
     if (this.messageGroup !== undefined && !hasErrors(flow) && !step.messages?.length) {
       this.sectionNotice = this.t('status.account.saved');
     }
@@ -241,6 +260,9 @@ export class OathIDAccountElement extends OathIDFlowElement {
   }
 
   /**
+   * The step `settings` as the page shows it. The text of each credential gets the date in the
+   * format of the locale (see `withCredentialDates`).
+   *
    * In a browser without WebAuthn, the renderer shows no button "Add a passkey" and no button
    * "Add a security key". The section of the passkeys then tells that this browser cannot use
    * passkeys, and the section of the security keys tells that it cannot use security keys,
@@ -248,9 +270,15 @@ export class OathIDAccountElement extends OathIDFlowElement {
    */
   protected override displayStep(step: Step): Step {
     const shown = super.displayStep(step);
-    if (this.passkeySupported || !this.isSettingsStep(shown)) {
+    if (!this.isSettingsStep(shown)) {
       return shown;
     }
+    const dated = withCredentialDates(shown, (iso) => this.formatDay(iso));
+    return this.passkeySupported ? dated : this.withoutPasskeyOffers(dated);
+  }
+
+  /* The step `settings` in a browser without WebAuthn. See displayStep. */
+  private withoutPasskeyOffers(shown: Step): Step {
     const key = this.flowTextKey('info.passkey_unsupported');
     const notice = (k: string, fallback: string): Message => ({ key: k, text: DEFAULT_TEXTS[k] ?? DEFAULT_TEXTS[fallback]!, type: 'info' });
     /* In a settings step without groups, the passkey nodes have no group: one notice for all. */
@@ -917,6 +945,19 @@ export class OathIDAccountElement extends OathIDFlowElement {
     }
   }
 
+  /* The date without the time, for example "Dec 5, 2026" in English. */
+  private formatDay(iso: string): string {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
+      return iso;
+    }
+    try {
+      return new Intl.DateTimeFormat(this.intlLocale(), { dateStyle: 'medium' }).format(date);
+    } catch {
+      return iso;
+    }
+  }
+
   private formatRelative(iso: string): string {
     const time = new Date(iso).getTime();
     if (Number.isNaN(time)) {
@@ -954,6 +995,17 @@ function withPasskeyNotice(step: Step, group: string, notice: Message): Step {
     return [{ type: 'text', name: `${group || 'passkey'}_unsupported`, ...inGroup, text: notice } satisfies TextNode, ...messages];
   });
   return placed ? { ...step, nodes } : step;
+}
+
+/*
+ * Return true if the step has a message of the return from a provider after "Link {name}",
+ * and the group `connection` that shows it.
+ */
+function isConnectionReturn(step: Step): boolean {
+  return (
+    (step.messages ?? []).some((m) => CONNECTION_RESULTS.has(m.key)) &&
+    step.nodes.some((node) => isKnownNode(node) && nodeGroup(node) === CONNECTION_GROUP)
+  );
 }
 
 /* A remove or revoke button of a list item is a secondary action, if the server gives no variant. */
