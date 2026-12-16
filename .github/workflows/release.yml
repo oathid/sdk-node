@@ -86,10 +86,12 @@ on:
         default: ""
   workflow_dispatch:
 
-# Each job sets its own permissions. This block is only the maximum for the
-# jobs of this workflow. Only the job "npm" asks for id-token: write. The
-# caller job in ci.yml must also give each permission that a job of this
-# workflow asks for, also for a job that skips.
+# Each job sets its own permissions. Only the job "npm" asks for id-token:
+# write. In a call from ci.yml, this block can also limit the jobs. In run
+# 49717342974, this block did not have id-token: write, and the job "npm" got
+# no id-token. Thus this block has each permission that a job asks for. The
+# caller job in ci.yml must also give each of these permissions, also for a
+# job that skips.
 permissions:
   contents: write
   packages: write
@@ -525,15 +527,18 @@ jobs:
   #     Use it if the job "npm" of a release failed, and a re-run cannot help.
   #     The job stops with an error in these conditions: the ref is not main,
   #     the input does not have the format vX.Y.Z, NPM_PUBLISH is not "true",
-  #     or the GitHub release does not exist.
+  #     or the GitHub release does not exist or is a draft.
   #     The provenance of a manual run names the commit of the manual run on
   #     main, not the commit of the release tag.
   # npm makes a provenance attestation for each package. The dist-tag is
   # latest, or next for a version with a hyphen, as on GitHub Packages. The
   # dist-tag latest never moves back: if npmjs.com has a higher latest version
   # of a package, the job publishes that package with the dist-tag backport.
-  # Do not start the manual npm path while a release runs. The two runs can
-  # read the same latest version, and thus latest can move back.
+  # The jobs "npm" of the two paths share the concurrency group npm-publish.
+  # Thus two jobs cannot read the same latest version at the same time. Each
+  # workflow-level group starts one run at a time. Thus the group npm-publish
+  # has a maximum of two jobs: one job that runs and one job that waits. Thus
+  # no job is cancelled.
   # The job does not publish a version that npmjs.com has. Thus "Re-run failed
   # jobs" and the manual npm path publish only the remaining packages.
   npm:
@@ -546,6 +551,9 @@ jobs:
       ${{ !cancelled() && (inputs.npm_release ||
       (needs.release.result == 'success' && needs.release.outputs.release == 'true' && vars.NPM_PUBLISH == 'true')) }}
     runs-on: ubuntu-24.04
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
     # The trusted publisher of each package names this environment.
     environment: release
     permissions:
@@ -590,8 +598,12 @@ jobs:
             echo "::error::The repository variable NPM_PUBLISH is not \"true\". Set it only after each package has its trusted publisher on npmjs.com (read the comment of the job npm)."
             exit 1
           fi
-          if ! gh release view "$INPUT" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null; then
+          if ! draft=$(gh release view "$INPUT" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
             echo "::error::The GitHub release $INPUT does not exist. The manual npm path publishes only an existing GitHub release."
+            exit 1
+          fi
+          if [ "$draft" != false ]; then
+            echo "::error::The GitHub release $INPUT is a draft. The manual npm path publishes only a published GitHub release."
             exit 1
           fi
           echo "Manual npm path: publish the GitHub release $INPUT."
@@ -644,12 +656,20 @@ jobs:
               echo "::notice::npmjs.com has $pkg@$NUMBER. The job does not publish it again."
               continue
             fi
-            # The dist-tag latest never moves back. A package that does not
-            # exist on npmjs.com has no latest version.
+            # The dist-tag latest never moves back. Only a package that does not
+            # exist on npmjs.com (E404) has no latest version. Each other error
+            # of npm view stops the job.
             tag=latest
             case "$VERSION" in *-*) tag=next ;; esac
             if [ "$tag" = latest ]; then
-              current=$(npm view "$pkg" dist-tags.latest --registry "$REGISTRY" --prefer-online 2> /dev/null || true)
+              if ! current=$(npm view "$pkg" dist-tags.latest --registry "$REGISTRY" --prefer-online 2> "$RUNNER_TEMP/npm-view.err"); then
+                if ! grep -q E404 "$RUNNER_TEMP/npm-view.err"; then
+                  cat "$RUNNER_TEMP/npm-view.err" >&2
+                  echo "::error::npm cannot read the dist-tag latest of $pkg on npmjs.com. The job does not publish, thus latest cannot move back."
+                  exit 1
+                fi
+                current=""
+              fi
               if [ -n "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$NUMBER" | sort -V | tail -n 1)" = "$current" ]; then
                 tag=backport
                 echo "::notice::The latest version of $pkg on npmjs.com is $current, which is higher than $NUMBER. The job publishes $pkg@$NUMBER with the dist-tag backport, thus latest does not move back."

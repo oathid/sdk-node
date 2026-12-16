@@ -274,14 +274,12 @@ GitHub release. The job stops with an error in these conditions:
 - The ref is not `main`.
 - The input does not have the format `vX.Y.Z`.
 - The repository variable `NPM_PUBLISH` is not `true`.
-- The GitHub release does not exist.
+- The GitHub release does not exist, or it is a draft.
 
 The job does not publish a version that npmjs.com has. If npmjs.com has a higher `latest`
 version of a package, the job publishes that package with the dist-tag `backport`. Thus
 `latest` does not move back. The provenance of a manual run names the commit of the
 manual run on `main`, not the commit of the release tag.
-
-Do not start the manual npm path while a release runs.
 
 ## Versions
 
