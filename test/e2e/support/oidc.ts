@@ -56,6 +56,10 @@ export async function authorize(
   await page.goto(url.href);
   await signIn(page);
   const callbackUrl = new URL((await callback).url());
+  // The request is only the start of the navigation. Wait until the page
+  // loaded the callback. Else a later `page.goto` of the caller can collide
+  // with this navigation and stop with an error.
+  await page.waitForURL((u) => u.href.startsWith(env.redirectUri), { waitUntil: 'load', timeout: 60_000 });
   expect(callbackUrl.searchParams.get('error'), 'authorization error').toBeNull();
 
   const tokens = await client.authorizationCodeGrant(config, callbackUrl, {
