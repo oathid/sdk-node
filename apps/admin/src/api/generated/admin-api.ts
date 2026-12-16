@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit d7d95c6c035ad588651f2b3f0708207820bb8f0c)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 91bb0d8af28c0f67b5f17006cd94a7b0aef2f4b2)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
