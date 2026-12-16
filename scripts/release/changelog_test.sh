@@ -280,13 +280,14 @@ expect pass "a commit on main that the head does not have is not a change of the
 # has an entry in "## [Unreleased]". The branch "topic" adds a line below that
 # entry. The release commit on "main" moves the entry. Then git merges "topic"
 # without a conflict, but its line goes in the released section (sdk-node #41,
-# oathid #116).
+# oathid #116). The branch "topic" also adds a fragment: only the check of the
+# released sections can find the line.
 
 setup
 add_entry
 git commit -q -am "feat: add a first thing"
 git checkout -q -b topic
-commit "feat: add a second thing"
+feat_with_fragment added-second-thing.md
 sed -i.bak 's/^- A new item.$/- A new item.\
 - A second item./' CHANGELOG.md && rm -f CHANGELOG.md.bak
 git commit -q -am "docs: add the changelog entry"
@@ -298,8 +299,7 @@ git merge -q --no-ff --no-edit topic
 expect pass "git merged the branch and put its line in the released section" sh -c 'sed -n "/^## \[0.2.0\]/,/^## \[0.1.0\]/p" CHANGELOG.md | grep -Fxq -e "- A second item."'
 expect fail "the merge of that branch fails on main" "$script" check "$released" HEAD
 
-# The same merge, but the branch has only a docs commit: only the check of
-# the released sections can find the line.
+# The same merge, but the branch has only a docs commit and no fragment.
 setup
 add_entry
 git commit -q -am "feat: add a first thing"
