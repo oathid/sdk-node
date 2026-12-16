@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit b2e440e9af4936dd4f44ae007c2ccfe5de29515b)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 035363025c19c4ccaa792ebf7d73565780f46166)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -281,8 +281,13 @@ export type ClientFields = {
   allowed_origins?: Array<string>;
   grant_types?: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method?: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method?: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
@@ -349,8 +354,13 @@ export type ClientCreate = {
   allowed_origins?: Array<string>;
   grant_types?: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
@@ -412,8 +422,13 @@ export type Client = {
   allowed_origins?: Array<string>;
   grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
@@ -475,8 +490,13 @@ export type ClientWithSecret = {
   allowed_origins?: Array<string>;
   grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
