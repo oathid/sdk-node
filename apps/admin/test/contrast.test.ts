@@ -149,5 +149,9 @@ describe('mapProblem', () => {
     expect(mapProblem({ code: 'validation_failed', fieldErrors: errors.slice(2) }, { tenant_ids: 'tenants' }, undefined, texts).fields).toEqual({
       tenants: 'the tenant does not exist (not_found)',
     });
+    const inherited = [{ pointer: '/tenant_ids', code: 'toString', detail: 'a code with the name of a member of Object' }];
+    expect(mapProblem({ code: 'validation_failed', fieldErrors: inherited }, { tenant_ids: 'tenants' }, undefined, texts).fields).toEqual({
+      tenants: 'a code with the name of a member of Object (toString)',
+    });
   });
 });

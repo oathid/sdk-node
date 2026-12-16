@@ -54,11 +54,25 @@ function tenantSlug(label: string, browserName: string): string {
   return `all-${label}-${browserName}-${env.runId}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 55) + `-${random}`;
 }
 
+/** List all API keys of the stack: each page, until the response has no next_cursor. */
+async function listKeys(): Promise<ApiKeyItem[]> {
+  const keys: ApiKeyItem[] = [];
+  let cursor: string | null | undefined = null;
+  do {
+    const res: { status: number; body: { data?: ApiKeyItem[]; next_cursor?: string | null } } = await admin(
+      `/api-keys?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+    );
+    if (res.status !== 200) throw new Error(`GET /api-keys: HTTP ${res.status}`);
+    keys.push(...(res.body.data ?? []));
+    cursor = res.body.next_cursor;
+  } while (cursor);
+  return keys;
+}
+
 /** Revoke each API key of this run that is not revoked. */
 async function revokeKeysOfThisRun(): Promise<string[]> {
   const failed: string[] = [];
-  const list = await admin<{ data?: ApiKeyItem[] }>('/api-keys?limit=200');
-  for (const key of list.body?.data ?? []) {
+  for (const key of await listKeys()) {
     if (key.name.includes(KEY_MARK) && !key.revoked_at) {
       const res = await admin<unknown>(`/api-keys/${encodeURIComponent(key.id)}`, { method: 'DELETE' });
       if (res.status !== 204) failed.push(`DELETE /api-keys/${key.id}: HTTP ${res.status}`);
@@ -125,8 +139,7 @@ test('a person makes a key for all tenants in the admin app, signs in with it, a
   expect(await axeViolations(page), 'WCAG 2.2 AA violations on the new key').toEqual([]);
 
   // The Admin API keeps ["*"]. The list of the admin app shows "All tenants", not "*".
-  const keys = await admin<{ data: ApiKeyItem[] }>('/api-keys?limit=200');
-  const created = keys.body.data.find((k) => k.name === name && !k.revoked_at);
+  const created = (await listKeys()).find((k) => k.name === name && !k.revoked_at);
   expect(created, 'the new key is in the list of the Admin API').toBeDefined();
   expect(created).toMatchObject({ role: 'tenant_admin', tenant_ids: ['*'] });
   await tabTo(page, page.getByRole('link', { name: 'Go to the API keys' }));
@@ -200,6 +213,5 @@ test('the Admin API refuses a key without tenants, and "*" together with a tenan
   }
 
   // The server made no key.
-  const keys = await admin<{ data: ApiKeyItem[] }>('/api-keys?limit=200');
-  expect(keys.body.data.filter((k) => k.name === name)).toEqual([]);
+  expect((await listKeys()).filter((k) => k.name === name)).toEqual([]);
 });

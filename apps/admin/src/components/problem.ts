@@ -37,10 +37,12 @@ export function mapProblem<F extends string>(
   for (const fieldError of problem.fieldErrors) {
     const field = fieldOfPointer(fieldError.pointer, pointers) as F | undefined;
     const contrast = contrastError(fieldError);
+    // Only an own member of fieldTexts gives a text: a code such as "toString" does not.
+    const texts = field ? fieldTexts?.[field] : undefined;
+    const custom = texts && Object.hasOwn(texts, fieldError.code) ? texts[fieldError.code] : undefined;
     const text = contrast
       ? contrastErrorText(contrast)
-      : ((field ? fieldTexts?.[field]?.[fieldError.code] : undefined) ??
-        fieldErrorText(fieldError.code, typeof fieldError.detail === 'string' ? fieldError.detail : undefined));
+      : (custom ?? fieldErrorText(fieldError.code, typeof fieldError.detail === 'string' ? fieldError.detail : undefined));
     if (field) {
       fields[field] ??= text;
     } else if (!contrast) {
