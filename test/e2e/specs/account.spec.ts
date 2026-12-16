@@ -1,7 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
-import { admin, devTenantId } from '../support/admin-api';
-import { createThirdPartyClient, requireServerFeatures } from '../support/capabilities';
+import { admin, createThirdPartyClient, devTenantId } from '../support/admin-api';
 import { env, personEmail, uniqueEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { authorize, client, discover } from '../support/oidc';
@@ -13,13 +12,8 @@ import { addVirtualAuthenticator } from '../support/webauthn';
 // A revocation of a known device stops the device cookie of that browser, and its
 // session stays (oathid/sdk-node#65). The deletion signs the person out, and the
 // identity does not exist after it.
-//
-// The settings flow, the session endpoints, the known devices, the consent and the
-// deletion are server features of Preview 2. A test skips if the server of the stack does not have its
-// feature (support/capabilities.ts).
 
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(() => requireServerFeatures('settings'));
 
 const ACCOUNT = `${env.issuer}/account?client_id=${encodeURIComponent(env.clientId)}`;
 
@@ -130,7 +124,6 @@ test('consents: a person revokes the consent of a third-party app', async ({ pag
 });
 
 test('sessions: a revocation on the page ends that session', async ({ page, browser, browserName }) => {
-  await requireServerFeatures('sessions');
   const email = personEmail('account-a', browserName);
   const inbox = await Inbox.open(email);
 
@@ -191,7 +184,6 @@ test('devices: a revocation on the page stops the known device of a second brows
   context,
   browser,
 }) => {
-  await requireServerFeatures('devices');
   // A new person: the list has only the devices of this test.
   const email = uniqueEmail('account-dev');
   const inbox = await Inbox.open(email);
@@ -245,7 +237,6 @@ test('devices: a revocation on the page stops the known device of a second brows
 });
 
 test('deletion: the person is signed out, and the identity does not exist after it', async ({ page, context }) => {
-  await requireServerFeatures('account_deletion');
   const email = uniqueEmail('account-del');
   const inbox = await Inbox.open(email);
   await openAccount(page, email, inbox);

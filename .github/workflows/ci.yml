@@ -315,28 +315,28 @@ jobs:
       - name: "Gate: the traceparent of the UI gets to the server log"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:trace
-      - name: "Gate: consent of a third-party client (skipped without OATHID_E2E_PREVIEW2)"
+      - name: "Gate: consent of a third-party client"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:consent
-      - name: "Gate: account recovery with an email code and a new passkey (skipped if the server has no recovery flow)"
+      - name: "Gate: account recovery with an email code and a new passkey"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:recovery
-      - name: "Gate: second factors, recovery codes and step-up (skipped without OATHID_E2E_PREVIEW2)"
+      - name: "Gate: second factors, recovery codes and step-up"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:mfa
-      - name: "Gate: the account page (skipped without OATHID_E2E_PREVIEW2)"
+      - name: "Gate: the account page"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:account
-      - name: "Gate: confirmation of a sign-out without id_token_hint (skipped without OATHID_E2E_PREVIEW2)"
+      - name: "Gate: confirmation of a sign-out without id_token_hint"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:logout
-      - name: "Gate: dark colors of a tenant theme (skipped without OATHID_E2E_PREVIEW2)"
+      - name: "Gate: dark colors of a tenant theme"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:theme
-      - name: "Gate: the admin pages (each test skips without its server feature)"
+      - name: "Gate: the admin pages"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:admin
-      - name: "Gate: passwords and SMS codes (each test skips without its server feature)"
+      - name: "Gate: passwords and SMS codes"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: .github/scripts/hooks/yarn.sh workspace @oathid/e2e e2e:methods
       - name: "Gate: attack simulator"

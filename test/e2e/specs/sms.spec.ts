@@ -2,12 +2,9 @@ import { expect, test } from '@playwright/test';
 import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env } from '../support/env';
 
-// Gate: the SMS codes (oathid/sdk-node#11, Preview 3). The SMS codes are a server feature
-// of Preview 3 (oathid/oathid#33). The gate skips if the server of the stack does not have
-// them (support/capabilities.ts).
+// Gate: the SMS codes (oathid/sdk-node#11, Preview 3, oathid/oathid#33).
 //
 // The server accepts the method sms_code in a flow definition only if the identity schema
 // of the definition has a phone identifier trait. The default schema has an email
@@ -26,8 +23,6 @@ import { env } from '../support/env';
 // without an SMS module uses sms.console: the server writes each SMS to its log. The test
 // sends no SMS, because the region check of the server occurs before the send. The test
 // of the code step waits for a receiver in the stack (oathid/oathid#191).
-
-test.beforeAll(() => requireServerFeatures('sms_code'));
 
 interface Tenant {
   settings?: { sms_countries?: string[] };

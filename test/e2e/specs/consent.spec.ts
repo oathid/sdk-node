@@ -1,21 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
-import { createThirdPartyClient } from '../support/capabilities';
-import type { CreatedClient } from '../support/admin-api';
+import { createThirdPartyClient, type CreatedClient } from '../support/admin-api';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { client, discover } from '../support/oidc';
 
 // Gate: a third-party client (no first-party flag) gets a code only after the person
 // gives consent. A denied consent gives the OAuth error access_denied at the redirect
-// URI. The consent step is a server feature of Preview 2. Release 0.1 refuses a client
-// without the first-party flag: then the gate skips (support/capabilities.ts).
+// URI.
 
 const SCOPE = 'openid profile email';
 
 // The two clients of the tests. After the consent of the first test, a second
 // authorization of the same client does not show the consent step. Thus each test has
-// its own client. The first create is also the probe of the consent feature.
+// its own client.
 const clients: Record<'accept' | 'deny', CreatedClient | undefined> = { accept: undefined, deny: undefined };
 
 test.beforeAll(async () => {

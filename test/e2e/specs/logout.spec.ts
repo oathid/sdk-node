@@ -1,17 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
-import { requireServerFeatures } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { discover } from '../support/oidc';
 
 // Gate: the confirmation of a sign-out (oathid/sdk-node#35, record 0023). An end session
 // request without id_token_hint shows the logout screen of the account app. The
-// confirmation with the keyboard ends the session. "Cancel" keeps the session. The
-// logout flow is a server feature of Preview 2. The gate skips if the server of the
-// stack does not have it (support/capabilities.ts).
-
-test.beforeAll(() => requireServerFeatures('logout'));
+// confirmation with the keyboard ends the session. "Cancel" keeps the session.
 
 // The dev seed registers this post-logout redirect URI for the sample client.
 const postLogoutRedirectUri = `${env.sampleUrl}/`;

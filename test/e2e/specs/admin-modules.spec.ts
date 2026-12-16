@@ -2,7 +2,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pressTab, tabTo } from '../support/account-ui';
 import { admin } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the admin pages for the module configuration and the secrets of a tenant
@@ -12,8 +11,7 @@ import { env } from '../support/env';
 //
 // The server features are of Preview 3: the module catalog and the tenant secrets
 // (oathid/oathid#30), the module configuration (oathid/oathid#194) and the warnings of a
-// tenant (oathid/oathid#34). Without its feature, a test skips, and the skip text gives the
-// response of the server (support/capabilities.ts).
+// tenant (oathid/oathid#34).
 //
 // A subsequent gate must not see a change of these tests. Thus the tests use a tenant of
 // their own, and the last step deletes the tenant. A test never writes a secret value to a
@@ -101,7 +99,6 @@ test.afterAll(async () => {
 });
 
 test('the modules page shows the module of each slot of the catalog, and a save sends If-Match', async ({ page }) => {
-  await requireServerFeatures('admin_modules', 'module_config');
   const catalog = await admin<{ data: CatalogModule[] }>('/modules');
   expect(catalog.status).toBe(200);
   const before = await admin<TenantRead>(`/tenants/${tenantId}`);
@@ -160,7 +157,6 @@ test('the modules page shows the module of each slot of the catalog, and a save 
 });
 
 test('a person sets, changes and deletes a secret with the keyboard only, and the page never shows a value', async ({ page, browserName }) => {
-  await requireServerFeatures('tenant_secrets');
   const name = `e2e_${browserName}_key`;
   const value = `e2e-${crypto.randomUUID()}-ä`;
   const changed = `e2e-${crypto.randomUUID()}`;
@@ -209,7 +205,6 @@ test('a person sets, changes and deletes a secret with the keyboard only, and th
 });
 
 test('a person adds the password method to the sign-in flow with the keyboard only', async ({ page }) => {
-  await requireServerFeatures('password');
   await openAdmin(page, 'flow-definitions/sign_in');
   const methods = page.getByRole('group', { name: 'Methods' });
   await expect(methods.getByRole('checkbox')).toHaveCount(5);
@@ -225,7 +220,6 @@ test('a person adds the password method to the sign-in flow with the keyboard on
 });
 
 test('the tenant page shows each warning of the Admin API', async ({ page }) => {
-  await requireServerFeatures('tenant_warnings');
   const tenant = await admin<TenantRead>(`/tenants/${tenantId}`);
   const codes = tenant.body.warnings ?? [];
   await openAdmin(page, '');

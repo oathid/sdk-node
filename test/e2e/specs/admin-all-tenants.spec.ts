@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { tabTo } from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the access of an API key to all tenants (oathid/sdk-node#120, server release 0.33.1).
@@ -13,9 +12,8 @@ import { env } from '../support/env';
 // only. A person signs in with that key. The start page lists the two tenants of the test and the
 // dev tenant, and the person opens a tenant. The second test sends incorrect lists to the Admin API.
 //
-// The tests skip if the server does not have the value ["*"]. At the end, the test revokes each
-// key of this run and deletes the two tenants. Thus a subsequent gate sees no change. A test never
-// writes a new API key to a log or to a message of an assertion.
+// At the end, the test revokes each key of this run and deletes the two tenants. Thus a subsequent
+// gate sees no change. A test never writes a new API key to a log or to a message of an assertion.
 
 // The injection of axe-core must not depend on the Content Security Policy of the UI.
 test.use({ bypassCSP: true });
@@ -89,7 +87,6 @@ async function withKey<T>(key: string, path: string): Promise<{ status: number; 
 }
 
 test.beforeAll(async ({ browserName }) => {
-  await requireServerFeatures('admin_principal', 'api_key_all_tenants');
   for (const label of ['a', 'b']) {
     const slug = tenantSlug(label, browserName);
     const name = `All tenants gate ${label.toUpperCase()} ${browserName}`;

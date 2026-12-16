@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { authorize, client } from '../support/oidc';
@@ -14,10 +13,9 @@ import { authorize, client } from '../support/oidc';
 // the secret in the HTTP Basic header gets invalid_client: a client must use the method of its
 // registration. A request with two methods gets invalid_request.
 //
-// The server feature is of Preview 3 (oathid/oathid#118, release 0.33.0). Without it, the test
-// skips, and the skip text gives the response of the server (support/capabilities.ts). The test
-// makes its client in the dev tenant, and deletes it at the end. The test never writes the
-// secret to a log or to the message of an assertion.
+// The server feature is of Preview 3 (oathid/oathid#118, release 0.33.0). The test makes its
+// client in the dev tenant, and deletes it at the end. The test never writes the secret to a log
+// or to the message of an assertion.
 
 // The injection of axe-core must not depend on the Content Security Policy of the UI.
 test.use({ bypassCSP: true });
@@ -80,7 +78,6 @@ test('a person makes a client_secret_post client with the keyboard only, and the
   page,
   browserName,
 }) => {
-  await requireServerFeatures('client_secret_post');
   const tenantId = await devTenantId();
   const prefix = `${NAME_PREFIX} ${browserName} `;
   await removeOldClients(tenantId, prefix);

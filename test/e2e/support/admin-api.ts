@@ -60,9 +60,10 @@ export interface CreatedClient {
 
 /**
  * Makes a public client of the dev tenant (PKCE, no secret). Without `firstParty`, the
- * client is a third-party client, and the person must give consent (Preview 2).
+ * client is a third-party client, and the person must give consent (Preview 2). Without
+ * `scopes`, the client gets the default scopes of the server.
  */
-export async function createClient(options: { name: string; redirectUri: string; scopes: string[]; firstParty?: boolean }): Promise<CreatedClient> {
+export async function createClient(options: { name: string; redirectUri: string; scopes?: string[]; firstParty?: boolean }): Promise<CreatedClient> {
   const t = await devTenantId();
   const res = await admin<CreatedClient>(`/tenants/${t}/clients`, {
     method: 'POST',
@@ -72,12 +73,17 @@ export async function createClient(options: { name: string; redirectUri: string;
       first_party: options.firstParty ?? false,
       redirect_uris: [options.redirectUri],
       grant_types: ['authorization_code', 'refresh_token'],
-      scopes: options.scopes,
+      ...(options.scopes ? { scopes: options.scopes } : {}),
       token_endpoint_auth_method: 'none',
     }),
   });
   if (res.status !== 201) throw new Error(`POST clients: HTTP ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;
+}
+
+/** Makes a public client of the dev tenant without the first-party flag. The person must give consent. */
+export function createThirdPartyClient(options: { name: string; redirectUri: string; scopes?: string[] }): Promise<CreatedClient> {
+  return createClient({ ...options, firstParty: false });
 }
 
 export { admin };

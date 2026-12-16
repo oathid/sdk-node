@@ -1,15 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { admin, createClient, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the dark colors of a tenant theme (oathid/sdk-node#3, record 0023). The Admin API
 // refuses a theme whose color pairs do not have the contrast of WCAG 2.2 level AA. The
 // account app applies the dark set of the theme (tokens_dark) in the dark color scheme.
-// The admin app follows the color scheme of the system. The dark set is a server feature
-// of Preview 2: the two tests of the dark set skip if the server of the stack does not
-// have it (support/capabilities.ts). The test of the admin app uses no server feature.
+// The admin app follows the color scheme of the system.
 
 // The injection of axe-core must not depend on the Content Security Policy of the UIs.
 test.use({ bypassCSP: true });
@@ -80,7 +77,6 @@ function tokenOf(page: Page, name: string): Promise<string> {
 }
 
 test('the Admin API refuses a dark set with too little contrast, and names the pair', async () => {
-  await requireServerFeatures('theme_dark');
   const clientId = await themedClient('refused');
   const res = await createTheme({
     name: `Refused ${env.runId}`,
@@ -96,7 +92,6 @@ test('the Admin API refuses a dark set with too little contrast, and names the p
 });
 
 test('the account app applies the dark colors of the theme in the dark mode, with no axe violations', async ({ page }) => {
-  await requireServerFeatures('theme_dark');
   const clientId = await themedClient('dark');
   const res = await createTheme({ name: `Dark ${env.runId}`, client_id: clientId, tokens: { ...LIGHT, radius: '10px' }, tokens_dark: DARK });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
