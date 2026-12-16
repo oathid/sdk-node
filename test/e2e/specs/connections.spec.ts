@@ -273,6 +273,9 @@ test.describe('a step-up through an OIDC connection to a second tenant', () => {
       await skipPasskeyOffer(p);
     });
     const signedIn = first.tokens.claims()!;
+    // The claim auth_time has a resolution of one second. Thus the test waits for more than
+    // one second. Then the auth_time of the step-up is larger, also on a fast computer.
+    await page.waitForTimeout(1_100);
 
     // 2. The authorization request of the sample app has `max_age=0`. OathID sends the browser
     //    to the step-up screen. The step step_up has the link of the connection in the group
