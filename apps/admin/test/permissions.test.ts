@@ -140,12 +140,6 @@ describe('canOpen', () => {
     }
   });
 
-  it('opens each page without a principal: the server does not give one', () => {
-    const permissions = createPermissions(null);
-    expect(ROUTES.every((route) => permissions.canOpen(route))).toBe(true);
-    expect(permissions.can('deleteTenant')).toBe(true);
-  });
-
   it('opens only the pages without an operation for an unknown role, thus not the start page', () => {
     const permissions = createPermissions(principal('staff'));
     expect(ROUTES.filter((route) => permissions.canOpen(route)).map((route) => route.name)).toEqual(['sign-in', 'not-found']);
@@ -211,7 +205,6 @@ describe('the tenants of the key', () => {
     expect(assigned.canOpen({ name: 'tenant', tenantId: OTHER })).toBe(false);
     expect(createPermissions(principal('support_agent')).hasTenant(OTHER)).toBe(true);
     expect(createPermissions(principal('support_agent', [])).hasTenant(OTHER)).toBe(false);
-    expect(createPermissions(null).hasTenant(OTHER)).toBe(true);
   });
 });
 
@@ -219,7 +212,6 @@ describe('the summary of a tenant', () => {
   it('gives the summary to the role support_agent, and the full tenant to the other roles', () => {
     expect(createPermissions(principal('support_agent')).fullTenant).toBe(false);
     for (const role of ['owner', 'tenant_admin', 'auditor']) expect(createPermissions(principal(role)).fullTenant, role).toBe(true);
-    expect(createPermissions(null).fullTenant).toBe(true);
   });
 
   it('opens the tenant page for the role support_agent, and not the pages that use the full tenant', () => {
@@ -292,9 +284,11 @@ describe('readPrincipal', () => {
     await expect(readPrincipal({ apiKey: 'oak_test' })).rejects.toBeInstanceOf(AdminApiError);
   });
 
-  it('gives null when the server has no GET /me (404)', async () => {
+  it('throws a 404 as each other error', async () => {
     answer(404, { status: 404, code: 'not_found' });
-    expect(await readPrincipal({ apiKey: 'oak_test' })).toBeNull();
+    const error = await readPrincipal({ apiKey: 'oak_test' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AdminApiError);
+    expect(error).toMatchObject({ status: 404 });
   });
 
   it('throws a 401, and calls the 401 handler unless redirectOn401 is false', async () => {

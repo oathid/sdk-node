@@ -165,8 +165,7 @@ export interface MockOptions {
   leakSecret?: string;
   /**
    * The role of the API key: GET /me gives it, and the mock refuses each operation that the role
-   * cannot do (x-oathid-roles of openapi/admin.yaml) with 403. Without a role, GET /me gives 404,
-   * and the app shows all actions.
+   * cannot do (x-oathid-roles of openapi/admin.yaml) with 403. The default is `owner`.
    */
   role?: string;
 }
@@ -229,6 +228,7 @@ export async function signIn(page: Page): Promise<void> {
 
 /** Mock the Admin API of connections and identity imports. Return the requests and the controls of the mock. */
 export async function mockConnectionsApi(page: Page, options: MockOptions = {}): Promise<ConnectionsApi> {
+  const role = options.role ?? 'owner';
   const overrides = options.overrides ?? [];
   const requests: Recorded[] = [];
   const refused: string[] = [];
@@ -266,11 +266,9 @@ export async function mockConnectionsApi(page: Page, options: MockOptions = {}):
     if (request.headers()['authorization'] !== `Bearer ${API_KEY}`) {
       return fulfill(route, 401, problem(401, 'The API key is not valid.', 'unauthenticated'));
     }
-    if (path === '/me') {
-      return options.role ? fulfill(route, 200, principal(options.role)) : fulfill(route, 404, problem(404, 'Not found.', 'not_found'));
-    }
+    if (path === '/me') return fulfill(route, 200, principal(role));
     const operation = OPERATIONS.find((o) => o.method === method && o.path.test(path));
-    if (options.role && operation && !operation.roles.includes(options.role)) {
+    if (operation && !operation.roles.includes(role)) {
       refused.push(`${method} ${path} (${operation.id})`);
       return fulfill(route, 403, problem(403, 'The role of the API key cannot do this operation.', 'forbidden'));
     }

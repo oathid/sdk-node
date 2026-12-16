@@ -587,7 +587,6 @@ const en: Record<string, string> = {
   'flowDefinitions.loading': 'Loading the flow definitions.',
   'flowDefinitions.error': 'Cannot load the flow definitions.',
   'flowDefinitions.caption': 'Flow definitions',
-  'flowDefinitions.notLoaded': 'Cannot load',
   'flowDefinition.title': 'Flow definition: {name}',
   'flowDefinition.pageTitle': 'Flow definition {name}',
   'flowDefinition.loading': 'Loading the flow definition.',

@@ -69,13 +69,13 @@ const SUMMARY_ROLES: ReadonlySet<string> = new Set(['support_agent']);
 const FULL_TENANT_ROUTES: ReadonlySet<Route['name']> = new Set(['modules', 'migrate-hook']);
 
 export interface Permissions {
-  /** The credential of the API key. Null if the server does not give it: then the app shows all actions. */
-  readonly principal: Principal | null;
+  /** The credential of the API key (`GET /me`). */
+  readonly principal: Principal;
   /** Tell if the role can use the operation. With a tenant, also tell if the key has access to the tenant. */
   can(operation: OperationId, tenantId?: string | null): boolean;
   /** Tell if the role can use each operation of the page of the route. */
   canOpen(route: Route): boolean;
-  /** Tell if the key has access to the tenant. Without a principal or without a tenant, true. */
+  /** Tell if the key has access to the tenant. Without a tenant, true. */
   hasTenant(tenantId: string | null | undefined): boolean;
   /** True if the role gets the full Tenant. Else it gets a TenantSummary. */
   readonly fullTenant: boolean;
@@ -110,17 +110,17 @@ export function tenantAllowed(principal: Principal, tenantId: string | null | un
   return hasAllTenants(principal) || principal.tenant_ids.includes(tenantId);
 }
 
-export function createPermissions(principal: Principal | null): Permissions {
+export function createPermissions(principal: Principal): Permissions {
   const can = (operation: OperationId, tenantId?: string | null): boolean =>
-    principal === null || (roleCan(principal.role, operation) && tenantAllowed(principal, tenantId));
-  const fullTenant = principal === null || !SUMMARY_ROLES.has(principal.role);
+    roleCan(principal.role, operation) && tenantAllowed(principal, tenantId);
+  const fullTenant = !SUMMARY_ROLES.has(principal.role);
   return {
     principal,
     can,
     canOpen: (route) =>
       (fullTenant || !FULL_TENANT_ROUTES.has(route.name)) &&
       ROUTE_OPERATIONS[route.name].every((operation) => can(operation, tenantIdOf(route))),
-    hasTenant: (tenantId) => principal === null || tenantAllowed(principal, tenantId),
+    hasTenant: (tenantId) => tenantAllowed(principal, tenantId),
     fullTenant,
   };
 }

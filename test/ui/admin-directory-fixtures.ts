@@ -112,7 +112,7 @@ export interface Override {
 }
 
 export interface MockOptions {
-  /** The role of GET /me. Without a role, GET /me gives 404, and the app shows all actions. */
+  /** The role of GET /me. The default is `owner`. */
   role?: string;
   /** Change the tenant fixture before the first read. */
   tenant?: (tenant: TenantFixture) => void;
@@ -200,6 +200,7 @@ function tenantView(data: Record<string, unknown>): Record<string, unknown> {
 
 /** Mock the Admin API of the directory pages. */
 export async function mockDirectoryApi(page: Page, options: MockOptions = {}): Promise<DirectoryApi> {
+  const role = options.role ?? 'owner';
   const overrides = options.overrides ?? [];
   const remaining = overrides.map((o) => o.times ?? Number.POSITIVE_INFINITY);
   const requests: Recorded[] = [];
@@ -234,10 +235,8 @@ export async function mockDirectoryApi(page: Page, options: MockOptions = {}): P
     if (request.headers()['authorization'] !== `Bearer ${API_KEY}`) {
       return send(401, problem(401, 'The API key is not valid.', 'unauthenticated'));
     }
-    if (path === '/me') {
-      return options.role ? send(200, rolePrincipal(options.role)) : send(404, problem(404, 'Not found.', 'not_found'));
-    }
-    if (options.role && operation && !operation.roles.includes(options.role)) {
+    if (path === '/me') return send(200, rolePrincipal(role));
+    if (operation && !operation.roles.includes(role)) {
       return send(403, problem(403, 'The role of the API key cannot do this operation.', 'forbidden'));
     }
     const index = overrides.findIndex((o, i) => (o.method ?? 'GET') === method && o.path.test(path) && remaining[i]! > 0);

@@ -204,13 +204,13 @@ test.describe('known devices', () => {
     await expect(section.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
-  test('a server without the device endpoints (404) gives no devices section', async ({ page }) => {
-    await mockAccountApi(page, { devicesStatus: 404 });
-    await page.goto(OVERVIEW);
-    await expect(page.locator('[data-section="sessions"]').getByRole('listitem')).toHaveCount(3);
+  test('a 404 of the list shows the error state of the section', async ({ page }) => {
+    await openOverview(page, { devicesStatus: 404 });
+    const section = devicesSection(page);
+    await expect(section).toHaveAttribute('data-state', 'error');
+    await expect(section.getByRole('alert')).toHaveText('The list of devices did not load. Try again.');
+    await expect(section.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(page.locator('[data-section="export"]')).toBeVisible();
-    await expect(devicesSection(page)).toHaveCount(0);
-    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });
 

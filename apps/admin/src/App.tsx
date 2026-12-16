@@ -200,7 +200,7 @@ export function App() {
     principal.retry();
   }
 
-  function signedIn(key: string, credential: Principal | null): void {
+  function signedIn(key: string, credential: Principal): void {
     setApiKey(key);
     setKey(key);
     principal.set(credential);
@@ -208,8 +208,10 @@ export function App() {
     navigate({ name: 'tenants' });
   }
 
+  // The pages, the navigation and the header use the permissions of the principal. The app
+  // shows them only after it knows the principal. The sign-in and status pages do not use them.
   return (
-    <PermissionsProvider principal={principal.state.status === 'ok' ? principal.state.principal : null}>
+    <PermissionsProvider principal={principal.state.status === 'ok' ? principal.state.principal : undefined}>
       <Layout route={route} signedIn={apiKey !== null && ready} onSignOut={() => signOut(t('app.signedOut'))}>
         {route.name === 'sign-in' ? (
           <SignInPage message={message} onSignedIn={signedIn} />

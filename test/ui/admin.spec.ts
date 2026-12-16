@@ -647,14 +647,16 @@ test.describe('signed in', () => {
     await expectKeyboardFocusVisible(page);
   });
 
-  test('identity read page shows a lock and tolerates a missing sessions list', async ({ page }) => {
+  test('identity read page shows a lock, and a 404 of the sessions list as an error of its section', async ({ page }) => {
     await mockApi(page, [{ path: /\/sessions$/, status: 404, body: problem(404, 'Not found.', 'not_found') }]);
     await page.goto('/#/tenants/ten_01JACME/identities/idn_01JALAN');
     await expect(h1(page, 'alan@example.com')).toBeVisible();
     await expect(page.getByText(/^Locked until Dec 13, 2026(,| at) 12:00:00 UTC\. Cause: code_guessing\.$/)).toBeVisible();
     await expect(page.getByRole('table', { name: 'Credentials' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Sessions' })).toHaveCount(0);
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    const sessions = page.getByRole('region', { name: 'Sessions' });
+    await expect(sessions.getByRole('alert')).toContainText('Cannot load the sessions.');
+    await expect(sessions.getByRole('alert')).toContainText('not_found');
+    await expect(page.getByRole('alert')).toHaveCount(1);
     await expectNoAxeViolations(page);
   });
 

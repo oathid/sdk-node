@@ -489,6 +489,27 @@ test.describe('the credential of the session', () => {
     await expectHeader(page, 'tenant admin desk', 'Tenant admin');
   });
 
+  test('when the credential loads, the focus stays on its control, and the title becomes the title of the page', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, principal('owner'));
+    // Hold GET /me until the skip link has the focus. Then the mock above answers.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/admin/v1/me', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/#/tenants');
+    await expect(h1(page, 'Signing in')).toBeVisible();
+    await expect(page).toHaveTitle('Signing in - OathID Admin');
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    await tabTo(page, skip);
+    release();
+    await expect(h1(page, 'Tenants')).toBeVisible();
+    await expect(page).toHaveTitle('Tenants - OathID Admin');
+    await expect(skip).toBeFocused();
+  });
+
   test('the person can sign out while the app reads the credential', async ({ page }) => {
     await signIn(page);
     await mockRolesApi(page, principal('owner'));
@@ -522,16 +543,30 @@ test.describe('the credential of the session', () => {
     await expect(page.getByRole('status')).toContainText('Sign in again.');
   });
 
-  test('with a server without GET /me, the sign-in checks the key with a list, and the app shows all actions', async ({ page }) => {
+  test('a 404 of GET /me stops the sign-in with an error, and the app sends no other request', async ({ page }) => {
     const requests = await mockRolesApi(page, { status: 404, body: problem(404, 'Not found.', 'not_found') });
     await page.goto('/#/sign-in');
     await page.getByLabel('API key').fill(API_KEY);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(h1(page, 'Tenants')).toBeVisible();
-    expect(requests.some((r) => r.path === '/tenants' && r.method === 'GET')).toBe(true);
-    await expect(page.getByRole('link', { name: 'Create tenant' })).toBeVisible();
-    await expect(page.getByRole('banner').locator('.principal')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('The sign-in failed.');
+    await expect(alert).toContainText('not_found');
+    await expect(h1(page, 'Sign in')).toBeVisible();
+    expect(requests.map((r) => r.path)).toEqual(['/me']);
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+  });
+
+  test('after a reload, a 404 of GET /me shows the error, and no action', async ({ page }) => {
+    await signIn(page);
+    const requests = await mockRolesApi(page, { status: 404, body: problem(404, 'Not found.', 'not_found') });
+    await page.goto('/#/tenants');
+    await expect(h1(page, 'Signing in')).toBeVisible();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Cannot load the role of the API key.');
+    await expect(alert).toContainText('not_found');
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
+    expect(requests.map((r) => r.path)).toEqual(['/me']);
   });
 
   test('a hovered button keeps its contrast in the forced-colors mode', async ({ page }) => {

@@ -126,8 +126,8 @@ export function describeUserAgent(userAgent: string | null | undefined): { brows
  *
  * Each known device has a "Revoke" button (`DELETE /v1/devices/{device_id}`). The page shows
  * a confirmation before it revokes the device of this browser. That revocation removes
- * the device cookie, but the session stays. If the server has no device endpoints (404),
- * the page shows no devices section.
+ * the device cookie, but the session stays. If the list of the devices does not load, also
+ * for a 404, the devices section shows an error.
  *
  * In a browser without WebAuthn, the section of the passkeys tells that this browser cannot
  * use passkeys, in place of the button "Add a passkey".
@@ -186,8 +186,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
   protected sessionAction: string | null = null;
   protected devices: DeviceItem[] = [];
   protected devicesCursor: string | null = null;
-  /** `unavailable`: the server has no device endpoints. */
-  protected devicesState: 'idle' | 'loading' | 'ready' | 'error' | 'unavailable' = 'idle';
+  protected devicesState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
   protected devicesMessage: SectionMessage | null = null;
   /** The ID of the device of a revoke in progress. */
   protected deviceAction: string | null = null;
@@ -551,12 +550,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
         this.requireSignIn();
         return;
       }
-      if (error instanceof ProblemError && error.status === 404 && !cursor && !this.devices.length) {
-        /* A server without the known devices (oathid/oathid#142): the page shows no devices section. */
-        this.devicesState = 'unavailable';
-        return;
-      }
-      /* The section shows the alert error.devices.load for this state. */
+      /* The section shows the alert error.devices.load for this state, also for a 404. */
       this.devicesState = 'error';
     }
   }
@@ -815,10 +809,7 @@ export class OathIDAccountElement extends OathIDFlowElement {
     </li>`;
   }
 
-  private renderDevices(): TemplateResult | typeof nothing {
-    if (this.devicesState === 'unavailable') {
-      return nothing;
-    }
+  private renderDevices(): TemplateResult {
     const t = this.t;
     const headingId = `${this.idPrefix}-section-devices`;
     return html`<section

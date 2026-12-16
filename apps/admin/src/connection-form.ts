@@ -439,8 +439,7 @@ export function connectionToValues(connection: Connection): ConnectionValues {
     type,
     name: str(connection.name),
     enabled: connection.enabled === true,
-    // The default of the Admin API is true.
-    button: connection.button !== false,
+    button: connection.button,
     domains: Array.isArray(connection.domains) ? connection.domains.filter((d) => typeof d === 'string').join('\n') : '',
     trust_email_verified: connection.trust_email_verified === true,
     client_id: str(connection.client_id),

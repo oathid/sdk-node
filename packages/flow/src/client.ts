@@ -261,7 +261,8 @@ export class FlowClient {
   }
 
   /**
-   * Read the current session. Returns `null` if no session exists.
+   * Read the current session. Returns `null` if no session exists (401). Each other error,
+   * for example a 404, throws.
    * In browser mode, the SDK keeps the `csrf_token` of the response for `signOut`, `revokeSession`
    * and `revokeDevice`.
    */
@@ -271,7 +272,7 @@ export class FlowClient {
       this.sessionCsrfToken = typeof session?.csrf_token === 'string' && session.csrf_token ? session.csrf_token : undefined;
       return session;
     } catch (error) {
-      if (error instanceof OathIDError && 'status' in error && (error.status === 401 || error.status === 404)) {
+      if (error instanceof OathIDError && 'status' in error && error.status === 401) {
         this.sessionCsrfToken = undefined;
         return null;
       }

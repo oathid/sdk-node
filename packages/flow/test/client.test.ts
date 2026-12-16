@@ -191,6 +191,14 @@ describe('FlowClient in browser mode', () => {
     await expect(client.session()).resolves.toBeNull();
   });
 
+  it('throws a ProblemError for a 404 of the session read', async () => {
+    const client = new FlowClient({ fetch: mockFetch(problem('not_found', 404)) });
+    const error = await client.session().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProblemError);
+    expect((error as ProblemError).status).toBe(404);
+    expect((error as ProblemError).code).toBe('not_found');
+  });
+
   it('reads the session and signs out with its CSRF token', async () => {
     const fetch = mockFetch(json({ id: 'ses_1', identity: { id: 'idn_1' }, csrf_token: 'c2Vzcw' }), new Response(null, { status: 204 }));
     const client = new FlowClient({ fetch });

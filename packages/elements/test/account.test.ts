@@ -372,11 +372,12 @@ describe('<oathid-account> known devices', () => {
     await vi.waitFor(() => expect(more().getAttribute('aria-disabled')).toBe('false'));
   });
 
-  it('shows no devices section if the server has no device endpoints (404)', async () => {
+  it('shows the error state of the devices section for a 404 of the list', async () => {
     const notFound = new ProblemError({ code: 'not_found', status: 404, title: 'Not found.' }, 404);
     const el = await mount(fakeClient({ sessions: [session('ses_1', { current: true })], devices: async () => Promise.reject(notFound) }));
-    await vi.waitFor(() => expect(el.querySelector('.oathid-session')).not.toBeNull());
-    await vi.waitFor(() => expect(el.querySelector('[data-section="devices"]')).toBeNull());
+    await vi.waitFor(() => expect(el.querySelector('[data-section="devices"]')?.getAttribute('data-state')).toBe('error'));
+    expect(el.querySelector('[data-section="devices"] [role="alert"]')?.textContent?.trim()).toBe('The list of devices did not load. Try again.');
+    expect(el.querySelector('[data-section="devices"] button')?.textContent?.trim()).toBe('Try again');
     expect(el.querySelector('[data-section="export"]')).not.toBeNull();
   });
 
