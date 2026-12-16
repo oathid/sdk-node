@@ -53,12 +53,21 @@ export async function expectKeyboardFocusVisible(page: Page, maxTabs = 60): Prom
     const selector =
       'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     let count = 0;
+    /* The Tab key moves to one radio button of a group, and the arrow keys move in the group. Thus count each group one time. */
+    const radioGroups = new Set<string>();
+    const isNewControl = (el: HTMLElement): boolean => {
+      if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return true;
+      const group = `${el.form ? Array.from(document.forms).indexOf(el.form) : -1}:${el.name}`;
+      if (radioGroups.has(group)) return false;
+      radioGroups.add(group);
+      return true;
+    };
     const walk = (root: Document | ShadowRoot) => {
       for (const el of Array.from(root.querySelectorAll<HTMLElement>('*'))) {
         if (el.matches(selector)) {
           const rect = el.getBoundingClientRect();
           const style = getComputedStyle(el);
-          if (rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden') {
+          if (rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && isNewControl(el)) {
             count++;
           }
         }

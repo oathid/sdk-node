@@ -40,6 +40,7 @@ import {
   type StepBlock,
 } from './render';
 import { installStyles } from './styles';
+import { connectionAutoOpenUrl } from './connections';
 import { applyTheme, colorMode } from '@oathid/theme';
 
 type Status = 'loading' | 'ready' | 'complete' | 'ended';
@@ -87,8 +88,11 @@ const RETRYABLE_END_TEXTS = new Set(['', 'error.network', 'error.unknown']);
 /* The end states of a sign-in flow that offer the account recovery. */
 const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
 
-/* The steps of a sign-in flow after the person is signed in. They do not offer the recovery. */
-const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent']);
+/*
+ * The steps of a sign-in flow after the person is signed in. They do not offer the recovery.
+ * The steps `profile` and `link_connection` come after a sign-in (Preview 3).
+ */
+const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent', 'profile', 'link_connection']);
 
 /* The value of `link-error` after a magic link that is not valid, and the text of that end state. */
 const LINK_EXPIRED = 'expired';
@@ -190,6 +194,10 @@ export class OathIDFlowElement extends LitElement {
    * the server does not support it.
    */
   locale = '';
+  /**
+   * Open no different page without a click: no redirect after the result, and no automatic
+   * open of the start URL of the step `connection`. The screen shows a link in each case.
+   */
   noRedirect = false;
   noTheme = false;
   /** The default logo. The logo of the theme of the tenant replaces it. */
@@ -642,12 +650,27 @@ export class OathIDFlowElement extends LitElement {
     try {
       const next = await this.client.submit(flow, values);
       this.handleFlow(next);
+      this.openConnection(flow.step.name, next);
     } catch (error) {
       /* A reload after an error (for example step_mismatch) is not the result of this submit. */
       this.submitGroup = undefined;
       this.handleError(error);
     } finally {
       this.busy = false;
+    }
+  }
+
+  /**
+   * Open the start URL of the step `connection` in the same window, if the submit of the
+   * step `identifier` gave that step (see `connectionAutoOpenUrl`). The screen also shows
+   * the link of the connection. Thus the person can select it if the browser does not
+   * open the URL.
+   */
+  protected openConnection(submittedStep: string, next: Flow): void {
+    /* A screen that is not on the page opens no URL. */
+    const url = this.noRedirect || !this.isConnected ? undefined : connectionAutoOpenUrl(submittedStep, next);
+    if (url) {
+      globalThis.location?.assign(url);
     }
   }
 

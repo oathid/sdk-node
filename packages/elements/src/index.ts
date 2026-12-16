@@ -13,6 +13,7 @@ export * from './logout-element';
 export * from './link-element';
 export * from './error-element';
 export * from './render';
+export * from './connections';
 export * from './i18n';
 export * from './theme';
 export * from './styles';
