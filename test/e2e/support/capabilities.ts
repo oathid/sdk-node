@@ -35,6 +35,7 @@ export type ServerFeature =
   | 'connections'
   | 'password'
   | 'sms_code'
+  | 'identity_import'
   | 'account_linking';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
@@ -52,11 +53,19 @@ const TITLES: Record<ServerFeature, string> = {
   connections: 'the connections of an upstream sign-in (oathid/oathid#35, Preview 3)',
   password: 'the passwords (oathid/oathid#34, Preview 3)',
   sms_code: 'the SMS codes (oathid/oathid#33, Preview 3)',
+  identity_import: 'the identity import (oathid/oathid#42, Preview 3)',
   account_linking: 'the link of a connection on the account page (oathid/oathid#39, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
-const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>(['admin_principal', 'connections', 'password', 'sms_code', 'account_linking']);
+const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
+  'admin_principal',
+  'connections',
+  'password',
+  'sms_code',
+  'identity_import',
+  'account_linking',
+]);
 
 /* The features whose probe must have more than the server: a session, or a client (see requireAccountLinking, createThirdPartyClient). */
 type ProbedLater = 'consent' | 'account_linking';
@@ -156,6 +165,21 @@ const PROBES: Record<Exclude<ServerFeature, ProbedLater>, Probe> = {
   },
   password: () => flowMethodProbe('password'),
   sms_code: () => flowMethodProbe('sms_code'),
+  // The Admin API lists the identity import jobs of a tenant (Preview 3). An earlier server
+  // has no route: 404, and the body can be a text that is not JSON.
+  async identity_import() {
+    const path = `/tenants/${await devTenantId()}/identity-imports?limit=1`;
+    let res: Awaited<ReturnType<typeof admin<{ data?: unknown }>>>;
+    try {
+      res = await admin<{ data?: unknown }>(path);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return `GET /admin/v1/tenants/{tenant_id}/identity-imports gave a body that is not JSON (${error.message}), not 200 with a list`;
+    }
+    return res.status === 200 && Array.isArray(res.body?.data)
+      ? null
+      : `GET /admin/v1/tenants/{tenant_id}/identity-imports gave HTTP ${res.status}, not 200 with a list`;
+  },
 };
 
 /**

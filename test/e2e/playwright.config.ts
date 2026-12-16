@@ -51,7 +51,7 @@ const chromiumGates = engines.includes('chromium');
 // projects "account" also run linked-accounts.spec.ts: the link of a test provider on the
 // account page. It skips if the server has no link of a connection (Preview 3).
 const engineGates = [
-  { gate: 'quickstart', testMatch: /(quickstart|connections)\.spec\.ts/ },
+  { gate: 'quickstart', testMatch: /\/(quickstart|connections)\.spec\.ts$/ },
   { gate: 'a11y', testMatch: /a11y\.spec\.ts/ },
   { gate: 'trace', testMatch: /trace\.spec\.ts/ },
   { gate: 'consent', testMatch: /consent\.spec\.ts/ },
@@ -101,7 +101,7 @@ export default defineConfig({
     ...(chromiumGates
       ? [
           { name: 'images', testMatch: /(images|proxies)\.spec\.ts/, use: chromium },
-          { name: 'quickstart', testMatch: /(quickstart|connections)\.spec\.ts/, use: chromium },
+          { name: 'quickstart', testMatch: /\/(quickstart|connections)\.spec\.ts$/, use: chromium },
           { name: 'oidc-client', testMatch: /oidc-client\.spec\.ts/, use: chromium },
           { name: 'a11y', testMatch: /a11y\.spec\.ts/, use: chromium },
           { name: 'trace', testMatch: /trace\.spec\.ts/, use: chromium },

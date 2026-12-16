@@ -22,6 +22,11 @@ export const env = {
    * network of the stack.
    */
   runnerAddress: value('OATHID_RUNNER_ADDRESS', '172.30.57.1'),
+  /**
+   * The public listener of oathid, without the UI containers. The stack publishes it for
+   * the upstream tenant of the connections gate. oathid gets to it at the same URL.
+   */
+  upstreamUrl: value('OATHID_UPSTREAM_URL', 'http://localhost:8080'),
   /** The sample app. */
   sampleUrl: value('OATHID_SAMPLE_URL', 'http://localhost:3001'),
   /** The Mailpit API. */
@@ -34,11 +39,6 @@ export const env = {
   clientId: value('OATHID_CLIENT_ID', 'cli_sample'),
   /** The redirect URI of the client of the dev seed. */
   redirectUri: value('OATHID_REDIRECT_URI', 'http://localhost:3001/callback'),
-  /**
-   * The server on the network of the stack. The server calls the token endpoint and the
-   * userinfo endpoint of the upstream tenant at this address (support/upstream.ts).
-   */
-  upstreamInternalUrl: value('OATHID_UPSTREAM_INTERNAL_URL', 'http://oathid:8080'),
   /** A text that is different for each test run. */
   runId: value('OATHID_E2E_RUN_ID', `local${Date.now().toString(36)}`),
 };

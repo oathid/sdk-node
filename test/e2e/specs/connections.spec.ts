@@ -3,7 +3,18 @@ import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
 import { requireServerFeatures } from '../support/capabilities';
-import { env } from '../support/env';
+import { env, personEmail } from '../support/env';
+import { Inbox } from '../support/mailpit';
+import {
+  createUpstream,
+  removeOldConnections,
+  removeUpstream,
+  requireUpstreamListener,
+  routeUpstreamUi,
+  signInAtUpstream,
+  type Connection,
+  type Upstream,
+} from '../support/upstream';
 
 // Gate: the start of a sign-in through an upstream provider (oathid/sdk-node#38). The test
 // makes an OAuth 2 connection in the dev tenant. The identifier step of the sign-in then
@@ -25,27 +36,12 @@ const PROVIDER = 'https://upstream.example';
 const CLIENT_ID = 'oathid-e2e';
 const NAME_PREFIX = 'E2E provider ';
 
-interface Connection {
-  id: string;
-  name: string;
-  callback_url: string;
-}
-
 let connection: Connection | undefined;
-
-/** Removes the connections of earlier runs that stopped before their end. */
-async function removeOldConnections(tenantId: string): Promise<void> {
-  const list = await admin<{ data: Connection[] }>(`/tenants/${tenantId}/connections?limit=200`);
-  if (list.status !== 200) throw new Error(`GET connections: HTTP ${list.status}`);
-  for (const old of list.body.data.filter((c) => c.name.startsWith(NAME_PREFIX))) {
-    await admin(`/tenants/${tenantId}/connections/${old.id}`, { method: 'DELETE' });
-  }
-}
 
 test.beforeAll(async () => {
   await requireServerFeatures('connections');
   const tenantId = await devTenantId();
-  await removeOldConnections(tenantId);
+  await removeOldConnections(NAME_PREFIX);
   const res = await admin<Connection>(`/tenants/${tenantId}/connections`, {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
@@ -54,6 +50,9 @@ test.beforeAll(async () => {
       name: `${NAME_PREFIX}${env.runId}`,
       enabled: true,
       client_id: CLIENT_ID,
+      // The server must have a secret and the trust of the email claim. The test stops at the provider.
+      client_secret: 'e2e-not-used',
+      trust_email_verified: true,
       authorization_endpoint: `${PROVIDER}/authorize`,
       token_endpoint: `${PROVIDER}/token`,
       userinfo_endpoint: `${PROVIDER}/userinfo`,
@@ -109,4 +108,76 @@ test('a person starts the sign-in through a connection with the keyboard only', 
   expect(params.get('state')).toBeTruthy();
   expect(params.get('code_challenge')).toBeTruthy();
   expect(params.get('code_challenge_method')).toBe('S256');
+});
+
+// Gate: a sign-in through an OIDC connection, from the button to the app (oathid/sdk-node#12).
+// A second tenant of the same oathid container is the OIDC provider (support/upstream.ts).
+// The stack runs oathid in the dev role and publishes its public listener at
+// env.upstreamUrl (deploy/compose.yaml).
+//
+// The person uses the keyboard only on the screens of the account app. The account app
+// serves the tenant of its host only. Thus the test does the sign-in at the upstream tenant
+// through its Flow API, with the cookies of the browser (see signInAtUpstream).
+test.describe('a sign-in through an OIDC connection to a second tenant', () => {
+  let upstream: Upstream | undefined;
+
+  test.beforeAll(async () => {
+    await requireServerFeatures('connections');
+    await requireUpstreamListener();
+    upstream = await createUpstream(`${NAME_PREFIX}OIDC ${env.runId}`, 'E2E dev tenant ');
+  });
+
+  test.afterAll(async () => {
+    if (!upstream) return;
+    const created = upstream;
+    upstream = undefined;
+    await removeUpstream(created);
+  });
+
+  test('a person signs in to the sample app through the OIDC connection with the keyboard only', async ({ page, browserName }) => {
+    const created = upstream!.connection;
+    const email = personEmail('upstream-oidc', browserName);
+    const inbox = await Inbox.open(email);
+    await routeUpstreamUi(page);
+
+    await page.goto('/');
+    await ui.tabTo(page, page.getByRole('button', { name: 'Sign in' }));
+    await page.keyboard.press('Enter');
+    await ui.expectSignInScreen(page);
+
+    // The redirect nodes are one group. The link has the name of the connection.
+    const link = page.getByRole('group').getByRole('link', { name: `Continue with ${created.name}` });
+    await ui.tabTo(page, link);
+    await page.keyboard.press('Enter');
+
+    await signInAtUpstream(page, email, inbox);
+
+    // The callback sends the browser back to the sign-in screen. The flow continues: the
+    // offer of a passkey for the new identity, then the result.
+    await page.waitForURL((url) => url.origin === new URL(env.issuer).origin || url.origin === new URL(env.sampleUrl).origin);
+    const skip = page
+      .getByRole('button', { name: ui.labels.skipPasskey })
+      .or(page.getByRole('button', { name: ui.labels.skipPasskeyUnsupported }));
+    const offered = await Promise.race([
+      skip.waitFor({ state: 'visible', timeout: 30_000 }).then(
+        () => true,
+        () => false,
+      ),
+      page.waitForURL(`${env.sampleUrl}/**`, { timeout: 30_000 }).then(
+        () => false,
+        () => false,
+      ),
+    ]);
+    if (offered) {
+      await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+      await ui.tabTo(page, skip);
+      await page.keyboard.press('Enter');
+    }
+
+    await expect(page).toHaveURL(`${env.sampleUrl}/`);
+    await expect(page.locator('#signed-in')).toBeVisible();
+    await expect(page.locator('#userinfo')).toContainText('"status": 200');
+    const userinfo = JSON.parse((await page.locator('#userinfo').textContent()) ?? '{}') as { body: { email?: string } };
+    expect(userinfo.body.email).toBe(email);
+  });
 });

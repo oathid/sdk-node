@@ -1,225 +1,228 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { admin, devTenantId } from './admin-api';
 import { env } from './env';
 import type { Inbox } from './mailpit';
 
-// A test provider for the gates of the upstream connections. A second tenant of the same
-// server is the OAuth 2 provider of a connection of the dev tenant (record 0032, item 70).
+// The test provider of the gates of the upstream connections. A second tenant of the same
+// oathid container is the OIDC provider of a connection of the dev tenant. Thus the gates
+// use no image of a provider.
 //
-// - The browser opens the authorization endpoint of the upstream tenant at the issuer of
-//   the stack (env.issuer).
-// - The server calls the token endpoint and the userinfo endpoint of the upstream tenant on
-//   the network of the stack (env.upstreamInternalUrl). The server accepts an http URL and
-//   a private network only in the dev role, with OATHID_UPSTREAM_ALLOWED_NETWORKS
-//   (deploy/compose.yaml).
-// - The upstream tenant has no UI. Its authorization endpoint sends the browser to the UI
-//   URL of the tenant, a host in the reserved domain "example" (RFC 2606). A route of the
-//   page answers that request. Then the test does the sign-in at the upstream tenant
-//   through the Flow API, with the cookies of the browser (page.request). The page opens
-//   the result URL, and the upstream tenant sends the browser to the callback URL of the
-//   connection.
+// - The stack runs oathid in the dev role, and publishes its public listener at
+//   env.upstreamUrl (deploy/compose.yaml). In the dev role only, oathid calls an upstream
+//   server with http. OATHID_UPSTREAM_ALLOWED_NETWORKS lets it call its own loopback
+//   address. The browser and oathid thus get to the issuer of the upstream tenant at the
+//   same URL.
+// - The account app serves the tenant of its host only. The authorize endpoint of the
+//   upstream tenant sends the browser to the UI URL of that tenant, a host in the reserved
+//   domain "example" (RFC 2606). A route of the page answers it (routeUpstreamUi). The
+//   test then does the sign-in at the upstream tenant through its Flow API, with the
+//   cookies of the browser (signInAtUpstream).
 
 const UPSTREAM_SLUG = 'e2e-upstream';
+/** The issuer of the upstream tenant. */
+export const upstreamIssuer = `${env.upstreamUrl}/t/${UPSTREAM_SLUG}`;
+/* The UI URL of the upstream tenant. */
 const UPSTREAM_UI = 'https://upstream-ui.example';
 
-export interface UpstreamConnection {
+export interface Connection {
   id: string;
   name: string;
   callback_url: string;
 }
 
-interface Tenant {
-  id: string;
-  slug?: string;
-  issuer: string;
+/** A connection of the dev tenant to the upstream tenant, and its client at the upstream tenant. */
+export interface Upstream {
+  tenantId: string;
+  clientId: string;
+  connection: Connection;
 }
 
-interface UpstreamFlow {
-  id: string;
-  state: string;
-  csrf_token?: string;
-  step?: { name: string } | null;
-  result?: { redirect_to?: string | null } | null;
-}
-
-/** Gives the upstream tenant. The first run makes it. The tenants of the Admin API stay. */
-async function upstreamTenant(): Promise<Tenant> {
+/** Gives the ID of the upstream tenant. It makes the tenant if it does not exist. */
+async function upstreamTenantId(): Promise<string> {
   let cursor: string | null = null;
   do {
-    const page: { status: number; body: { data: Tenant[]; next_cursor: string | null } } = await admin(
-      `/tenants?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-    );
-    if (page.status !== 200) throw new Error(`GET /admin/v1/tenants: HTTP ${page.status}`);
+    const page: { status: number; body: { data: Array<{ id: string; slug: string; issuer: string }>; next_cursor: string | null } } =
+      await admin(`/tenants?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    if (page.status !== 200) throw new Error(`GET /tenants: HTTP ${page.status}`);
     const found = page.body.data.find((t) => t.slug === UPSTREAM_SLUG);
-    if (found) return found;
+    if (found && found.issuer !== upstreamIssuer) {
+      throw new Error(`The tenant ${UPSTREAM_SLUG} has the issuer ${found.issuer}, not ${upstreamIssuer}. Delete the tenant, or set OATHID_UPSTREAM_URL.`);
+    }
+    if (found) return found.id;
     cursor = page.body.next_cursor;
   } while (cursor);
-  const res = await admin<Tenant>('/tenants', {
+  const res = await admin<{ id: string }>('/tenants', {
     method: 'POST',
     headers: { 'Idempotency-Key': crypto.randomUUID() },
-    body: JSON.stringify({ slug: UPSTREAM_SLUG, name: 'E2E upstream provider', issuer: `${env.issuer}/t/${UPSTREAM_SLUG}`, ui_url: UPSTREAM_UI }),
+    body: JSON.stringify({ slug: UPSTREAM_SLUG, name: 'E2E upstream provider', issuer: upstreamIssuer, ui_url: UPSTREAM_UI }),
   });
-  if (res.status !== 201) throw new Error(`POST /admin/v1/tenants: HTTP ${res.status} ${JSON.stringify(res.body)}`);
-  return res.body;
+  if (res.status !== 201) throw new Error(`POST /tenants: HTTP ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body.id;
 }
 
-/* The name of the client of a connection at the upstream tenant. */
-const clientName = (connectionName: string) => `Downstream ${connectionName}`;
+/** Removes the clients of the upstream tenant with the name prefix, for example of earlier runs that stopped before their end. */
+async function removeOldClients(tenantId: string, prefix: string): Promise<void> {
+  const list = await admin<{ data: Array<{ id: string; name: string }> }>(`/tenants/${tenantId}/clients?limit=200`);
+  if (list.status !== 200) throw new Error(`GET clients of the upstream tenant: HTTP ${list.status}`);
+  for (const old of list.body.data.filter((c) => c.name.startsWith(prefix))) {
+    await admin(`/tenants/${tenantId}/clients/${old.id}`, { method: 'DELETE' });
+  }
+}
 
-/**
- * Removes the connections of the dev tenant with the name prefix, and their clients at the
- * upstream tenant. For example, an earlier run stopped before its end.
- */
-export async function removeConnections(namePrefix: string): Promise<void> {
+/** Removes the connections of the dev tenant with the name prefix, for example of earlier runs that stopped before their end. */
+export async function removeOldConnections(prefix: string): Promise<void> {
   const tenantId = await devTenantId();
-  const list = await admin<{ data: UpstreamConnection[] }>(`/tenants/${tenantId}/connections?limit=200`);
+  const list = await admin<{ data: Connection[] }>(`/tenants/${tenantId}/connections?limit=200`);
   if (list.status !== 200) throw new Error(`GET connections: HTTP ${list.status}`);
-  for (const old of list.body.data.filter((c) => c.name.startsWith(namePrefix))) {
+  for (const old of list.body.data.filter((c) => c.name.startsWith(prefix))) {
     await admin(`/tenants/${tenantId}/connections/${old.id}`, { method: 'DELETE' });
   }
-  const upstream = await upstreamTenant();
-  const clients = await admin<{ data: Array<{ id: string; name: string }> }>(`/tenants/${upstream.id}/clients?limit=200`);
-  if (clients.status !== 200) throw new Error(`GET clients of the upstream tenant: HTTP ${clients.status}`);
-  for (const old of clients.body.data.filter((c) => c.name.startsWith(clientName(namePrefix)))) {
-    await admin(`/tenants/${upstream.id}/clients/${old.id}`, { method: 'DELETE' });
-  }
 }
 
-/** The connection of the dev tenant to the upstream tenant. */
-export class Upstream {
-  readonly connection: UpstreamConnection;
-  private readonly tenant: Tenant;
-  private readonly clientId: string;
+/** Skips the test if the runner cannot get to the published listener of oathid. */
+export async function requireUpstreamListener(): Promise<void> {
+  const reachable = await fetch(`${env.upstreamUrl}/health/live`, { signal: AbortSignal.timeout(5_000) }).then(
+    (res) => res.ok,
+    () => false,
+  );
+  test.skip(
+    !reachable,
+    `The stack does not publish the public listener of oathid at ${env.upstreamUrl} (OATHID_UPSTREAM_URL). Use deploy/compose.yaml of this repository.`,
+  );
+}
 
-  private constructor(connection: UpstreamConnection, tenant: Tenant, clientId: string) {
-    this.connection = connection;
-    this.tenant = tenant;
-    this.clientId = clientId;
-  }
+/**
+ * Makes an enabled OIDC connection with a button in the dev tenant, and its client in the
+ * upstream tenant. It first removes the clients of earlier runs with `clientPrefix`. Call
+ * `removeUpstream` at the end: else each sign-in screen of the other gates shows the
+ * connection.
+ */
+export async function createUpstream(connectionName: string, clientPrefix: string): Promise<Upstream> {
+  const devTenant = await devTenantId();
+  const tenantId = await upstreamTenantId();
+  await removeOldClients(tenantId, clientPrefix);
 
-  /**
-   * Makes an enabled connection with a button in the dev tenant, and its client at the
-   * upstream tenant. Call `remove()` at the end: else each sign-in screen of the other
-   * gates shows the connection.
-   */
-  static async create(name: string): Promise<Upstream> {
-    const tenant = await upstreamTenant();
-    const devTenant = await devTenantId();
-    const internal = `${env.upstreamInternalUrl}/t/${UPSTREAM_SLUG}`;
-    const created = await admin<UpstreamConnection>(`/tenants/${devTenant}/connections`, {
+  // 1. The connection of the dev tenant. The client of the provider does not exist at this time.
+  const created = await admin<Connection>(`/tenants/${devTenant}/connections`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify({
+      type: 'oidc',
+      name: connectionName,
+      enabled: true,
+      client_id: 'pending',
+      client_secret: 'pending',
+      issuer: upstreamIssuer,
+      scopes: ['openid', 'email', 'profile'],
+      trust_email_verified: true,
+    }),
+  });
+  if (created.status !== 201) throw new Error(`POST connections: HTTP ${created.status} ${JSON.stringify(created.body)}`);
+  const upstream: Upstream = { tenantId, clientId: '', connection: created.body };
+
+  try {
+    // 2. The client of the connection in the upstream tenant. Its redirect URI is the callback URL.
+    const client = await admin<{ id: string; client_secret?: string }>(`/tenants/${tenantId}/clients`, {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({
-        type: 'oauth2',
-        name,
-        enabled: true,
-        // The client of the upstream tenant must have the callback URL of the connection. The patch below sets the real values.
-        client_id: 'pending',
-        client_secret: 'pending',
-        authorization_endpoint: `${tenant.issuer}/oauth2/authorize`,
-        token_endpoint: `${internal}/oauth2/token`,
-        userinfo_endpoint: `${internal}/oauth2/userinfo`,
-        scopes: ['openid', 'email'],
-        mapping: { email: 'email' },
-      }),
-    });
-    if (created.status !== 201) {
-      throw new Error(
-        `POST connections: HTTP ${created.status} ${JSON.stringify(created.body)}. ` +
-          'The server must run in the dev role with OATHID_UPSTREAM_ALLOWED_NETWORKS (deploy/compose.yaml).',
-      );
-    }
-    const connection = created.body;
-    const client = await admin<{ id: string; client_secret?: string }>(`/tenants/${tenant.id}/clients`, {
-      method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({
-        name: clientName(name),
+        name: `${clientPrefix}${env.runId}`,
         first_party: true,
-        redirect_uris: [connection.callback_url],
+        redirect_uris: [created.body.callback_url],
         grant_types: ['authorization_code'],
-        scopes: ['openid', 'email'],
+        scopes: ['openid', 'email', 'profile'],
         token_endpoint_auth_method: 'client_secret_basic',
       }),
     });
     if (client.status !== 201 || !client.body.client_secret) {
-      await admin(`/tenants/${devTenant}/connections/${connection.id}`, { method: 'DELETE' });
-      throw new Error(`POST clients of the upstream tenant: HTTP ${client.status} ${JSON.stringify(client.body)}`);
+      throw new Error(`POST clients of the upstream tenant: HTTP ${client.status}, ${client.body.client_secret ? 'a' : 'no'} secret`);
     }
-    const upstream = new Upstream(connection, tenant, client.body.id);
-    const path = `/tenants/${devTenant}/connections/${connection.id}`;
+    upstream.clientId = client.body.id;
+
+    // 3. The connection gets the client ID and the secret.
+    const path = `/tenants/${devTenant}/connections/${created.body.id}`;
     const etag = created.headers.get('etag') ?? (await admin(path)).headers.get('etag');
-    const patched = etag
-      ? await admin(path, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/merge-patch+json', 'If-Match': etag },
-          body: JSON.stringify({ client_id: client.body.id, client_secret: client.body.client_secret }),
-        })
-      : undefined;
-    if (patched?.status !== 200) {
-      /* Keep the cause of the failure. The connections of the name prefix go at the start of the next run. */
-      await upstream.remove().catch(() => undefined);
-      throw new Error(
-        patched
-          ? `PATCH connection ${connection.id}: HTTP ${patched.status} ${JSON.stringify(patched.body)}`
-          : `The connection ${connection.id} has no ETag: the test cannot send If-Match`,
-      );
-    }
-    return upstream;
+    if (!etag) throw new Error(`The connection ${created.body.id} has no ETag: the test cannot send If-Match`);
+    const patched = await admin<Connection>(path, {
+      method: 'PATCH',
+      headers: { 'If-Match': etag, 'Content-Type': 'application/merge-patch+json' },
+      body: JSON.stringify({ client_id: client.body.id, client_secret: client.body.client_secret }),
+    });
+    if (patched.status !== 200) throw new Error(`PATCH connection: HTTP ${patched.status} ${JSON.stringify(patched.body)}`);
+  } catch (error) {
+    /* Keep the cause of the failure. */
+    await removeUpstream(upstream).catch(() => undefined);
+    throw error;
   }
+  return upstream;
+}
 
-  /** Removes the connection and the client at the upstream tenant. */
-  async remove(): Promise<void> {
-    const res = await admin(`/tenants/${await devTenantId()}/connections/${this.connection.id}`, { method: 'DELETE' });
-    await admin(`/tenants/${this.tenant.id}/clients/${this.clientId}`, { method: 'DELETE' });
-    if (res.status !== 204) throw new Error(`DELETE connection ${this.connection.id}: HTTP ${res.status}`);
+/** Removes the connection of the dev tenant and its client in the upstream tenant. */
+export async function removeUpstream(upstream: Upstream): Promise<void> {
+  const failed: string[] = [];
+  const removed = await admin(`/tenants/${await devTenantId()}/connections/${upstream.connection.id}`, { method: 'DELETE' });
+  if (removed.status !== 204) failed.push(`DELETE connection: HTTP ${removed.status}`);
+  if (upstream.clientId) {
+    const res = await admin(`/tenants/${upstream.tenantId}/clients/${upstream.clientId}`, { method: 'DELETE' });
+    if (res.status !== 204) failed.push(`DELETE client of the upstream tenant: HTTP ${res.status}`);
   }
+  if (failed.length) throw new Error(failed.join(', '));
+}
 
-  /** Answers the requests to the UI of the upstream tenant with an empty page. Call it before the page opens the link. */
-  async routeUi(page: Page): Promise<void> {
-    await page.route(`${UPSTREAM_UI}/**`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'text/html',
-        body: '<!doctype html><html lang="en"><title>Provider</title><h1>Provider</h1></html>',
-      }),
-    );
-  }
+/** Answers the requests to the UI of the upstream tenant with an empty page. Call it before the page opens the link of the connection. */
+export async function routeUpstreamUi(page: Page): Promise<void> {
+  await page.route(`${UPSTREAM_UI}/**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html lang="en"><title>Upstream</title><h1>Upstream provider</h1></html>',
+    }),
+  );
+}
 
-  /**
-   * Signs in at the upstream tenant with an email code, after the page opened the
-   * authorization endpoint. Then the page opens the result URL, and the upstream tenant
-   * sends the browser to the callback URL of the connection.
-   */
-  async signIn(page: Page, email: string, inbox: Inbox): Promise<void> {
-    await page.waitForURL(`${UPSTREAM_UI}/sign-in?**`);
-    const flowId = new URL(page.url()).searchParams.get('flow');
-    expect(flowId, 'the authorization endpoint of the upstream tenant gives a flow').toBeTruthy();
-    const base = `${env.issuer}/t/${UPSTREAM_SLUG}/v1/flows/${flowId}`;
-    const headers = { Accept: 'application/json', Origin: UPSTREAM_UI };
-    const read = async (): Promise<UpstreamFlow> => {
-      const res = await page.request.get(base, { headers });
-      expect(res.status(), `GET the upstream flow: ${await res.text()}`).toBe(200);
-      return (await res.json()) as UpstreamFlow;
-    };
-    let flow = await read();
-    const submit = async (values: Record<string, unknown>): Promise<void> => {
-      const step = flow.step?.name ?? '';
-      const res = await page.request.post(`${base}/submit`, {
-        headers: { ...headers, 'Content-Type': 'application/json', 'X-OathID-CSRF': flow.csrf_token ?? '' },
-        data: { step, values },
-      });
-      expect(res.status(), `the step ${step} of the upstream flow: ${await res.text()}`).toBe(200);
-      flow = (await res.json()) as UpstreamFlow;
-    };
-    await submit({ identifier: email, method: 'email_code' });
-    await submit({ code: await inbox.nextCode() });
-    if (flow.step?.name === 'passkey_enroll') {
-      await submit({ action: 'skip' });
-    }
-    expect(flow.state, `the upstream flow is at the step ${flow.step?.name}`).toBe('completed');
-    const target = flow.result?.redirect_to;
-    expect(target, 'the upstream flow gives the URL of the authorization endpoint').toBeTruthy();
-    await page.goto(target!);
+interface UpstreamFlow {
+  state: string;
+  csrf_token?: string;
+  step?: { name: string } | null;
+  result?: { redirect_to?: unknown } | null;
+}
+
+/**
+ * The part of the provider: the person signs in at the upstream tenant with an email code.
+ * The authorize endpoint of the upstream tenant sends the browser to its UI path
+ * (`{ui_url}/sign-in?flow=`). The account app does not serve that tenant, thus a route of
+ * the page gives an empty page there (routeUpstreamUi). The test then sends the steps to the
+ * Flow API of the upstream tenant through page.request, which has the cookies of the
+ * browser (the flow cookie). At the end, the browser opens the `redirect_to` of the result.
+ * The upstream tenant sends the browser to the callback URL of the connection.
+ */
+export async function signInAtUpstream(page: Page, email: string, inbox: Inbox): Promise<void> {
+  await page.waitForURL(`${UPSTREAM_UI}/sign-in?flow=*`);
+  const flowId = new URL(page.url()).searchParams.get('flow')!;
+  const headers = { Accept: 'application/json', Origin: UPSTREAM_UI };
+  const read = await page.request.get(`${upstreamIssuer}/v1/flows/${flowId}`, { headers });
+  expect(read.status(), 'GET the flow of the upstream tenant').toBe(200);
+  let flow = (await read.json()) as UpstreamFlow;
+  for (let i = 0; i < 6 && flow.state === 'active'; i++) {
+    const step = flow.step?.name ?? '';
+    const values: Record<string, unknown> =
+      step === 'identifier'
+        ? { identifier: email, method: 'email_code' }
+        : step === 'code'
+          ? { code: await inbox.nextCode() }
+          : step === 'passkey_enroll'
+            ? { action: 'skip' }
+            : {};
+    if (!Object.keys(values).length) throw new Error(`The upstream flow has the step "${step}". The test does not know it.`);
+    const res = await page.request.post(`${upstreamIssuer}/v1/flows/${flowId}/submit`, {
+      headers: { ...headers, 'X-OathID-CSRF': flow.csrf_token ?? '' },
+      data: { step, values },
+    });
+    expect(res.status(), `POST the step ${step} of the upstream flow`).toBeLessThan(300);
+    flow = (await res.json()) as UpstreamFlow;
   }
+  expect(flow.state, 'the state of the upstream flow').toBe('completed');
+  const target = flow.result?.redirect_to;
+  expect(typeof target, 'the redirect_to of the upstream result').toBe('string');
+  await page.goto(target as string);
 }

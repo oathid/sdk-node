@@ -32,6 +32,8 @@ import type {
   IdentitySchemaCreate,
   SigningKey,
 } from './types';
+// Connections and identity imports (oathid/sdk-node#15).
+import type { Connection, ConnectionCreate, ConnectionWrite, IdentityImport } from './types';
 
 /*
  * Contract checks. The type checker does these checks (`yarn typecheck`).
@@ -72,6 +74,11 @@ export const fromServer = {
   webhook: (v: AdminApi.Webhook): Webhook => v,
   webhookWithSecret: (v: AdminApi.WebhookWithSecret): WebhookWithSecret => v,
   webhookList: (v: AdminApi.WebhookList): ListResponse<Webhook> => v,
+  // Connections and identity imports (oathid/sdk-node#15).
+  connection: (v: AdminApi.Connection): Connection => v,
+  connectionList: (v: AdminApi.ConnectionList): ListResponse<Connection> => v,
+  identityImport: (v: AdminApi.IdentityImport): IdentityImport => v,
+  identityImportList: (v: AdminApi.IdentityImportList): ListResponse<IdentityImport> => v,
 };
 
 export const toServer = {
@@ -87,4 +94,8 @@ export const toServer = {
   flowDefinitionUpdate: (v: FlowDefinitionUpdate): AdminApi.FlowDefinitionUpdate => v,
   webhookCreate: (v: WebhookCreate): AdminApi.WebhookCreate => v,
   webhookUpdate: (v: WebhookUpdate): AdminApi.WebhookUpdate => v,
+  // Connections and identity imports (oathid/sdk-node#15). A connection update is a JSON
+  // Merge Patch: the result of the patch is a ConnectionWrite. The import body is NDJSON text.
+  connectionCreate: (v: ConnectionCreate): AdminApi.ConnectionCreate => v,
+  connectionWrite: (v: ConnectionWrite): AdminApi.ConnectionUpdate => v,
 };

@@ -5,11 +5,20 @@ import { axeViolations } from '../support/axe';
 import { requireAccountLinking, requireServerFeatures } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
-import { Upstream, removeConnections } from '../support/upstream';
+import {
+  createUpstream,
+  removeOldConnections,
+  removeUpstream,
+  requireUpstreamListener,
+  routeUpstreamUi,
+  signInAtUpstream,
+  type Upstream,
+} from '../support/upstream';
 
 // Gate: the linked accounts of the account page (oathid/sdk-node#13). A person links an
 // account of a test provider on the account page and removes the link, with the keyboard
-// only. The test provider is a second tenant of the same server (support/upstream.ts).
+// only. The test provider is a second tenant of the same oathid container
+// (support/upstream.ts).
 //
 // The `settings` flow and the connections are server features. The link of a connection
 // in the `settings` flow is a server feature of Preview 3 (oathid/oathid#39). The test
@@ -27,12 +36,16 @@ let upstream: Upstream | undefined;
 
 test.beforeAll(async () => {
   await requireServerFeatures('settings', 'connections');
-  await removeConnections(NAME_PREFIX);
-  upstream = await Upstream.create(`${NAME_PREFIX}${env.runId}`);
+  await requireUpstreamListener();
+  await removeOldConnections(NAME_PREFIX);
+  upstream = await createUpstream(`${NAME_PREFIX}${env.runId}`, 'E2E linked accounts ');
 });
 
 test.afterAll(async () => {
-  await upstream?.remove();
+  if (!upstream) return;
+  const created = upstream;
+  upstream = undefined;
+  await removeUpstream(created);
 });
 
 /** Signs in on the account page with an email code, and waits for the sections of the `settings` flow. */
@@ -63,7 +76,7 @@ test('a person links a test provider on the account page and removes the link, w
   const inbox = await Inbox.open(email);
   const upstreamEmail = personEmail('linked-upstream', browserName);
   const upstreamInbox = await Inbox.open(upstreamEmail);
-  await upstream!.routeUi(page);
+  await routeUpstreamUi(page);
 
   await openAccount(page, email, inbox);
   await requireAccountLinking(page, connection.id);
@@ -79,7 +92,7 @@ test('a person links a test provider on the account page and removes the link, w
   //    the server sends the browser back to the account page with the flow.
   await ui.tabTo(page, link, 80);
   await page.keyboard.press('Enter');
-  await upstream!.signIn(page, upstreamEmail, upstreamInbox);
+  await signInAtUpstream(page, upstreamEmail, upstreamInbox);
   await page.waitForURL(/\/account\?flow=/);
   await expect(section.getByRole('status')).toHaveText(`${connection.name} is linked.`);
   await expect(section.getByRole('heading', { level: 2 })).toBeFocused();
