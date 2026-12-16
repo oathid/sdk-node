@@ -193,7 +193,8 @@ export class FlowClient {
    * - With `code`: the function submits the step `connection_return` with `code` and the
    *   PKCE `code_verifier` of the start of the flow.
    * - With `error` (for example `connection_failed`): the function reads the flow. The step
-   *   `identifier` then has the step message `error.connection_failed`.
+   *   of the `redirect` nodes (`identifier`, or `step_up` for a step-up) then has the step
+   *   message `error.connection_failed`.
    *
    * The function returns the next flow: the next step or the result. If the person closes
    * the system browser, submit `action` = `cancel` in the step `connection_return`.

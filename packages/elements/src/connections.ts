@@ -23,6 +23,10 @@ const IDENTIFIER_STEP = 'identifier';
  * The step must have one `redirect` node with a safe URL (see `safeLinkUrl`). A flow in
  * native mode gives undefined, because the app opens the URL in the system browser.
  *
+ * The step `step_up` also has `redirect` nodes: the connections of the identity for a
+ * step-up. The screen never opens such a node without a click, also if the step has only
+ * one node. Thus the person always selects the provider of the step-up.
+ *
  * @param submittedStep The name of the step that the person submitted.
  * @param next The flow in the response of that submit.
  */

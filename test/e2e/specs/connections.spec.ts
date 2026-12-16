@@ -1,10 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
+import { requireServerFeatures, requireStepUpConnection } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
+import { authorize, discover } from '../support/oidc';
 import {
   createUpstream,
   removeOldConnections,
@@ -192,5 +193,110 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
     await expect(page.locator('#userinfo')).toContainText('"status": 200');
     const userinfo = JSON.parse((await page.locator('#userinfo').textContent()) ?? '{}') as { body: { email?: string } };
     expect(userinfo.body.email).toBe(email);
+  });
+});
+
+// Gate: a step-up through an OIDC connection (oathid/sdk-node#108). The test provider is the
+// upstream tenant of the gate above. A person signs in to the sample app through the
+// connection. Then the authorization request of the sample app has `max_age=0`. The session
+// exists, thus OathID starts a step_up flow, and the step-up screen shows the link of the
+// connection of the identity. The person confirms through the provider with the keyboard
+// only, and the sample app gets a new code.
+//
+// The start URL of the step-up sends `max_age=0` to the provider. The browser has a session
+// at the upstream tenant, thus that tenant starts its own step_up flow (see signInAtUpstream).
+//
+// The step-up through a connection is a server feature of Preview 3 (server release
+// 0.29.0). The probe of the feature must have a session, thus it reads the flow of the
+// step-up screen (requireStepUpConnection). Without the feature, the test skips.
+test.describe('a step-up through an OIDC connection to a second tenant', () => {
+  let upstream: Upstream | undefined;
+
+  test.beforeAll(async () => {
+    await requireServerFeatures('connections', 'step_up');
+    await requireUpstreamListener();
+    upstream = await createUpstream(`${NAME_PREFIX}Step-up ${env.runId}`, 'E2E step-up ');
+  });
+
+  test.afterAll(async () => {
+    if (!upstream) return;
+    const created = upstream;
+    upstream = undefined;
+    await removeUpstream(created);
+  });
+
+  /* The offer of a passkey after the first sign-in, if the screen shows it: the person skips it with the keyboard. */
+  async function skipPasskeyOffer(page: Page): Promise<void> {
+    const skip = page
+      .getByRole('button', { name: ui.labels.skipPasskey })
+      .or(page.getByRole('button', { name: ui.labels.skipPasskeyUnsupported }));
+    const offered = await Promise.race([
+      skip.waitFor({ state: 'visible', timeout: 30_000 }).then(
+        () => true,
+        () => false,
+      ),
+      page.waitForURL((url) => url.origin !== new URL(env.issuer).origin, { timeout: 30_000 }).then(
+        () => false,
+        () => false,
+      ),
+    ]);
+    if (!offered) return;
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await ui.tabTo(page, skip);
+    await page.keyboard.press('Enter');
+  }
+
+  test('the sample app asks for a new sign-in, and the person confirms it through the connection with the keyboard only', async ({ page, browserName }) => {
+    const created = upstream!.connection;
+    const email = personEmail('upstream-step-up', browserName);
+    const inbox = await Inbox.open(email);
+    const config = await discover();
+    const start = await routeUpstreamStart(page);
+
+    // 1. The person signs in through the connection. OathID makes an identity with the
+    //    credential of the connection.
+    const first = await authorize(page, config, async (p) => {
+      await ui.expectSignInScreen(p);
+      await ui.tabTo(p, p.getByRole('group').getByRole('link', { name: `Continue with ${created.name}` }));
+      await p.keyboard.press('Enter');
+      await signInAtUpstream(p, start, email, inbox);
+      await skipPasskeyOffer(p);
+    });
+    const signedIn = first.tokens.claims()!;
+    // The claim auth_time has a resolution of one second. Thus the test waits for more than
+    // one second. Then the auth_time of the step-up is larger, also on a fast computer.
+    await page.waitForTimeout(1_100);
+
+    // 2. The authorization request of the sample app has `max_age=0`. OathID sends the browser
+    //    to the step-up screen. The step step_up has the link of the connection in the group
+    //    connection.
+    const second = await authorize(
+      page,
+      config,
+      async (p) => {
+        await p.waitForURL(/\/step-up\?flow=/);
+        await expect(p.getByRole('heading', { level: 1, name: ui.labels.stepUpTitle })).toBeFocused();
+        await requireStepUpConnection(p, created.id);
+        const link = p.locator('[data-section="group:connection"]').getByRole('group').getByRole('link', { name: `Continue with ${created.name}` });
+        await expect(link).toBeVisible();
+        expect(await axeViolations(p), 'WCAG 2.2 AA violations on the step-up screen with a connection').toEqual([]);
+        expect(start.all(), 'the step-up screen does not open the provider without a click').toHaveLength(1);
+
+        // 3. The person opens the link. The provider confirms the person, and the callback
+        //    sends the browser back to the step-up screen. The flow is completed, and the
+        //    screen opens the authorize endpoint again. The sample app gets a new code.
+        await ui.tabTo(p, link);
+        await p.keyboard.press('Enter');
+        await signInAtUpstream(p, start, email, inbox, { stepUp: true });
+      },
+      undefined,
+      { max_age: '0' },
+    );
+    const steppedUp = second.tokens.claims()!;
+    expect(steppedUp.sub, 'the step-up keeps the identity').toBe(signedIn.sub);
+    expect(steppedUp.auth_time, 'the step-up gives a new authentication time').toBeGreaterThan(signedIn.auth_time!);
+    const authorizeUrls = start.all();
+    expect(authorizeUrls).toHaveLength(2);
+    expect(new URL(authorizeUrls[1]!).searchParams.get('max_age'), 'the start URL of the step-up sends max_age=0 to the provider').toBe('0');
   });
 });

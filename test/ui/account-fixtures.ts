@@ -354,6 +354,8 @@ export interface Recorded {
   exports: number;
   /** The connection IDs of the start URLs of "Link {name}" that the page opened. */
   links: string[];
+  /** The start URLs of the step `step_up` that the page opened: the flow and the connection. */
+  stepUpStarts: Array<{ flow: string; connection: string }>;
 }
 
 export interface AccountMockOptions {
@@ -384,30 +386,87 @@ export interface AccountMockOptions {
   linkResult?: 'linked' | 'linked_other';
   /** Each removal gets the step message `error.last_method`. */
   lastMethod?: boolean;
+  /**
+   * The OIDC connections of the identity. The step `step_up` of the `settings` flow and of
+   * the `step_up` flow has a redirect node for each. Its start URL goes to the provider of
+   * the mock. The callback sends the browser back to the UI path of the flow, as OathID does
+   * (Preview 3, server release 0.29.0).
+   */
+  stepUpConnections?: Connection[];
+  /**
+   * The result of the step-up at the provider: `ok` (default), or `failed` (the step
+   * `step_up` gets `error.connection_failed`). The mock reads it at each callback, thus a
+   * test can change it between two attempts.
+   */
+  stepUpConnectionResult?: 'ok' | 'failed';
 }
 
-/** The step `step_up` of the settings flow: a code from the authenticator app or the password (record 0032, item 51). */
-export function settingsStepUp() {
-  const flow = stepUpFlow();
-  const nodes = flow.step.nodes;
+/** The start URL of a connection in a flow of these mocks: `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. */
+export function connectionStartUrl(flowId: string, connectionId: string): string {
+  return `${ACCOUNT_URL}/v1/flows/${flowId}/connections/${connectionId}`;
+}
+
+/**
+ * The contents of the step `step_up`. `connections`: one redirect node `connection` in the
+ * group `connection` for each OIDC connection of the identity (Preview 3, server release
+ * 0.29.0). `totp`: the code from the authenticator app (default true). `messages`: the step
+ * messages, for example `error.connection_failed` after a return from the provider.
+ */
+export interface StepUpOptions {
+  connections?: Connection[];
+  totp?: boolean;
+  messages?: unknown[];
+}
+
+/* The nodes of the step `step_up`, in the sequence of the server: the intro, the methods of the identity, the connections, and the button cancel. */
+function stepUpNodes(flowId: string, { connections = [], totp = true }: StepUpOptions, password = false) {
+  return [
+    { type: 'text', name: 'step_up_intro', text: { key: 'info.step_up', text: 'Confirm that it is you to continue.', type: 'info' }, messages: [] },
+    ...(totp
+      ? [
+          {
+            type: 'input',
+            name: 'totp_code',
+            input_type: 'code',
+            group: 'totp',
+            required: true,
+            label: { key: 'field.totp_code', text: 'Code from the authenticator app' },
+            messages: [],
+          },
+          { type: 'button', name: 'method', value: 'totp', group: 'totp', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
+        ]
+      : []),
+    ...(password
+      ? [{ type: 'button', name: 'method', value: 'password', group: 'password', label: { key: 'button.password', text: 'Sign in with a password' }, messages: [] }]
+      : []),
+    /* A redirect node has no member messages (the schema of the node). */
+    ...connections.map((c) => ({
+      type: 'redirect',
+      name: 'connection',
+      value: c.id,
+      group: 'connection',
+      url: connectionStartUrl(flowId, c.id),
+      provider: c.provider,
+      label: { key: 'button.connection', text: `Continue with ${c.name}`, context: { name: c.name } },
+    })),
+    { type: 'button', name: 'action', value: 'cancel', label: { key: 'button.back_to_app', text: 'Back to the app' }, messages: [] },
+  ];
+}
+
+/** The step `step_up` of the `settings` flow: a code from the authenticator app or the password (record 0032, item 51), and the connections. */
+export function settingsStepUp(options: StepUpOptions = {}) {
+  const flow = stepUpFlow(options);
   return {
     ...flow,
     id: 'flw_set',
     type: 'settings',
     csrf_token: 'Y3NyZi1zZXQ',
-    step: {
-      ...flow.step,
-      nodes: [
-        ...nodes.slice(0, -1),
-        { type: 'button', name: 'method', value: 'password', group: 'password', label: { key: 'button.password', text: 'Sign in with a password' }, messages: [] },
-        nodes.at(-1)!,
-      ],
-    },
+    step: { ...flow.step, nodes: stepUpNodes('flw_set', options, true) },
   };
 }
 
-/** The step `step_up` of a step_up flow: a code from the authenticator app. */
-export function stepUpFlow() {
+/** The step `step_up` of a step_up flow: a code from the authenticator app, and the connections. */
+export function stepUpFlow(options: StepUpOptions = {}) {
   return {
     id: 'flw_up',
     type: 'step_up',
@@ -417,24 +476,33 @@ export function stepUpFlow() {
     client_id: 'cli_sample',
     step: {
       name: 'step_up',
-      nodes: [
-        { type: 'text', name: 'step_up_intro', text: { key: 'info.step_up', text: 'Confirm that it is you to continue.', type: 'info' }, messages: [] },
-        {
-          type: 'input',
-          name: 'totp_code',
-          input_type: 'code',
-          group: 'totp',
-          required: true,
-          label: { key: 'field.totp_code', text: 'Code from the authenticator app' },
-          messages: [],
-        },
-        { type: 'button', name: 'method', value: 'totp', group: 'totp', label: { key: 'button.continue', text: 'Continue' }, messages: [] },
-        { type: 'button', name: 'action', value: 'cancel', label: { key: 'button.back_to_app', text: 'Back to the app' }, messages: [] },
-      ],
-      messages: [],
+      nodes: stepUpNodes('flw_up', options),
+      messages: options.messages ?? [],
     },
     result: null,
   };
+}
+
+/* The provider of the step-up through a connection. It is not real: its host is in the reserved domain "example" (RFC 2606). */
+const PROVIDER = 'https://idp.example';
+
+/* A page that replaces its location with a URL, as a 303 does. WebKit cannot fulfill a request with a redirect status. */
+const replaceWith = (url: string) => ({
+  status: 200,
+  contentType: 'text/html',
+  body: `<!doctype html><html lang="en"><title>Redirect</title><script>location.replace(${JSON.stringify(url)})</script></html>`,
+});
+
+/* The name of the step of a flow of these mocks, or undefined. */
+function stepName(flow: unknown): string | undefined {
+  return (flow as { step?: { name?: string } | null } | null)?.step?.name;
+}
+
+const notFound = () => ({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'not_found', title: 'Not found.' }) });
+
+/** The message `error.connection_failed` of a connection. */
+export function connectionFailed(name: string) {
+  return message('error.connection_failed', `The sign-in with ${name} did not complete. Try again or use a different method.`, 'error', { name });
 }
 
 /**
@@ -448,13 +516,34 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
   let devices = options.devices ?? deviceItems(3);
   const devicePageSize = options.devicePageSize ?? 20;
   let current: unknown = options.flow ?? settingsFlow(state);
-  const recorded: Recorded = { submits: [], revoked: [], revokedDevices: [], signOuts: [], starts: [], exports: 0, links: [] };
+  const recorded: Recorded = { submits: [], revoked: [], revokedDevices: [], signOuts: [], starts: [], exports: 0, links: [], stepUpStarts: [] };
   /* The step-up of the `settings` flow is done (linkNeedsStepUp and removeNeedsStepUp). */
   let settingsSteppedUp = false;
   /* The credential of a removal that waits for the step-up. */
   let pendingRemoval: string | null = null;
   let steppedUp = !options.exportNeedsStepUp;
   let stepUpReturn: string | null = null;
+  const stepUpConnections = options.stepUpConnections ?? [];
+  /* The step `step_up` of the `settings` flow, with the connections of the identity. */
+  const settingsStepUpStep = (messages: unknown[] = []) => settingsStepUp({ connections: stepUpConnections, messages });
+  /* The state of the step_up flow `flw_up`. */
+  let stepUpCurrent: unknown = stepUpFlow({ connections: stepUpConnections });
+  /* As the server: after the step-up of the `settings` flow, OathID applies the pending change. */
+  const afterSettingsStepUp = () => {
+    settingsSteppedUp = true;
+    if (!pendingRemoval) {
+      return settingsFlow(state);
+    }
+    const removed = pendingRemoval;
+    pendingRemoval = null;
+    state.credentials = state.credentials.filter((c) => c.id !== removed);
+    return settingsFlow(state, [message('success.credential_removed', 'The credential is removed.')]);
+  };
+  /* The `step_up` flow is completed: the result sends the browser to the `return_to` of its start. */
+  const stepUpCompleted = () => {
+    steppedUp = true;
+    return { id: 'flw_up', type: 'step_up', state: 'completed', step: null, result: { type: 'session', redirect_to: stepUpReturn } };
+  };
 
   await page.route('**/v1/theme**', (route) => route.fulfill(json({ id: 'default', tokens: {} })));
   await page.route(/\/v1\/flows(\?.*)?$/, (route) => {
@@ -462,7 +551,8 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
     recorded.starts.push(start);
     if (start.type === 'step_up') {
       stepUpReturn = start.return_to ?? null;
-      return route.fulfill(json(stepUpFlow(), 201));
+      stepUpCurrent = stepUpFlow({ connections: stepUpConnections });
+      return route.fulfill(json(stepUpCurrent, 201));
     }
     if (options.unauthenticated) {
       return route.fulfill({
@@ -474,7 +564,7 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
     return route.fulfill(json(current, 201));
   });
   await page.route(/\/v1\/flows\/[^/]+$/, (route) =>
-    route.fulfill(json(route.request().url().endsWith('/flw_up') ? stepUpFlow() : current)),
+    route.fulfill(json(route.request().url().endsWith('/flw_up') ? stepUpCurrent : current)),
   );
   await page.route('**/v1/flows/*/submit', (route) => {
     const body = route.request().postDataJSON() as { step: string; values: Record<string, unknown> };
@@ -487,21 +577,10 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
       return route.fulfill(json(flow, 400));
     };
     if (settingsFlowSubmit && body.step === 'step_up') {
-      if (v.method === 'password') {
-        next = passwordStep({ id: 'flw_set', type: 'settings' });
-      } else if (pendingRemoval) {
-        /* As the server: after the step-up, OathID applies the change. */
-        settingsSteppedUp = true;
-        state.credentials = state.credentials.filter((c) => c.id !== pendingRemoval);
-        pendingRemoval = null;
-        next = settingsFlow(state, [message('success.credential_removed', 'The credential is removed.')]);
-      } else {
-        settingsSteppedUp = true;
-        next = settingsFlow(state);
-      }
+      next = v.method === 'password' ? passwordStep({ id: 'flw_set', type: 'settings' }) : afterSettingsStepUp();
     } else if (settingsFlowSubmit && body.step === 'password') {
       if (v.action === 'back') {
-        next = settingsStepUp();
+        next = settingsStepUpStep();
       } else if (v.password !== ACCOUNT_PASSWORD) {
         return fail(
           passwordStep({ id: 'flw_set', type: 'settings', messages: [message('error.password_invalid', 'The identifier or the password is not correct.', 'error')] }),
@@ -520,10 +599,8 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
         next = settingsFlow(state, [message('success.password_saved', 'The password is saved.')]);
       }
     } else if (body.step === 'step_up') {
-      steppedUp = true;
-      return route.fulfill(
-        json({ id: 'flw_up', type: 'step_up', state: 'completed', step: null, result: { type: 'session', redirect_to: stepUpReturn } }),
-      );
+      stepUpCurrent = stepUpCompleted();
+      return route.fulfill(json(stepUpCurrent));
     }
     if (body.step === 'settings') {
       if (v.action === 'save_profile') {
@@ -536,7 +613,7 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
         return fail(settingsFlow(state, [message('error.last_method', 'You cannot remove your last sign-in method.', 'error')]));
       } else if (typeof v.remove_credential === 'string' && options.removeNeedsStepUp && !settingsSteppedUp) {
         pendingRemoval = v.remove_credential;
-        next = settingsStepUp();
+        next = settingsStepUpStep();
       } else if (typeof v.remove_credential === 'string') {
         state.credentials = state.credentials.filter((c) => c.id !== v.remove_credential);
         next = settingsFlow(state, [message('success.credential_removed', 'The credential is removed.')]);
@@ -544,7 +621,7 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
         state.consents = state.consents.filter((c) => c.client_id !== v.revoke_consent);
         next = settingsFlow(state, [message('success.consent_revoked', 'The consent is revoked.')]);
       } else if (v.action === 'set_password' || v.action === 'change_password') {
-        next = options.passwordNeedsStepUp ? settingsStepUp() : passwordCreate({ id: 'flw_set', type: 'settings' });
+        next = options.passwordNeedsStepUp ? settingsStepUpStep() : passwordCreate({ id: 'flw_set', type: 'settings' });
       } else if (v.action === 'add_totp') {
         next = settingsTotpEnroll();
       } else if (v.action === 'delete_account') {
@@ -582,14 +659,18 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
    */
   await page.route(/\/v1\/flows\/flw_set\/connections\/[^/?]+$/, (route) => {
     const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+    if (stepName(current) === 'step_up') {
+      /* The flow is at the step step_up: the start URL of a connection of the step-up. */
+      return startStepUp(route, 'flw_set', id);
+    }
     recorded.links.push(id);
     const connection = state.connections?.find((c) => c.id === id);
     if (!connection) {
-      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'not_found', title: 'Not found.' }) });
+      return route.fulfill(notFound());
     }
     const name = { name: connection.name };
     if (options.linkNeedsStepUp && !settingsSteppedUp) {
-      current = settingsStepUp();
+      current = settingsStepUpStep();
     } else if (options.linkResult === 'linked_other') {
       current = settingsFlow(state, [message('error.connection_linked_other', `This ${connection.name} account belongs to a different account.`, 'error', name)]);
     } else {
@@ -598,6 +679,51 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
     }
     const back = JSON.stringify(`${ACCOUNT_URL}/account?flow=flw_set`);
     return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><title>Provider</title><script>location.replace(${back})</script>` });
+  });
+  /*
+   * The step-up through a connection (Preview 3, server release 0.29.0). The start URL of a
+   * redirect node of the step `step_up` sends the browser to the provider. A connection that
+   * is not a connection of the identity gives 404, as the server. The provider page has a link
+   * to the callback. The callback gives the result of the step-up to the flow, and sends the
+   * browser to the UI path of the flow: `/account?flow=` or `/step-up?flow=`.
+   */
+  function startStepUp(route: Route, flowId: string, connectionId: string) {
+    if (!stepUpConnections.some((c) => c.id === connectionId)) {
+      return route.fulfill(notFound());
+    }
+    recorded.stepUpStarts.push({ flow: flowId, connection: connectionId });
+    const query = new URLSearchParams({ connection: connectionId, state: flowId, max_age: '0' });
+    return route.fulfill(replaceWith(`${PROVIDER}/authorize?${query}`));
+  }
+  await page.route(/\/v1\/flows\/flw_up\/connections\/[^/?]+$/, (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+    return stepName(stepUpCurrent) === 'step_up' ? startStepUp(route, 'flw_up', id) : route.fulfill(notFound());
+  });
+  await page.route(`${PROVIDER}/**`, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const callback = `${ACCOUNT_URL}/v1/connections/${params.get('connection')}/callback?code=abc&state=${params.get('state')}`;
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: `<!doctype html><html lang="en"><title>Provider</title><main><h1>Provider</h1><a href="${callback.replace(/&/g, '&amp;')}">Approve</a></main></html>`,
+    });
+  });
+  /* As the server: the state must name a flow at the step step_up, else the callback gives 404. */
+  await page.route('**/v1/connections/*/callback**', (route) => {
+    const url = new URL(route.request().url());
+    const id = decodeURIComponent(url.pathname.split('/').at(-2) ?? '');
+    const connection = stepUpConnections.find((c) => c.id === id);
+    const state = url.searchParams.get('state');
+    const ok = options.stepUpConnectionResult !== 'failed';
+    if (connection && state === 'flw_up' && stepName(stepUpCurrent) === 'step_up') {
+      stepUpCurrent = ok ? stepUpCompleted() : stepUpFlow({ connections: stepUpConnections, messages: [connectionFailed(connection.name)] });
+      return route.fulfill(replaceWith(`${ACCOUNT_URL}/step-up?flow=flw_up`));
+    }
+    if (connection && state === 'flw_set' && stepName(current) === 'step_up') {
+      current = ok ? afterSettingsStepUp() : settingsStepUpStep([connectionFailed(connection.name)]);
+      return route.fulfill(replaceWith(`${ACCOUNT_URL}/account?flow=flw_set`));
+    }
+    return route.fulfill(notFound());
   });
   await page.route(/\/v1\/sessions(\?.*)?$/, (route) => {
     const url = new URL(route.request().url());
