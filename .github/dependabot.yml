@@ -43,3 +43,17 @@ updates:
     commit-message:
       prefix: build
       include: scope
+  # The server image of the test stack (x-oathid-image in deploy/compose.yaml).
+  # Each new server release gets a pull request, and the e2e gates run against
+  # it there. If a gate does not pass with the new release, only that pull
+  # request stops, not main. Dependabot changes the tag and the digest together.
+  # The other images of the stack keep their versions.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: build
+      include: scope
+    allow:
+      - dependency-name: oathid/oathid

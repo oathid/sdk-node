@@ -71,6 +71,20 @@ To run the tests in one browser, give the Playwright projects, for example
 `yarn playwright test --project=account-webkit`, or set `OATHID_BROWSERS`, for example
 `OATHID_BROWSERS=webkit`. `README.md` and `test/e2e/README.md` give the project names.
 
+## Server version of the end-to-end gates
+
+The end-to-end gates run against one exact release of the server image
+`ghcr.io/oathid/oathid`. One line of `deploy/compose.yaml` (`x-oathid-image`) has the
+version tag and the digest. CI never uses the tag `latest`:
+`.github/scripts/server-image.sh` stops the e2e job and the load job if the stack uses it.
+
+Dependabot opens a pull request for each new server release, and CI runs the gates
+against the release in that pull request. If a gate does not pass with the new
+release, only that pull request stops, not `main`. Repair the gate before you merge the
+pull request.
+To run the gates against a different server image, set `OATHID_SERVER_IMAGE`. Read
+"Server version of the test stack" in `test/e2e/README.md`.
+
 ## TypeScript only
 
 All code is TypeScript. The repository contains no `.js`, `.mjs` or `.cjs` file. The
@@ -90,17 +104,18 @@ lefthook runs these hooks (`lefthook.yml`):
 
 CI runs the same checks again, because a person can skip a hook.
 
-A docs-only change has only Markdown files (`*.md`) and files in `docs/`. For a
-docs-only pull request, CI skips the build job, the e2e job and the load test. Their
-checks show "skipped". The commit, changelog, workflow and license checks always run.
+A docs-only change has only Markdown files (`*.md`) and files in `docs/`. A Markdown file
+in `packages/` is not docs, because the npm packages contain the README of each package.
+For a docs-only pull request, CI skips the build job, the e2e job and the load test.
+Their checks show "skipped". The commit, changelog, workflow and license checks always
+run.
 
-For a push to `main`, CI also examines each commit since the last release tag. If one of
-these commits changes a file that is not docs, CI runs all the jobs and the release job.
-Thus a docs-only push can start the release of a previous push. The release job makes the
-version from the types of all the commits since the last release tag (see
-[Releases](#releases)). If each commit since the last release tag changes only docs, CI
-skips these jobs and the release, also for a `feat` or `fix` commit. Without a release
-tag, CI examines only the files of the push.
+For a docs-only push to `main`, CI also calculates the next version, as the release job
+does. If CI gets a version, it runs all the jobs and the release job. Thus a docs-only
+push can release a previous push. A commit makes a release if its type is `feat`, `fix`
+or `perf`, or if it is a breaking change (see [Releases](#releases)). A `refactor`,
+`test`, `ci` or `chore` commit makes no release, and its pull request ran all the jobs.
+Without a release tag, CI runs all the jobs.
 
 ## Developer Certificate of Origin (DCO)
 

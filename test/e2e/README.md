@@ -23,7 +23,7 @@ the server, the UIs and the sample app. The workspace member is `@oathid/e2e`.
 | The admin app shows only the actions of the role of the API key. The test makes a key for each role with the key of the stack, signs in with each key, and revokes the keys at the end. The app sends no request that the Admin API refuses with 403. A support agent signs in with the keyboard only. It skips if the server has no `GET /admin/v1/me`. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-roles.spec.ts` | Chromium, Firefox and WebKit |
 | A person creates, updates and deletes a connection with the keyboard only, and the page never shows the client secret. A person uploads an NDJSON file with the keyboard only, and the job page shows the result and the lines with an error. The tests use a tenant of their own, and delete it at the end. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-connections.spec.ts` | Chromium, Firefox and WebKit |
 | The admin pages of the configuration resources, the keys, the modules and the secrets. Each test skips if the server does not have its feature. | `yarn workspace @oathid/e2e e2e:admin` | `specs/admin-*.spec.ts` | Chromium, Firefox and WebKit |
-| Passwords: a person registers with a password and signs out on the logout screen. Then the person signs in to the sample app with the password, with the keyboard only. The test adds the method `password` to the flow definitions `sign_in` and `registration`, and restores them at the end. The server accepts the method `sms_code` only with a phone identifier trait in the identity schema. Thus the SMS test makes such a schema for the flow definition `sign_in`, and restores `sign_in` and the tenant at the end. The Admin API cannot delete a schema, thus the new schema of each test stays in the dev tenant. The identifier field takes a phone number, and a phone number of a region that is not in `sms_countries` gets an error. The test stack has no SMS receiver and no SMS module, thus the test sends no SMS. Magic links: a person asks for a sign-in link on one device, and continues the sign-in on a second device with the keyboard only. When the person opens the link again, the sign-in page shows the error. No log has the token. The test adds the method `magic_link` to the flow definition `sign_in`, and restores it at the end. Each test skips if the server does not have its feature. The test of the access log of `account-ui` runs on each server. | `yarn workspace @oathid/e2e e2e:methods` | `specs/password.spec.ts`, `specs/sms.spec.ts`, `specs/magic-link.spec.ts` | Chromium, Firefox and WebKit |
+| Passwords: a person registers with a password and signs out on the logout screen. Then the person signs in to the sample app with the password, with the keyboard only. The test adds the method `password` to the flow definitions `sign_in` and `registration`, and restores them at the end. The server accepts the method `sms_code` only with a phone identifier trait in the identity schema. Thus the SMS test makes such a schema for the flow definition `sign_in`, and restores `sign_in` and the tenant at the end. The Admin API cannot delete a schema, thus the new schema of each test stays in the dev tenant. The identifier field takes a phone number, and a phone number of a region that is not in `sms_countries` gets an error. The test stack has no SMS receiver and no SMS module, thus the test sends no SMS. Magic links: a person asks for a sign-in link on one device, and continues the sign-in on a second device with the keyboard only. A reload of the link page loses the token, and "Sign in" then starts a new sign-in for the client of the preview. The person opens the link again, and the token stays valid. When the person opens the link again after the sign-in, the sign-in page shows the error. No log has the token. The test adds the method `magic_link` to the flow definition `sign_in`, and restores it at the end. Each test skips if the server does not have its feature. The test of the access log of `account-ui` runs on each server. | `yarn workspace @oathid/e2e e2e:methods` | `specs/password.spec.ts`, `specs/sms.spec.ts`, `specs/magic-link.spec.ts` | Chromium, Firefox and WebKit |
 | The attack simulator: email code guesses, refresh token reuse, many identifiers from one IP address | `yarn workspace @oathid/e2e e2e:attacks` | `specs/attacks.spec.ts` | Chromium. The attacks send their requests from Node.js. The page does only the email code sign-in. |
 | The load test of the flow steps writes the p95 baseline | `yarn workspace @oathid/e2e load` | `load/run.ts` | None |
 
@@ -37,7 +37,8 @@ Some gates use a server feature of Preview 2. Before such a gate, a probe in
 `support/capabilities.ts` asks the server of the stack for the feature. Without the
 feature, the gate skips, and the skip text gives the feature and the response of the
 server. Thus a gate starts to run when the server image of the stack gets its feature.
-The probes do not submit an identifier and do not send a code. Thus they do not change
+In CI, this occurs in the pull request that moves the server version (read
+"Server version of the test stack"). The probes do not submit an identifier and do not send a code. Thus they do not change
 the counts of the risk rules.
 
 | Feature | Probe: the server has the feature if | Gates |
@@ -62,6 +63,7 @@ the counts of the risk rules.
 | Tenant warnings (Preview 3) | The read of the dev tenant gives the list `warnings`. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `admin` (warnings) |
 | The link of a connection (Preview 3) | A session is necessary for the probe, thus the test calls it after the sign-in. The step `settings` of the account page has the redirect node `link_connection` of the connection of the test. The probe reads the flow of the page, and starts no flow. `OATHID_E2E_PREVIEW2` does not apply to this probe. | `account` (linked accounts) |
 | Magic links (Preview 3) | `POST /v1/links` with an unknown token gives `410` with the problem `flow_expired`. The probe uses no token and changes no data. | `methods` (magic links) |
+| The client of a link preview (Preview 3) | A token is necessary for the probe. The preview response of the link page in the magic link test has `client_id`. The probe sends no request. Without the feature, only the reload steps skip, and the skip text is an annotation of the test. | `methods` (magic links) |
 
 Set `OATHID_E2E_PREVIEW2=1` for a server that must have all features, for example the
 server of a Preview 2 release. Then a gate does not pass if the server does not have its
@@ -123,8 +125,9 @@ Chromium only. Obey these rules:
 
 Use one of these two stacks:
 
-- **The test stack of this repository.** It uses the published server image
-  `ghcr.io/oathid/oathid`. CI uses this stack. Log in to `ghcr.io` first.
+- **The test stack of this repository.** It uses one exact release of the published
+  server image `ghcr.io/oathid/oathid` (read "Server version of the test stack"). CI
+  uses this stack. The image is public, thus a docker login is not necessary.
 
   ```bash
   docker compose -f deploy/compose.yaml up --build --detach --wait
@@ -137,6 +140,45 @@ Use one of these two stacks:
   ```bash
   docker compose -f deploy/compose.yaml up --build --detach --wait
   ```
+
+## Server version of the test stack
+
+`deploy/compose.yaml` uses one exact release of the server image: a version tag and the
+digest of the image. One line has the version: the `image` of `x-oathid-image`. The
+services `migrate` and `oathid` use that line.
+
+CI never uses the tag `latest`. `.github/scripts/server-image.sh` examines the images
+in the e2e job and in the load job. It stops the job if an image of the stack uses
+`latest`. It also stops the job if the server image does not have an exact version and
+a digest.
+
+The version moves in a pull request:
+
+1. `oathid/oathid` publishes a new server release.
+2. Dependabot examines the server releases one time each day. For a new release, it
+   opens a pull request `build(deps): bump oathid/oathid ...`. The pull request
+   changes the tag and the digest together.
+3. CI runs all the gates against the new release in that pull request. If a gate does
+   not pass, only that pull request stops. The branch `main` does not change.
+4. Repair the gate before you merge the pull request.
+
+To move the version without Dependabot, change the tag and the digest of that line
+together. This command gives the digest of a release:
+
+```bash
+docker buildx imagetools inspect ghcr.io/oathid/oathid:0.25.0 --format '{{.Manifest.Digest}}'
+```
+
+To run the gates against a different server image, set `OATHID_SERVER_IMAGE` for each
+`docker compose up` of the test stack. The value is a full image reference, for example
+an earlier release or a local build of `oathid/oathid`:
+
+```bash
+OATHID_SERVER_IMAGE=ghcr.io/oathid/oathid:0.24.1 docker compose -f deploy/compose.yaml up --build --detach --wait
+```
+
+A gate of a server feature skips if the image does not have the feature (read "Server
+features of Preview 2").
 
 ## Run the gates
 
@@ -243,6 +285,7 @@ The default values agree with the two stacks.
 | `OATHID_BEHIND_LB_URL` | `http://localhost:8002`: the service `account-ui-behind-lb` of the test stack, an `account-ui` with `OATHID_UI_TRUSTED_PROXIES` |
 | `OATHID_UPSTREAM_URL` | `http://localhost:8080`: the published public listener of `oathid`. The issuer of the upstream tenant of the connections gate has this base, and oathid gets to it at the same URL. |
 | `OATHID_RUNNER_ADDRESS` | `172.30.57.1`: the address of the test computer for the UI containers, the gateway of the network of the test stack. `deploy/compose.yaml` also reads this variable. If you change it, set it for `docker compose up` too. |
+| `OATHID_SERVER_IMAGE` | The exact release of `x-oathid-image` in `deploy/compose.yaml`. Only `deploy/compose.yaml` reads this variable, thus set it for `docker compose up`. Read "Server version of the test stack". |
 | `OATHID_SAMPLE_URL` | `http://localhost:3001` |
 | `OATHID_MAILPIT_URL` | `http://localhost:8025` |
 | `OATHID_DEV_ADMIN_KEY` | `oak_dev_local_only_0000000000000000` |

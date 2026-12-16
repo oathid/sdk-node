@@ -21,6 +21,11 @@ const EXPIRED = {
   return_to: RETURN_TO,
 };
 
+/* The problem of a token that the server does not know: without the client of a flow. */
+const UNKNOWN = { type: EXPIRED.type, title: EXPIRED.title, status: 410, code: 'flow_expired', trace_id: EXPIRED.trace_id };
+/* The preview of the token gives the client and the return URL of its flow (oathid/oathid#217). */
+const PREVIEW = { address: 'a...@example.com', flow_type: 'sign_in', client_id: 'cli_sample', return_to: RETURN_TO };
+
 type Body = { step?: string; values?: Record<string, unknown> };
 
 interface LinkMock {
@@ -58,7 +63,7 @@ async function mockLink(page: Page, options: LinkMockOptions = {}): Promise<Link
     recorded.links.push(body);
     const reply = body.confirm
       ? (options.use ?? { status: 200, body: { flow_id: 'flw_link', flow_type: 'sign_in' } })
-      : (options.preview ?? { status: 200, body: { address: 'a...@example.com', flow_type: 'sign_in' } });
+      : (options.preview ?? { status: 200, body: PREVIEW });
     return route.fulfill(reply.status === 200 ? json(reply.body) : problemJson(reply.body, reply.status));
   });
   await page.route('**/v1/flows', (route) => {
@@ -112,6 +117,29 @@ const screens = {
     },
     ready: async (page) => {
       await expect(page.locator('button[data-action="link_continue"]')).toBeVisible();
+    },
+  },
+  reload: {
+    name: 'sign-in page after a reload of the link page',
+    path: `/link?client_id=cli_sample&return_to=${encodeURIComponent(RETURN_TO)}`,
+    mock: async (page) => {
+      await mockLink(page);
+    },
+    ready: async (page) => {
+      await page.waitForURL(/\/sign-in\?link_error=expired&client_id=cli_sample/);
+      await expect(page.locator('button[data-action="start_again"]')).toBeVisible();
+    },
+  },
+  unknown: {
+    name: 'sign-in page after a link that the server does not know',
+    path: LINK_PATH,
+    mock: async (page) => {
+      await mockLink(page, { preview: { status: 410, body: UNKNOWN } });
+    },
+    ready: async (page) => {
+      await page.waitForURL(/\/sign-in\?link_error=expired/);
+      await expect(page.locator('.oathid-actions button').first()).toBeVisible();
+      await expect(page.locator('button[data-action="start_again"]')).toHaveCount(0);
     },
   },
   expired: {
@@ -197,9 +225,10 @@ test.describe('link page', () => {
     await page.goto(LINK_PATH);
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeFocused();
     await expect(confirmText(page)).toHaveText('Sign in as a...@example.com on this device?');
-    /* The page removed the token from the address bar after the read. */
+    /* The page removed the token from the address bar after the read, and wrote the client of the preview into the query. */
     expect(new URL(page.url()).hash).toBe('');
     expect(new URL(page.url()).pathname).toBe('/link');
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ client_id: 'cli_sample', return_to: RETURN_TO });
     await expect(page).toHaveTitle('Sign in');
     await pressTab(page);
     const button = page.getByRole('button', { name: 'Continue the sign-in' });
@@ -266,6 +295,57 @@ test.describe('link page', () => {
     await expect(page).toHaveURL(/flow=flw_signin/);
     expect(new URL(page.url()).searchParams.has('link_error')).toBe(false);
     await expectTokenNotKept(page, mock, console);
+  });
+
+  test('after a reload of the link page, "Sign in" starts a new sign-in for the client of the preview with the keyboard only', async ({ page }) => {
+    const console = consoleTexts(page);
+    const mock = await mockLink(page, { flow: identifierWithMethods(['email_code', 'magic_link']) });
+    await page.goto(LINK_PATH);
+    await expect(confirmText(page)).toHaveText('Sign in as a...@example.com on this device?');
+    const read = new URL(page.url());
+    expect(`${read.pathname}${read.hash}`).toBe('/link');
+    expect(Object.fromEntries(read.searchParams)).toEqual({ client_id: 'cli_sample', return_to: RETURN_TO });
+    /* The reload loses the token: it was in memory only. The page sends no request for the link. */
+    await page.reload();
+    await page.waitForURL(/\/sign-in\?link_error=expired/);
+    const url = new URL(page.url());
+    expect(url.searchParams.get('client_id')).toBe('cli_sample');
+    expect(url.searchParams.get('return_to')).toBe(RETURN_TO);
+    await expect(page.getByRole('alert')).toHaveText('The sign-in link is not valid. It expired, or someone used it. Start the sign-in again.');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    expect(mock.links).toEqual([{ token: LINK_TOKEN }]);
+    expect(mock.starts).toEqual([]);
+    await pressTab(page);
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    expect(mock.starts).toEqual([expect.objectContaining({ type: 'sign_in', client_id: 'cli_sample', return_to: RETURN_TO })]);
+    await expect(page).toHaveURL(/flow=flw_signin/);
+    await expectTokenNotKept(page, mock, console);
+  });
+
+  test('a used token whose problem has no client opens the sign-in page with the client of the preview', async ({ page }) => {
+    const mock = await mockLink(page, { use: { status: 410, body: UNKNOWN } });
+    await page.goto(LINK_PATH);
+    await page.getByRole('button', { name: 'Continue the sign-in' }).press('Enter');
+    await page.waitForURL(/\/sign-in\?link_error=expired/);
+    const url = new URL(page.url());
+    expect(url.searchParams.get('client_id')).toBe('cli_sample');
+    expect(url.searchParams.get('return_to')).toBe(RETURN_TO);
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    expect(mock.links).toHaveLength(2);
+  });
+
+  test('a token that the server does not know, on a page without a client, gives only "Back" and starts no flow', async ({ page }) => {
+    const mock = await mockLink(page, { preview: { status: 410, body: UNKNOWN } });
+    /* An earlier page in the history: the person came from it. */
+    await page.goto('/sign-in?flow=flw_link');
+    await expect(page.getByText('You are signed in.')).toBeVisible();
+    await page.goto(LINK_PATH);
+    await page.waitForURL(/\/sign-in\?link_error=expired$/);
+    await expect(page.getByRole('alert')).toContainText('The sign-in link is not valid.');
+    await expect(page.locator('.oathid-card .oathid-actions').getByRole('button')).toHaveText(['Back']);
+    expect(mock.starts).toEqual([]);
   });
 
   test('a token that someone used after the preview also opens the sign-in page', async ({ page }) => {

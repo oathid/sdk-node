@@ -417,6 +417,14 @@ export interface LinkPreview {
   /** The masked email address of the flow, for example `a...@example.com`. */
   address: string;
   flow_type: FlowType;
+  /**
+   * The client of the flow of the token, or `null` if the flow has none. With `client_id`
+   * and `return_to`, the link page can start a new sign-in, for example after a reload.
+   * A server before oathid/oathid 0.24.0 does not give this member.
+   */
+  client_id?: string | null;
+  /** The `return_to` of the flow of the token, or `null` if the flow has none. */
+  return_to?: string | null;
   [extra: string]: unknown;
 }
 

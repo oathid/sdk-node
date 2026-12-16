@@ -390,7 +390,8 @@ export class FlowClient {
 
   /**
    * Preview the token of a magic link (`POST /v1/links` with the token alone). The token
-   * stays valid. The response has the masked email address of the flow and the flow type.
+   * stays valid. The response has the masked email address of the flow, the flow type, and
+   * the `client_id` and the `return_to` of the flow.
    * An unknown, expired or used token gives a `FlowExpiredError`: its `problem` can have
    * the `client_id` and the `return_to` of the flow. Do not keep the token in a log or a
    * storage.
