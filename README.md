@@ -100,8 +100,11 @@ Thus also set the variable in `admin-ui` when a load balancer is in front of it.
 The release workflow signs the two images with cosign and a key, by digest, for all
 platforms, on `ghcr.io` and on Docker Hub. The GitHub release also has `checksums.txt` with the SHA-256 checksums of the
 package files, its signature `checksums.txt.sig`, and the public key `cosign.pub`. The
-reference copy of the public key is `deploy/cosign.pub`. The signatures are not in the
-public transparency log. Thus you can examine them without access to the internet. Read
+reference copy of the public key is `deploy/cosign.pub`. Cosign also writes each
+signature to Rekor, the public transparency log of Sigstore. `checksums.txt.bundle` has
+the proof of the log entry of `checksums.txt`. With access to the internet, examine the
+signatures with the key and with their log entries. At a site without access to the
+internet, examine them with the key only. Read
 [Examine the signatures of a release](docs/how-to/verify-signatures.md).
 
 ## Requirements
