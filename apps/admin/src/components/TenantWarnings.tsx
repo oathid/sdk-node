@@ -27,11 +27,13 @@ export function WarningsNotice({ codes }: { codes: readonly string[] }) {
 
 /**
  * Read the tenant, and show its warnings. The notice shows nothing if the role cannot read the
- * tenant or if the read is not successful: the page of the notice stays usable. A change of `refresh`
- * reads the tenant again, for example after a save.
+ * tenant or sees only its summary fields. It also shows nothing if the read is not successful:
+ * the page of the notice stays usable. A change of `refresh` reads the tenant again, for example
+ * after a save.
  */
 export function TenantWarnings({ tenantId, refresh }: { tenantId: string; refresh?: string | undefined }) {
-  const allowed = usePermissions().can('getTenant', tenantId);
+  const permissions = usePermissions();
+  const allowed = permissions.fullTenant && permissions.can('getTenant', tenantId);
   const state = useLoad((signal) => (allowed ? api.getTenant(tenantId, signal) : Promise.resolve(null)), [tenantId, allowed, refresh]);
   return <WarningsNotice codes={state.status === 'ok' ? tenantWarnings(state.data) : []} />;
 }

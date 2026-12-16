@@ -190,7 +190,9 @@ function list<T>(items: T[]) {
 /**
  * Mock the Admin API for a credential. The mock gives the responses of GET /me in sequence,
  * and keeps the last response. The mock refuses each operation that the role cannot do with 403,
- * and each tenant that the key does not have with 403.
+ * and each tenant that the key does not have with 403. The server gives 404 for such a tenant:
+ * the 403 lets refused() find each request to it. The list of the tenants has only the tenants
+ * of the key, as on the server (oathid/sdk-node#114).
  */
 export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promise<Recorded[]> {
   const answers = Array.isArray(me) ? [...me] : [me];
@@ -235,7 +237,10 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
       return fulfill(route, status, body);
     };
     if (method !== 'GET') return send(405, problem(405, 'The method is not allowed.', 'method_not_allowed'));
-    if (path === '/tenants') return send(200, list(tenants));
+    if (path === '/tenants') {
+      const assigned = credential?.tenant_ids ?? [];
+      return send(200, list(assigned.length > 0 ? tenants.filter((t) => assigned.includes(t.id)) : tenants));
+    }
     if (path === '/api-keys') return send(200, list(apiKeys));
     const tenant = tenants.find((t) => t.id === tenantId);
     if (!tenant) return send(404, problem(404, 'The tenant does not exist.', 'not_found'));

@@ -65,6 +65,8 @@ const OPEN: Record<string, Route['name'][]> = {
     'connections', 'connection-new', 'connection', 'identity-imports', 'identity-import-new', 'identity-import',
     'modules', 'secrets', 'migrate-hook',
   ],
+  // The role lists the tenants (oathid/sdk-node#114). It sees only the summary fields of a tenant.
+  // Thus it does not open the tenant page, the modules and the hook page.
   support_agent: ['sign-in', 'tenants', 'identities', 'identity', 'audit-events', 'not-found'],
   auditor: [
     'sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'schemas', 'schema', 'signing-keys',
@@ -96,10 +98,21 @@ describe('roleCan', () => {
     expect(roleCan('owner', 'createTenant')).toBe(true);
     expect(roleCan('tenant_admin', 'createTenant')).toBe(false);
     expect(roleCan('support_agent', 'unlockIdentity')).toBe(true);
-    expect(roleCan('support_agent', 'listTenants')).toBe(false);
     expect(roleCan('auditor', 'listClients')).toBe(true);
     expect(roleCan('auditor', 'createClient')).toBe(false);
     expect(roleCan('auditor', 'exportIdentity')).toBe(false);
+  });
+
+  it('gives the read of the tenants to each role, and the changes of a tenant to the owner and the tenant admin', () => {
+    for (const role of ROLES) {
+      expect(roleCan(role, 'listTenants'), role).toBe(true);
+      expect(roleCan(role, 'getTenant'), role).toBe(true);
+    }
+    expect(roleCan('support_agent', 'createTenant')).toBe(false);
+    expect(roleCan('support_agent', 'updateTenant')).toBe(false);
+    expect(roleCan('support_agent', 'deleteTenant')).toBe(false);
+    expect(roleCan('tenant_admin', 'updateTenant')).toBe(true);
+    expect(roleCan('owner', 'deleteTenant')).toBe(true);
   });
 
   it('gives no operation to an unknown or empty role', () => {
@@ -132,9 +145,9 @@ describe('canOpen', () => {
     expect(permissions.can('deleteTenant')).toBe(true);
   });
 
-  it('opens only the pages without an operation for an unknown role', () => {
+  it('opens only the pages without an operation for an unknown role, thus not the start page', () => {
     const permissions = createPermissions(principal('staff'));
-    expect(ROUTES.filter((route) => permissions.canOpen(route)).map((route) => route.name)).toEqual(['sign-in', 'tenants', 'not-found']);
+    expect(ROUTES.filter((route) => permissions.canOpen(route)).map((route) => route.name)).toEqual(['sign-in', 'not-found']);
   });
 });
 
@@ -153,6 +166,34 @@ describe('the tenants of the key', () => {
     expect(permissions.can('listIdentities', OTHER)).toBe(false);
     expect(permissions.canOpen({ name: 'clients', tenantId: OTHER })).toBe(false);
     expect(permissions.canOpen({ name: 'tenants' })).toBe(true);
+  });
+
+  it('tells if the key has access to a tenant', () => {
+    const assigned = createPermissions(principal('support_agent', [TENANT]));
+    expect(assigned.hasTenant(TENANT)).toBe(true);
+    expect(assigned.hasTenant(OTHER)).toBe(false);
+    expect(assigned.hasTenant(null)).toBe(true);
+    expect(assigned.canOpen({ name: 'identities', tenantId: TENANT })).toBe(true);
+    expect(assigned.canOpen({ name: 'identities', tenantId: OTHER })).toBe(false);
+    expect(createPermissions(principal('support_agent')).hasTenant(OTHER)).toBe(true);
+    expect(createPermissions(null).hasTenant(OTHER)).toBe(true);
+  });
+});
+
+describe('the fields of a tenant', () => {
+  it('gives only the summary fields to the role support_agent, and all fields to the other roles', () => {
+    expect(createPermissions(principal('support_agent')).fullTenant).toBe(false);
+    for (const role of ['owner', 'tenant_admin', 'auditor']) expect(createPermissions(principal(role)).fullTenant, role).toBe(true);
+    expect(createPermissions(null).fullTenant).toBe(true);
+  });
+
+  it('does not open the pages with the other fields of a tenant for the role support_agent, which can read the tenant', () => {
+    const permissions = createPermissions(principal('support_agent'));
+    expect(permissions.can('getTenant', TENANT)).toBe(true);
+    for (const name of ['tenant', 'modules', 'migrate-hook'] as const) {
+      expect(permissions.canOpen({ name, tenantId: TENANT }), name).toBe(false);
+      expect(createPermissions(principal('auditor')).canOpen({ name, tenantId: TENANT }), name).toBe(true);
+    }
   });
 });
 

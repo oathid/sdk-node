@@ -25,7 +25,7 @@ import { SchemaNewPage } from './pages/SchemaNewPage';
 import { SchemaPage } from './pages/SchemaPage';
 import { SchemasPage } from './pages/SchemasPage';
 import { SigningKeysPage } from './pages/SigningKeysPage';
-import { navigate, parseHash, replaceUrl, routeHref, useHash, type Route } from './router';
+import { navigate, parseHash, replaceUrl, routeHref, tenantIdOf, useHash, type Route } from './router';
 import { usePrincipal } from './usePrincipal';
 // The configuration resources (oathid/sdk-node#14, part A).
 import { FlowDefinitionPage } from './pages/FlowDefinitionPage';
@@ -52,8 +52,13 @@ import { MigrateHookPage } from './pages/MigrateHookPage';
 
 
 function Page({ route }: { route: Route }) {
+  const permissions = usePermissions();
+  // A tenant that the API key cannot use (oathid/sdk-node#114). The Admin API gives 404
+  // not_found for each of its paths, as for a tenant that does not exist. Thus the app shows
+  // the page "not found", and sends no request.
+  if (!permissions.hasTenant(tenantIdOf(route))) return <NotFoundPage />;
   // A page that the role cannot open (oathid/sdk-node#16). The app shows no link to it.
-  if (!usePermissions().canOpen(route)) return <NotPermittedPage />;
+  if (!permissions.canOpen(route)) return <NotPermittedPage />;
   switch (route.name) {
     case 'tenants':
       return <TenantsPage />;
