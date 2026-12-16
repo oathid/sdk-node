@@ -120,18 +120,12 @@ export interface Identifier extends ApiObject {
   verified_at?: string | null;
 }
 
-export interface IdentityLock extends ApiObject {
-  cause: string;
-  until: string;
-}
-
 export interface Identity extends ApiObject {
   id: string;
   schema_id: string;
   state: 'active' | 'disabled';
   traits: Record<string, unknown>;
   identifiers: Identifier[];
-  lock: IdentityLock | null;
   created_at: string;
   updated_at: string;
 }

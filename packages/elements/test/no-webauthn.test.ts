@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmailCodeLockedError, FlowClient, isPasskeySupported, type Flow, type Step } from '@oathid/flow';
+import { FlowClient, isPasskeySupported, type Flow, type Step } from '@oathid/flow';
 import '../src/index';
 import { DEFAULT_TEXTS, isPasskeyCreationStep, withoutPasskeyCreation, type OathIDFlowElement } from '../src/index';
 
@@ -219,54 +219,5 @@ describe('the passkey_enroll step', () => {
       ['Add a passkey', true],
       ['Not now', false],
     ]);
-  });
-});
-
-describe('the email_code_locked banner', () => {
-  const codeStep = step(
-    [
-      { type: 'input', name: 'code', input_type: 'code', required: true, label: { key: 'field.code', text: 'Code' }, messages: [] },
-      { type: 'button', name: 'action', value: 'resend', label: { key: 'button.resend', text: 'Send a new code' } },
-    ],
-    'code',
-  );
-  const lockedTitle = 'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.';
-  const locked = () =>
-    Promise.reject(
-      new EmailCodeLockedError(
-        { type: 'https://docs.oathid.dev/errors/email_code_locked', title: lockedTitle, status: 429, code: 'email_code_locked' } as never,
-        429,
-      ),
-    );
-
-  async function lockedBanner(attrs: Record<string, string>) {
-    const el = await mount('oathid-sign-in', fakeClient(async () => flow(codeStep), locked), attrs);
-    el.querySelector<HTMLInputElement>('input[name="code"]')!.value = '000000';
-    el.querySelector('form')!.requestSubmit();
-    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
-    await el.updateComplete;
-    return el;
-  }
-
-  it('without WebAuthn: tells the person to wait or to recover the account, with the recovery link', async () => {
-    const el = await lockedBanner({ flow: 'flw_1', 'recovery-href': '/recovery' });
-    expect(el.querySelector('[role="alert"]')!.textContent).toBe(DEFAULT_TEXTS['error.email_code_locked.no_passkey']);
-    expect(el.querySelectorAll('a[data-action="recovery"]')).toHaveLength(1);
-    expect(passkeyTexts(el)).toEqual([]);
-  });
-
-  it('without WebAuthn and without the recovery: tells the person to wait', async () => {
-    const el = await lockedBanner({ flow: 'flw_1' });
-    expect(el.querySelector('[role="alert"]')!.textContent).toBe(DEFAULT_TEXTS['error.email_code_locked.wait']);
-    expect(el.querySelector('a[data-action="recovery"]')).toBeNull();
-    expect(passkeyTexts(el)).toEqual([]);
-  });
-
-  it('with WebAuthn: shows the text of the server, the passkey sign-in and the recovery link as before', async () => {
-    withWebAuthn();
-    const el = await lockedBanner({ flow: 'flw_1', 'recovery-href': '/recovery' });
-    expect(el.querySelector('[role="alert"]')!.textContent).toBe(lockedTitle);
-    expect(buttons(el).some((b) => b.textContent!.trim() === 'Sign in with a passkey')).toBe(true);
-    expect(el.querySelectorAll('a[data-action="recovery"]')).toHaveLength(1);
   });
 });

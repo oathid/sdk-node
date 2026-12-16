@@ -50,12 +50,6 @@ async function mockApi(page: Page, mocks: Mocks): Promise<void> {
 
 const fixed = (flow: unknown, status = 200): Handler => (route) => route.fulfill(json(flow, status));
 
-/* The email_code_locked problem of the server, for a submit of the code step. */
-const locked = () => ({
-  ...problem('email_code_locked', 429),
-  title: 'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.',
-});
-
 /* The selectors of the gates do not use texts, because the gates also run in the pseudo-locales. */
 async function submitCode(page: Page): Promise<void> {
   await page.locator('input[name="code"]').fill('000000');
@@ -124,16 +118,6 @@ const failedScreen: GateScreen = {
   ready: expectRecoveryLink,
 };
 
-const lockedScreen: GateScreen = {
-  name: 'email code lock in the code step',
-  path: '/sign-in?flow=flw_signin',
-  mock: (page) => mockApi(page, { get: fixed(signInCode()), submit: fixed(locked(), 429) }),
-  ready: async (page) => {
-    await submitCode(page);
-    await expectRecoveryLink(page);
-  },
-};
-
 const notFoundScreen: GateScreen = {
   name: 'flow not found without a client',
   path: '/sign-in?flow=flw_nope',
@@ -171,7 +155,6 @@ const RECOVERY_SCREENS = [recoveryIdentifierScreen, recoveryCodeScreen, recovery
 const CHANGED_SCREENS = [
   signInWithRecoveryScreen,
   failedScreen,
-  lockedScreen,
   notFoundScreen,
   networkScreen,
   accessDeniedScreen,
@@ -324,8 +307,8 @@ interface ErrorState {
   mocks?: Mocks;
   /** Do the steps that cause the error, after the page loads. */
   act?: (page: Page) => Promise<void>;
-  /** The accessible names of the actions that the state must show. A passkey action needs the WebAuthn API. */
-  actions: Array<{ role: 'button' | 'link'; name: string | RegExp; passkey?: true }>;
+  /** The accessible names of the actions that the state must show. */
+  actions: Array<{ role: 'button' | 'link'; name: string | RegExp }>;
 }
 
 const ERROR_STATES: ErrorState[] = [
@@ -386,16 +369,6 @@ const ERROR_STATES: ErrorState[] = [
     actions: [
       { role: 'button', name: 'Try again' },
       { role: 'button', name: 'Start again' },
-    ],
-  },
-  {
-    name: 'email_code_locked in the code step',
-    path: '/sign-in?flow=flw_signin',
-    mocks: { get: fixed(signInCode()), submit: fixed(locked(), 429) },
-    act: submitCode,
-    actions: [
-      { role: 'button', name: 'Sign in with a passkey', passkey: true },
-      { role: 'link', name: 'Cannot sign in? Recover your account' },
     ],
   },
   {
@@ -474,11 +447,8 @@ test.describe('each error state of the sign-in flow gives a next action', () => 
       const card = page.locator('.oathid-card');
       const controls = card.locator('button:visible, a[href]:visible');
       expect(await controls.count(), 'the state shows at least one action control').toBeGreaterThan(0);
-      const webAuthn = await hasWebAuthnApi(page);
       for (const action of state.actions) {
-        const control = card.getByRole(action.role, { name: action.name });
-        /* A browser without the WebAuthn API shows no passkey button. */
-        await (action.passkey && !webAuthn ? expect(control).toHaveCount(0) : expect(control).toBeVisible());
+        await expect(card.getByRole(action.role, { name: action.name })).toBeVisible();
       }
     });
   }

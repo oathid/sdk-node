@@ -12,7 +12,6 @@ const STORAGE_KEY = 'oathid.admin.apiKey';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The ICU data of each engine gives the English date and time in one of two forms:
 // "Dec 13, 2026, 12:00:00 UTC" (Chromium) or "Dec 13, 2026 at 12:00:00 UTC" (WebKit).
-const lockedUntil = /^Locked until Dec 13, 2026(,| at) 12:00:00 UTC$/;
 
 // The fixtures follow the schemas of api/openapi/admin.yaml (draft 0.1.0).
 // Some fixtures have one field that is not in the schema, to test the "Other fields" view.
@@ -156,7 +155,6 @@ const identities = [
     state: 'active',
     traits: { email: 'ada@example.com', name: 'Ada Lovelace' },
     identifiers: [{ type: 'email', value: 'ada@example.com', verified: true, verified_at: '2026-11-05T08:10:00Z' }],
-    lock: null,
     created_at: '2026-11-05T08:00:00Z',
     updated_at: '2026-12-01T08:00:00Z',
     metadata_public: { plan: 'pro' },
@@ -167,7 +165,6 @@ const identities = [
     state: 'active',
     traits: { email: 'alan@example.com' },
     identifiers: [{ type: 'email', value: 'alan@example.com', verified: false, verified_at: null }],
-    lock: { cause: 'code_guessing', until: '2026-12-13T12:00:00Z' },
     created_at: '2026-11-06T08:00:00Z',
     updated_at: '2026-12-13T11:00:00Z',
   },
@@ -362,7 +359,6 @@ async function mockApi(page: Page, overrides: Override[] = []): Promise<Recorded
           state: 'active',
           traits,
           identifiers: [{ type: 'email', value: String(traits.email), verified: false, verified_at: null }],
-          lock: null,
           created_at: now,
           updated_at: now,
         });
@@ -611,7 +607,6 @@ test.describe('signed in', () => {
     await expect(h1(page, 'Identities')).toBeVisible();
     await expect(page.getByRole('link', { name: 'ada@example.com' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'alan@example.com' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: lockedUntil })).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByLabel('Identifier').fill('alan@example.com');
@@ -626,7 +621,6 @@ test.describe('signed in', () => {
     const requests = await mockApi(page);
     await page.goto('/#/tenants/ten_01JACME/identities/idn_01JADA');
     await expect(h1(page, 'ada@example.com')).toBeVisible();
-    await expect(page.getByText('Not locked')).toBeVisible();
     await expect(page.getByText('sch_default')).toBeVisible();
     const identifiersTable = page.getByRole('table', { name: 'Identifiers' });
     await expect(identifiersTable.getByRole('cell', { name: 'ada@example.com' })).toBeVisible();
@@ -647,11 +641,10 @@ test.describe('signed in', () => {
     await expectKeyboardFocusVisible(page);
   });
 
-  test('identity read page shows a lock, and a 404 of the sessions list as an error of its section', async ({ page }) => {
+  test('identity read page shows a 404 of the sessions list as an error of its section', async ({ page }) => {
     await mockApi(page, [{ path: /\/sessions$/, status: 404, body: problem(404, 'Not found.', 'not_found') }]);
     await page.goto('/#/tenants/ten_01JACME/identities/idn_01JALAN');
     await expect(h1(page, 'alan@example.com')).toBeVisible();
-    await expect(page.getByText(/^Locked until Dec 13, 2026(,| at) 12:00:00 UTC\. Cause: code_guessing\.$/)).toBeVisible();
     await expect(page.getByRole('table', { name: 'Credentials' })).toBeVisible();
     const sessions = page.getByRole('region', { name: 'Sessions' });
     await expect(sessions.getByRole('alert')).toContainText('Cannot load the sessions.');

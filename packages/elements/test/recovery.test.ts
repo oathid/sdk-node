@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmailCodeLockedError, FlowClient, NetworkError, ProblemError, RateLimitedError, type Flow } from '@oathid/flow';
+import { FlowClient, NetworkError, ProblemError, RateLimitedError, type Flow } from '@oathid/flow';
 import '../src/index';
 import { DEFAULT_TEXTS, ELEMENTS, errorOffersRecovery, recoveryLink, type OathIDErrorElement, type OathIDFlowElement } from '../src/index';
 
@@ -209,24 +209,6 @@ describe('each end state of the sign-in flow gives a next action', () => {
     await vi.waitFor(() => expect(el.querySelector('form')).not.toBeNull());
     expect(starts).toBe(2);
     expect(client.get).toHaveBeenCalledTimes(1);
-  });
-
-  it('email_code_locked offers the recovery next to the message, and the step keeps its form', async () => {
-    const el = await mount(
-      'oathid-sign-in',
-      fakeClient(
-        async () => flow({ step: codeStep as Flow['step'], client_id: 'cli_1' }),
-        () => Promise.reject(new EmailCodeLockedError({ ...(problemBody('email_code_locked', 429) as object), title: 'Locked.' } as never, 429)),
-      ),
-      { flow: 'flw_1', 'recovery-href': '/recovery' },
-    );
-    el.querySelector<HTMLInputElement>('input[name="code"]')!.value = '000000';
-    el.querySelector('form')!.requestSubmit();
-    /* happy-dom has no WebAuthn API, thus the text does not tell the person to use a passkey (no-webauthn.test.ts). */
-    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toBe(DEFAULT_TEXTS['error.email_code_locked.no_passkey']));
-    await el.updateComplete;
-    expect(el.querySelectorAll('a[data-action="recovery"]')).toHaveLength(1);
-    expect(recoveryAnchor(el)!.closest('.oathid-messages')).not.toBeNull();
   });
 });
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EmailCodeLockedError,
   FlowExpiredError,
   OathIDError,
   ProblemError,
@@ -40,18 +39,6 @@ describe('problemToError', () => {
     const error = problemToError(problem('rate_limited', 429), 429, new Headers({ 'Retry-After': '30' }));
     expect(error).toBeInstanceOf(RateLimitedError);
     expect((error as RateLimitedError).retryAfter).toBe(30);
-  });
-
-  it('maps email_code_locked to EmailCodeLockedError, which is also a RateLimitedError', () => {
-    const error = problemToError(problem('email_code_locked', 429), 429, new Headers({ 'Retry-After': '900' }));
-    expect(error).toBeInstanceOf(EmailCodeLockedError);
-    expect(error).toBeInstanceOf(RateLimitedError);
-    expect(error.code).toBe('email_code_locked');
-    expect((error as EmailCodeLockedError).retryAfter).toBe(900);
-  });
-
-  it('keeps rate_limited for the other 429 problems', () => {
-    expect(problemToError(problem('rate_limited', 429), 429)).not.toBeInstanceOf(EmailCodeLockedError);
   });
 
   it('uses the status when the problem has no code', () => {

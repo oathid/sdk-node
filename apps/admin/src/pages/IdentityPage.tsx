@@ -1,13 +1,13 @@
 import { api } from '../api/client';
 import { useLoad, type LoadState } from '../api/hooks';
-import type { Credential, Identifier, Identity, ListResponse, Session } from '../api/types';
+import type { Credential, Identifier, ListResponse, Session } from '../api/types';
 import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { DataTable, type Column } from '../components/DataTable';
 import { usePermissions } from '../components/Permitted';
-import { formatBoolean, formatTime, formatValue, identityLabel, unknownFields } from '../format';
+import { formatBoolean, formatValue, identityLabel, unknownFields } from '../format';
 import { t } from '../i18n';
 
-const KNOWN = ['id', 'schema_id', 'state', 'traits', 'identifiers', 'lock', 'created_at', 'updated_at'] as const;
+const KNOWN = ['id', 'schema_id', 'state', 'traits', 'identifiers', 'created_at', 'updated_at'] as const;
 
 // The page shows nothing if the role cannot read the list (permitted is false). An error of
 // the read, also a 404, shows in the section of the list.
@@ -83,12 +83,6 @@ function SubList<T>({ id, title, texts, state, columns }: SubListProps<T>) {
   );
 }
 
-function lockText(identity: Identity): string {
-  const lock = identity.lock;
-  if (!lock) return t('identity.notLocked');
-  return t('identity.lockedUntilCause', { time: formatTime(lock.until), cause: formatValue(lock.cause) });
-}
-
 export function IdentityPage({ tenantId, identityId }: { tenantId: string; identityId: string }) {
   const { can } = usePermissions();
   const state = useLoad((signal) => api.getIdentity(tenantId, identityId, signal), [tenantId, identityId]);
@@ -115,7 +109,6 @@ export function IdentityPage({ tenantId, identityId }: { tenantId: string; ident
             items={[
               [t('col.id'), <code key="id">{identity.id}</code>],
               [t('col.state'), <Data key="state">{formatValue(identity.state)}</Data>],
-              [t('col.lock'), lockText(identity)],
               [t('col.schema'), <code key="schema">{formatValue(identity.schema_id)}</code>],
               [t('col.created'), <Time key="created" value={identity.created_at} />],
               [t('col.updated'), <Time key="updated" value={identity.updated_at} />],

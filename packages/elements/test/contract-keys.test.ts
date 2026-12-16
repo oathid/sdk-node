@@ -14,7 +14,6 @@ const CONTRACT_TEXTS: Readonly<Record<string, string>> = {
   'button.connection_link': 'Link {name}',
   'error.connection_account_exists': 'An account with this email address exists. Sign in with a different method.',
   'error.connection_failed': 'The sign-in with {name} did not complete. Try again or use a different method.',
-  'error.connection_traits_missing': '{name} did not give the data that your account must have.',
   'error.connection_unavailable': 'This app cannot open the sign-in of your organization.',
   'info.connection_domain': 'Your organization uses {name} for the sign-in.',
   'info.connection_link': 'Link the {name} account {account} to your account? Then you can sign in with {name}.',

@@ -6,7 +6,7 @@ import { ButtonLink, Data, PageHeading, Time, usePageTitle } from '../components
 import { PagedTable, type Column } from '../components/DataTable';
 import { TextField } from '../components/fields';
 import { RouteLink } from '../components/Permitted';
-import { formatTime, formatValue, identityLabel } from '../format';
+import { formatValue, identityLabel } from '../format';
 import { t } from '../i18n';
 
 export function IdentitiesPage({ tenantId }: { tenantId: string }) {
@@ -28,10 +28,6 @@ export function IdentitiesPage({ tenantId }: { tenantId: string }) {
       ),
     },
     { header: t('col.state'), cell: (i) => <Data>{formatValue(i.state)}</Data> },
-    {
-      header: t('col.lock'),
-      cell: (i) => (i.lock ? t('identity.lockedUntil', { time: formatTime(i.lock.until) }) : t('identity.notLocked')),
-    },
     { header: t('col.id'), cell: (i) => <code>{i.id}</code> },
     { header: t('col.created'), cell: (i) => <Time value={i.created_at} /> },
     { header: t('col.updated'), cell: (i) => <Time value={i.updated_at} /> },

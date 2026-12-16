@@ -1,6 +1,5 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import {
-  EmailCodeLockedError,
   FlowClient,
   FlowExpiredError,
   NetworkError,
@@ -48,10 +47,6 @@ type Status = 'loading' | 'ready' | 'complete' | 'ended';
 interface Banner {
   text: string;
   traceId?: string;
-  /** A next action next to the message. `passkey` starts a new flow for a passkey sign-in. */
-  action?: 'passkey';
-  /** Show the link to the account recovery next to the message. */
-  recovery?: boolean;
 }
 
 /** The detail of the `oathid-complete` event. */
@@ -429,7 +424,7 @@ export class OathIDFlowElement extends LitElement {
   }
 
   /** Start a new flow of the same type, for example after the flow expired. */
-  async startAgain(options: { banner?: Banner } = {}): Promise<void> {
+  async startAgain(): Promise<void> {
     /* Only the server starts a flow of this type. The current state stays. */
     if (!this.canStartFlow()) {
       return;
@@ -442,9 +437,6 @@ export class OathIDFlowElement extends LitElement {
       this.emit<FlowChangeDetail>('oathid-flow-change', { flow });
       this.startFailed = false;
       this.handleFlow(flow);
-      if (options.banner) {
-        this.banner = options.banner;
-      }
     } catch (error) {
       this.startFailed = true;
       this.handleError(error, true);
@@ -567,21 +559,6 @@ export class OathIDFlowElement extends LitElement {
     }
     if (error instanceof StepMismatchError) {
       void this.load();
-      return;
-    }
-    if (error instanceof EmailCodeLockedError) {
-      /* The lock applies only to email codes. Offer the passkey sign-in and the recovery as next actions. */
-      const offerPasskey = this.passkeySupported && !this.hasPasskeyGet() && !!this.knownClientId();
-      const recovery = !!this.recoveryTarget();
-      this.banner = {
-        text: this.passkeySupported
-          ? this.t({ key: 'error.email_code_locked', text: error.title || this.t('error.email_code_locked') })
-          : /* The text of the server tells the person to use a passkey. This browser cannot use passkeys. */
-            this.t(recovery ? 'error.email_code_locked.no_passkey' : 'error.email_code_locked.wait'),
-        ...(error.traceId ? { traceId: error.traceId } : {}),
-        ...(offerPasskey ? { action: 'passkey' as const } : {}),
-        ...(recovery ? { recovery: true } : {}),
-      };
       return;
     }
     if (error instanceof RateLimitedError) {
@@ -754,13 +731,6 @@ export class OathIDFlowElement extends LitElement {
     }
   }
 
-  /* Return true if the current step has a passkey sign-in (a passkey node with the ceremony get). */
-  private hasPasskeyGet(): boolean {
-    return ((this.flow?.step?.nodes ?? []).filter(isKnownNode) as FlowNode[]).some(
-      (n) => n.type === 'passkey' && passkeyCeremony(n as PasskeyNode) === 'get',
-    );
-  }
-
   private conditionalNode(): PasskeyNode | undefined {
     const nodes = (this.flow?.step?.nodes ?? []).filter(isKnownNode) as FlowNode[];
     return nodes.find(
@@ -904,18 +874,7 @@ export class OathIDFlowElement extends LitElement {
     if (!banner?.text) {
       return nothing;
     }
-    const action =
-      banner.action === 'passkey'
-        ? html`<button
-            type="button"
-            class="oathid-button oathid-button-primary"
-            @click=${() => void this.startAgain({ banner: { text: banner.text } })}
-          >
-            ${this.t('button.passkey')}
-          </button>`
-        : nothing;
-    const recovery = banner.recovery ? this.renderRecoveryLink('button') : nothing;
-    return html`<p class="oathid-message oathid-message-error" role="alert">${banner.text}</p>${action}${recovery}`;
+    return html`<p class="oathid-message oathid-message-error" role="alert">${banner.text}</p>`;
   }
 
   protected renderTrace(): TemplateResult | typeof nothing {
@@ -1105,13 +1064,10 @@ export class OathIDFlowElement extends LitElement {
   }
 
   /*
-   * The recovery link below the form of a step. A banner with the recovery or a step after the sign-in has none.
+   * The recovery link below the form of a step. A step after the sign-in has none.
    * The `password` step has the link "Forgot your password?" in place of the general link.
    */
   private renderStepRecovery(step: Step): TemplateResult | typeof nothing {
-    if (this.banner?.recovery) {
-      return nothing;
-    }
     if (step.name === PASSWORD_STEP) {
       const target = this.recoveryUrl();
       return target

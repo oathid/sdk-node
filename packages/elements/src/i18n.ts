@@ -133,7 +133,6 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.connection_account_exists': 'An account with this email address exists. Sign in with a different method.',
   'info.connection_link_hint': 'Sign in with your other method. Then you can link {name}.',
   'error.connection_unavailable': 'This app cannot open the sign-in of your organization.',
-  'error.connection_traits_missing': '{name} did not give the data that your account must have.',
   'info.connection_domain': 'Your organization uses {name} for the sign-in.',
   'button.change_identifier': 'Use a different email address',
   'info.profile': 'Complete your profile to continue.',
@@ -174,12 +173,6 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'error.rate_limited': 'Too many attempts. Wait, then try again.',
   'error.rate_limited.seconds.one': 'Too many attempts. Wait {seconds} second, then try again.',
   'error.rate_limited.seconds.other': 'Too many attempts. Wait {seconds} seconds, then try again.',
-  'error.email_code_locked':
-    'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.',
-  /* The texts for a browser without WebAuthn. They do not tell the person to use a passkey. */
-  'error.email_code_locked.no_passkey':
-    'Too many incorrect codes for this email address. Try again after some time, or recover your account.',
-  'error.email_code_locked.wait': 'Too many incorrect codes for this email address. Try again after some time.',
   'info.passkey_unsupported': 'This browser cannot use passkeys. You can add a passkey on a different device.',
   'info.security_key_unsupported':
     'This browser cannot use security keys. You can add a security key on a different device.',

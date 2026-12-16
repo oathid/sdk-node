@@ -11,7 +11,7 @@ import { auditEvents, type AuditEvent } from './admin-api';
 // - Each decision other than allow writes an audit event with the action
 //   `risk.decision`. The event has `cause_codes`, and `details.action`.
 // - Cause codes: ip_velocity, identifier_velocity, ip_identifiers,
-//   code_guessing, identity_locked, refresh_token_reuse.
+//   code_guessing, refresh_token_reuse.
 
 /** The action of the audit events of the risk engine. */
 export const RISK_AUDIT_ACTION = process.env.OATHID_RISK_AUDIT_ACTION ?? 'risk.decision';
@@ -24,9 +24,8 @@ export interface Expected {
 }
 
 export const expected: Record<'codeGuessing' | 'identifiersFromOneIp' | 'refreshTokenReuse', Expected> = {
-  // Rule code_guessing: after max_failures incorrect codes, the engine locks the
-  // identifier (up to server release 0.2), or blocks the source IP address
-  // (from oathid/oathid issue #14). The action is `block` in the two cases.
+  // Rule code_guessing: after max_failures incorrect codes, the engine blocks the
+  // source IP address. The action is `block`.
   codeGuessing: { actions: ['block'], causeCodes: ['code_guessing'] },
   // Rule ip_identifiers: from 10 different identifiers from one IP address
   // in 600 seconds, the engine blocks the IP address.

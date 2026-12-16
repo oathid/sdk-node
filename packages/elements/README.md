@@ -70,11 +70,8 @@ use only the Flow API, through `@oathid/flow`.
 - In a browser without WebAuthn, the screens show no passkey button and no text that tells
   the person to use a passkey. A step that only makes a passkey (for example
   `passkey_enroll`) shows the text `info.passkey_unsupported` in place of its texts, and
-  its button `skip` becomes "Continue". The banner of `email_code_locked` shows the text
-  `error.email_code_locked.no_passkey`: try again after some time, or recover the account.
-  A theme with translated texts must also translate the keys `info.passkey_unsupported`,
-  `info.recovery.passkey_unsupported`, `error.email_code_locked.no_passkey` and
-  `error.email_code_locked.wait`.
+  its button `skip` becomes "Continue". A theme with translated texts must also translate
+  the keys `info.passkey_unsupported` and `info.recovery.passkey_unsupported`.
 - The components render into the light DOM. Thus browser autofill and passkey autofill
   operate as on a normal page.
 - The theme of the client sets CSS custom properties with the prefix `--oathid-`.

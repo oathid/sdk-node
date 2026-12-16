@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { expectKeyboardFocusVisible } from './axe';
 import { browserEngine, pressTab } from './browsers';
-import { completed, passkeyEnroll, problem, recoveryCompleted, recoveryPasskey, signInCode } from './flow-fixtures';
+import { completed, passkeyEnroll, recoveryCompleted, recoveryPasskey } from './flow-fixtures';
 import { describeScreenGates, openScreen, type GateScreen } from './screen-gates';
 import { ACCOUNT_URL } from './servers';
 import { hasWebAuthnApi, removeWebAuthnApi } from './webauthn';
@@ -16,10 +16,6 @@ import { hasWebAuthnApi, removeWebAuthnApi } from './webauthn';
 
 const NOTICE = 'This browser cannot use passkeys. You can add a passkey on a different device.';
 const RECOVERY_NOTICE = `Your account is recovered. ${NOTICE}`;
-const LOCKED_NO_PASSKEY = 'Too many incorrect codes for this email address. Try again after some time, or recover your account.';
-/* The problem title of the server for email_code_locked. It tells the person to use a passkey. */
-const LOCKED_TITLE = 'Too many incorrect codes for this email address. Sign in with a passkey, or try again after some time.';
-const RECOVERY_LINK = 'Cannot sign in? Recover your account';
 
 const json = (body: unknown, status = 200) => ({
   status,
@@ -29,7 +25,6 @@ const json = (body: unknown, status = 200) => ({
 
 type Handler = (route: Route) => Promise<void> | void;
 const fixed = (body: unknown, status = 200): Handler => (route) => route.fulfill(json(body, status));
-const locked = () => ({ ...problem('email_code_locked', 429), title: LOCKED_TITLE });
 
 async function mockApi(page: Page, mocks: { get: Handler; submit?: Handler }): Promise<void> {
   await page.route('**/v1/theme**', (route) => route.fulfill(json({ id: 'default', tokens: {} })));
@@ -47,13 +42,6 @@ async function passkeyTexts(page: Page): Promise<string[]> {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => /passkey/i.test(line));
-}
-
-/* The selectors of the gates do not use texts, because the gates also run in the pseudo-locales. */
-async function submitCode(page: Page): Promise<void> {
-  await page.locator('input[name="code"]').fill('000000');
-  await page.locator('input[name="code"]').press('Enter');
-  await expect(page.getByRole('alert')).toBeVisible();
 }
 
 const MODES = [
@@ -131,22 +119,6 @@ for (const mode of MODES) {
       await page.waitForURL(`${ACCOUNT_URL}/recovered`);
       expect(bodies).toEqual([{ step: 'passkey_enroll', values: { action: 'skip' } }]);
     });
-
-    test('the email_code_locked banner offers a passkey only with WebAuthn, and keeps the recovery', async ({ page }) => {
-      await mockApi(page, { get: fixed(signInCode()), submit: fixed(locked(), 429) });
-      const webAuthn = await open(page, mode, '/sign-in?flow=flw_signin');
-      await submitCode(page);
-      if (webAuthn) {
-        await expect(page.getByRole('alert')).toHaveText(LOCKED_TITLE);
-        await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible();
-      } else {
-        await expect(page.getByRole('alert')).toHaveText(LOCKED_NO_PASSKEY);
-        expect(await passkeyTexts(page)).toEqual([]);
-      }
-      /* The recovery is a next action in the two cases (oathid/sdk-node#41). */
-      await expect(page.getByRole('link', { name: RECOVERY_LINK })).toHaveCount(1);
-      await expect(page.getByRole('link', { name: RECOVERY_LINK })).toBeVisible();
-    });
   });
 }
 
@@ -188,20 +160,7 @@ const recoveryEnrollScreen: GateScreen = {
   },
 };
 
-const lockedScreen: GateScreen = {
-  name: 'email code lock without WebAuthn',
-  path: '/sign-in?flow=flw_signin',
-  mock: async (page) => {
-    await removeWebAuthnApi(page);
-    await mockApi(page, { get: fixed(signInCode()), submit: fixed(locked(), 429) });
-  },
-  ready: async (page) => {
-    await submitCode(page);
-    await expect(page.locator('a[data-action="recovery"]')).toBeVisible();
-  },
-};
-
-const SCREENS = [enrollScreen, recoveryEnrollScreen, lockedScreen];
+const SCREENS = [enrollScreen, recoveryEnrollScreen];
 
 describeScreenGates('screens without WebAuthn', SCREENS);
 

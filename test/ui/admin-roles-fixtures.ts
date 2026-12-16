@@ -108,7 +108,6 @@ const identities = [
     state: 'active',
     traits: { email: 'ada@example.com' },
     identifiers: [{ type: 'email', value: 'ada@example.com', verified: true, verified_at: now }],
-    lock: null,
     created_at: now,
     updated_at: now,
   },
