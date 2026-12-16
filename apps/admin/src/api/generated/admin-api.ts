@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 035363025c19c4ccaa792ebf7d73565780f46166)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 91bb0d8af28c0f67b5f17006cd94a7b0aef2f4b2)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -1553,7 +1553,12 @@ export type ApiKey = {
   id: string;
   name: string;
   role: Role;
-  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  /**
+   * The assigned tenants of the key. `["*"]` gives access to all tenants, also
+   * to a tenant that is newer than the key. An `owner` key has an empty list
+   * and access to all tenants because of its role. For a different role, an
+   * empty list gives no tenant.
+   */
   tenant_ids: Array<string>;
   created_at: string;
   last_used_at?: string | null;
@@ -1571,13 +1576,30 @@ export type Principal = {
   id: string;
   name: string;
   role: Role;
-  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  /**
+   * The assigned tenants of the key. `["*"]` gives access to all tenants, also
+   * to a tenant that is newer than the key. An `owner` key has an empty list
+   * and access to all tenants because of its role. For a different role, an
+   * empty list gives no tenant.
+   */
   tenant_ids: Array<string>;
 };
 
 export type ApiKeyCreate = {
   name: string;
   role: Role;
+  /**
+   * The tenants of the key:
+   *
+   * - For the roles `tenant_admin`, `support_agent` and `auditor`, give at
+   *   least one tenant ID, or `["*"]` for access to all tenants. `"*"` must be
+   *   the only item. An empty or missing list gives `400 validation_failed`
+   *   with the code `required`. `"*"` with a tenant ID gives the code
+   *   `not_permitted`.
+   * - For the role `owner`, do not give a tenant. An owner key has access to
+   *   all tenants because of its role. A list with an item gives the code
+   *   `not_permitted`.
+   */
   tenant_ids?: Array<string>;
 };
 
@@ -1585,7 +1607,12 @@ export type ApiKeyWithSecret = {
   id: string;
   name: string;
   role: Role;
-  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  /**
+   * The assigned tenants of the key. `["*"]` gives access to all tenants, also
+   * to a tenant that is newer than the key. An `owner` key has an empty list
+   * and access to all tenants because of its role. For a different role, an
+   * empty list gives no tenant.
+   */
   tenant_ids: Array<string>;
   created_at: string;
   last_used_at?: string | null;

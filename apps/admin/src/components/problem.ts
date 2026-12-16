@@ -23,21 +23,26 @@ export interface MappedProblem<F extends string> {
  * Map the field errors of a problem to the fields of a form.
  * `pointers` maps JSON Pointer paths (without the first slash) to field ids. `problemFields`
  * maps a problem code without pointers, for example "identifier_taken", to a field and a text.
- * A contrast error with a field gets the text of the contrast error.
+ * `fieldTexts` gives the text of a field error code for a field, in place of the general text
+ * of the code. A contrast error with a field gets the text of the contrast error.
  */
 export function mapProblem<F extends string>(
   problem: FormProblem,
   pointers: Record<string, F>,
   problemFields?: Partial<Record<string, { field: F; text: string }>>,
+  fieldTexts?: Partial<Record<F, Partial<Record<string, string>>>>,
 ): MappedProblem<F> {
   const fields: Partial<Record<F, string>> = {};
   const unmatched: string[] = [];
   for (const fieldError of problem.fieldErrors) {
     const field = fieldOfPointer(fieldError.pointer, pointers) as F | undefined;
     const contrast = contrastError(fieldError);
+    // Only an own member of fieldTexts gives a text: a code such as "toString" does not.
+    const texts = field ? fieldTexts?.[field] : undefined;
+    const custom = texts && Object.hasOwn(texts, fieldError.code) ? texts[fieldError.code] : undefined;
     const text = contrast
       ? contrastErrorText(contrast)
-      : fieldErrorText(fieldError.code, typeof fieldError.detail === 'string' ? fieldError.detail : undefined);
+      : (custom ?? fieldErrorText(fieldError.code, typeof fieldError.detail === 'string' ? fieldError.detail : undefined));
     if (field) {
       fields[field] ??= text;
     } else if (!contrast) {

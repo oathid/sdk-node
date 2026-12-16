@@ -6,10 +6,11 @@ import { Data, ErrorAlert, Loading, PageHeading, Properties, usePageTitle } from
 import { CopyButton } from '../components/CopyButton';
 import { describedBy, SelectField, TextField } from '../components/fields';
 import { FormError } from '../components/FormError';
+import { KeyTenants } from '../components/KeyTenants';
 import { useCreateForm } from '../components/useCreateForm';
 import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
-import { hasAllTenants, roleHint, roleLabel, ROLES, toApiKeyRequest, type ApiKeyValues } from '../keys';
+import { roleHint, roleLabel, ROLES, tenantErrorField, tenantErrorTexts, toApiKeyRequest, type ApiKeyValues } from '../keys';
 
 interface TenantChoicesProps {
   selected: string[];
@@ -95,6 +96,7 @@ function KeyPanel({ secret }: { secret: string }) {
 
 export function ApiKeyNewPage() {
   usePageTitle(t('apiKeyNew.title'));
+  const tenantTexts = tenantErrorTexts();
   const form = useCreateForm<ApiKeyValues, ApiKeyWithSecret>({
     // The default role gives the least access.
     initial: { name: '', role: 'auditor', access: 'all', tenant_ids: [] },
@@ -105,7 +107,9 @@ export function ApiKeyNewPage() {
         ? { tenant_ids: t('apiKeyNew.error.tenantsMissing') }
         : {}),
     }),
-    pointers: { name: 'name', role: 'role', tenant_ids: 'tenant_ids' },
+    // An error of the API on tenant_ids goes to a field that the form shows (tenantErrorField).
+    pointers: (v) => ({ name: 'name', role: 'role', tenant_ids: tenantErrorField(v) }),
+    fieldTexts: { access: tenantTexts, tenant_ids: tenantTexts },
     submit: (v, key) => keysApi.createApiKey(toApiKeyRequest(v), key),
   });
   const created = form.result;
@@ -125,14 +129,7 @@ export function ApiKeyNewPage() {
               [t('col.id'), <code key="id">{created.id}</code>],
               [t('col.name'), <Data key="name">{created.name || '—'}</Data>],
               [t('col.role'), roleLabel(created.role)],
-              [
-                t('col.tenants'),
-                hasAllTenants(created) ? (
-                  t('apiKeys.allTenants')
-                ) : (
-                  <code key="tenants">{created.tenant_ids.join(', ')}</code>
-                ),
-              ],
+              [t('col.tenants'), <KeyTenants key="tenants" apiKey={created} />],
             ]}
           />
           {typeof created.key === 'string' && created.key !== '' && <KeyPanel secret={created.key} />}

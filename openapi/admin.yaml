@@ -80,7 +80,8 @@ paths:
       summary: List tenants
       description: |
         The roles `tenant_admin`, `support_agent` and `auditor` get only the assigned
-        tenants of their API key. A key without assigned tenants gets all tenants.
+        tenants of their API key. A key with `tenant_ids` = `["*"]` gets all tenants.
+        A key of these roles without tenants gets an empty list.
 
         The roles `owner`, `tenant_admin` and `auditor` get each tenant as a
         `Tenant`. The role `support_agent` gets each tenant as a `TenantSummary`:
@@ -148,9 +149,9 @@ paths:
       summary: Read a tenant
       description: |
         The roles `tenant_admin`, `support_agent` and `auditor` read only the assigned
-        tenants of their API key. A key without assigned tenants reads all tenants. For
-        a different tenant, the response is `404 not_found`, as for a tenant that does
-        not exist.
+        tenants of their API key. A key with `tenant_ids` = `["*"]` reads all tenants.
+        For a different tenant, the response is `404 not_found`, as for a tenant that
+        does not exist.
 
         The roles `owner`, `tenant_admin` and `auditor` get a `Tenant`, with the
         `ETag` header. The role `support_agent` gets a `TenantSummary`: only `id`,
@@ -325,6 +326,21 @@ paths:
       operationId: updateClient
       x-oathid-roles: [owner, tenant_admin]
       summary: Update a client
+      description: |
+        A change of `token_endpoint_auth_method` has these effects on the client secret:
+
+        - From `none` or `private_key_jwt` to `client_secret_basic` or
+          `client_secret_post`: OathID makes a new secret. The response contains the
+          `client_secret` one time only.
+        - Between `client_secret_basic` and `client_secret_post`: the client keeps its
+          secret. The response contains no `client_secret`.
+        - From `client_secret_basic` or `client_secret_post` to `none` or
+          `private_key_jwt`: OathID deletes the secret. The previous secret stops
+          immediately.
+
+        A request without a change of the method gives no `client_secret`. The audit
+        event `client.updated` records the change of the method and the action on the
+        secret, never the secret.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -338,7 +354,7 @@ paths:
               $ref: '#/components/schemas/ClientUpdate'
       responses:
         '200':
-          description: The changed client.
+          description: The changed client. It contains `client_secret` only if OathID made a new secret.
           headers:
             RateLimit:
               $ref: '#/components/headers/RateLimit'
@@ -349,7 +365,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Client'
+                $ref: '#/components/schemas/ClientWithSecret'
         '4XX':
           $ref: '#/components/responses/Problem'
         default:
@@ -4025,7 +4041,12 @@ components:
           type: array
           items:
             type: string
-          description: The assigned tenants. Empty for `owner` and for access to all tenants.
+          description: |
+            The assigned tenants of the key. `["*"]` gives access to all tenants, also
+            to a tenant that is newer than the key. An `owner` key has an empty list
+            and access to all tenants because of its role. For a different role, an
+            empty list gives no tenant.
+          example: [ten_01JF6P]
         created_at:
           type: string
           format: date-time
@@ -4060,7 +4081,11 @@ components:
           type: array
           items:
             type: string
-          description: The assigned tenants. Empty for `owner` and for access to all tenants.
+          description: |
+            The assigned tenants of the key. `["*"]` gives access to all tenants, also
+            to a tenant that is newer than the key. An `owner` key has an empty list
+            and access to all tenants because of its role. For a different role, an
+            empty list gives no tenant.
           example: [ten_01JF6P]
     ApiKeyCreate:
       type: object
@@ -4074,6 +4099,18 @@ components:
           type: array
           items:
             type: string
+          description: |
+            The tenants of the key:
+
+            - For the roles `tenant_admin`, `support_agent` and `auditor`, give at
+              least one tenant ID, or `["*"]` for access to all tenants. `"*"` must be
+              the only item. An empty or missing list gives `400 validation_failed`
+              with the code `required`. `"*"` with a tenant ID gives the code
+              `not_permitted`.
+            - For the role `owner`, do not give a tenant. An owner key has access to
+              all tenants because of its role. A list with an item gives the code
+              `not_permitted`.
+          example: [ten_01JF6P]
     ApiKeyWithSecret:
       allOf:
         - $ref: '#/components/schemas/ApiKey'

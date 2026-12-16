@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminApiError, setUnauthorizedHandler } from '../src/api/client';
 import { OPERATION_ROLES, ROLES, type OperationId } from '../src/api/generated/admin-roles';
 import { readPrincipal, toPrincipal, type Principal } from '../src/api/principal';
-import { createPermissions, roleCan, ROUTE_OPERATIONS, tenantAllowed, tenantHome } from '../src/permissions';
+import { createPermissions, hasAllTenants, roleCan, ROUTE_OPERATIONS, tenantAllowed, tenantHome } from '../src/permissions';
 import type { Route } from '../src/router';
 
 const TENANT = 'ten_01JACME';
 const OTHER = 'ten_01JGLOBEX';
 
-function principal(role: string, tenantIds: string[] = []): Principal {
+/** A principal. Without a list, an owner key has an empty list and a key of a different role has ["*"], as on the server. */
+function principal(role: string, tenantIds: string[] = role === 'owner' ? [] : ['*']): Principal {
   return { type: 'api_key', id: `key_${role}`, name: `${role} key`, role, tenant_ids: tenantIds };
 }
 
@@ -152,8 +153,41 @@ describe('canOpen', () => {
 });
 
 describe('the tenants of the key', () => {
-  it('gives access to all tenants with an empty list', () => {
-    expect(tenantAllowed(principal('tenant_admin'), OTHER)).toBe(true);
+  it('gives access to all tenants with ["*"], also to a tenant that is not in a list', () => {
+    for (const role of ['tenant_admin', 'support_agent', 'auditor']) {
+      const p = principal(role, ['*']);
+      expect(hasAllTenants(p), role).toBe(true);
+      expect(tenantAllowed(p, TENANT), role).toBe(true);
+      expect(tenantAllowed(p, OTHER), role).toBe(true);
+      expect(createPermissions(p).hasTenant(OTHER), role).toBe(true);
+      expect(createPermissions(p).can('listIdentities', OTHER), role).toBe(true);
+    }
+  });
+
+  it('gives no tenant to a key that is not an owner key, with an empty list', () => {
+    for (const role of ['tenant_admin', 'support_agent', 'auditor']) {
+      const p = principal(role, []);
+      expect(hasAllTenants(p), role).toBe(false);
+      expect(tenantAllowed(p, TENANT), role).toBe(false);
+      const permissions = createPermissions(p);
+      expect(permissions.hasTenant(TENANT), role).toBe(false);
+      expect(permissions.canOpen({ name: 'tenant', tenantId: TENANT }), role).toBe(false);
+      expect(tenantHome(permissions, TENANT), role).toBeNull();
+      // The start page lists the tenants of the key: the server gives an empty list.
+      expect(permissions.canOpen({ name: 'tenants' }), role).toBe(true);
+    }
+    expect(hasAllTenants({ role: 'auditor', tenant_ids: null })).toBe(false);
+    expect(hasAllTenants({ role: 'auditor' })).toBe(false);
+  });
+
+  it('gives access to all tenants to an owner key, because of its role', () => {
+    for (const tenantIds of [[], [TENANT]]) {
+      const p = principal('owner', tenantIds);
+      expect(hasAllTenants(p)).toBe(true);
+      expect(tenantAllowed(p, OTHER)).toBe(true);
+      expect(createPermissions(p).hasTenant(OTHER)).toBe(true);
+      expect(tenantHome(createPermissions(p), OTHER)).toEqual({ name: 'tenant', tenantId: OTHER });
+    }
   });
 
   it('gives access only to the assigned tenants', () => {
@@ -176,6 +210,7 @@ describe('the tenants of the key', () => {
     expect(assigned.canOpen({ name: 'tenant', tenantId: TENANT })).toBe(true);
     expect(assigned.canOpen({ name: 'tenant', tenantId: OTHER })).toBe(false);
     expect(createPermissions(principal('support_agent')).hasTenant(OTHER)).toBe(true);
+    expect(createPermissions(principal('support_agent', [])).hasTenant(OTHER)).toBe(false);
     expect(createPermissions(null).hasTenant(OTHER)).toBe(true);
   });
 });

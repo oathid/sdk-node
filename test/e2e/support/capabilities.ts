@@ -50,7 +50,9 @@ export type ServerFeature =
   // The tenant summary of the role support_agent (oathid/sdk-node#114).
   | 'support_agent_tenants'
   // The client authentication method client_secret_post (oathid/sdk-node#119).
-  | 'client_secret_post';
+  | 'client_secret_post'
+  // The value ["*"] for all tenants of an API key (oathid/sdk-node#120).
+  | 'api_key_all_tenants';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -79,6 +81,7 @@ const TITLES: Record<ServerFeature, string> = {
   directory_module: 'the directory module for LDAP and Active Directory (oathid/oathid#38, Preview 3)',
   support_agent_tenants: 'the tenant summary of the role support_agent (oathid/oathid#234, #239, Preview 3)',
   client_secret_post: 'the client authentication method client_secret_post (oathid/oathid#118, Preview 3)',
+  api_key_all_tenants: 'the value ["*"] for all tenants of an API key (oathid/oathid#237, #241, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
@@ -99,6 +102,7 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'directory_module',
   'support_agent_tenants',
   'client_secret_post',
+  'api_key_all_tenants',
 ]);
 
 /*
@@ -262,6 +266,22 @@ const PROBES: Record<Exclude<ServerFeature, ProbedLater>, Probe> = {
     const res = await admin<{ data: Array<{ id?: unknown; slot?: unknown; permitted?: unknown }> }>('/modules');
     const found = res.body.data.find((m) => m.id === 'directory.ldap' && m.slot === 'directory' && m.permitted === true);
     return found ? null : 'GET /admin/v1/modules gave no permitted module directory.ldap in the slot directory';
+  },
+  // A key of a role that is not owner must have tenants: ["*"] or tenant IDs (server release 0.33.1).
+  // Without tenant_ids, the server gives the code required at /tenant_ids. An earlier server accepts
+  // such a key for all tenants. The body has no name, thus no server makes a key.
+  async api_key_all_tenants() {
+    const res = await admin<{ errors?: Array<{ pointer?: string; code?: string }> }>('/api-keys', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ name: '', role: 'auditor' }),
+    });
+    const errors = res.body?.errors ?? [];
+    const examined = errors.some((e) => e.pointer === '/name');
+    const required = errors.some((e) => e.pointer === '/tenant_ids' && e.code === 'required');
+    return res.status === 400 && examined && required
+      ? null
+      : `POST /admin/v1/api-keys without a name and without tenant_ids gave HTTP ${res.status}${required ? '' : ' without the code required at /tenant_ids'}`;
   },
 };
 
