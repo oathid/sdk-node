@@ -332,11 +332,13 @@ export class OathIDLinkElement extends LitElement {
 
   /*
    * Go to the sign-in page with `link_error=expired`. The client and the return URL of the
-   * problem apply. Without them, the client and the return URL of the page apply.
+   * problem apply. Without a client in the problem, the client and the return URL of the page
+   * apply. A return URL without a client does not apply.
    */
   private expired(problem: Problem | undefined): void {
     this.#token = '';
-    const known = typeof problem?.client_id === 'string' && problem.client_id ? problem : { client_id: this.clientId, return_to: this.returnTo || null };
+    const problemClient = typeof problem?.client_id === 'string' && problem.client_id !== '';
+    const known = problemClient ? problem : this.clientId ? { client_id: this.clientId, return_to: this.returnTo || null } : undefined;
     const url = expiredLinkUrl(this.signInUrl || '/sign-in', known, this.locale ? { locale: this.locale } : {});
     this.target = url;
     this.show('expired');

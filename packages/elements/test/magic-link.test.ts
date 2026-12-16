@@ -294,7 +294,7 @@ describe('<oathid-link>', () => {
   });
 
   it('gives no client to the sign-in page for an unknown token on a page without a client', async () => {
-    const { expires } = await mountLink(linkClient({ preview: async () => Promise.reject(expiredError()) }));
+    const { expires } = await mountLink(linkClient({ preview: async () => Promise.reject(expiredError()) }), { 'return-to': 'https://app.example.com/' });
     expect(new URL(expires[0]!.url).search).toBe('?link_error=expired');
   });
 
