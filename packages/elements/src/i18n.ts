@@ -94,6 +94,16 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'button.password_show': 'Show the password',
   'title.account.password': 'Password',
   /*
+   * The magic links (Flow API, Preview 3). The link page shows `info.link_confirm` with the
+   * masked address of the server, and `button.link_continue`. The sign-in page shows
+   * `error.link_expired` after a link that is not valid.
+   */
+  'button.magic_link': 'Email me a sign-in link',
+  'info.link_sent': 'We sent a sign-in link and a code to {address}.',
+  'info.link_confirm': 'Sign in as {address} on this device?',
+  'button.link_continue': 'Continue the sign-in',
+  'error.link_expired': 'The sign-in link is not valid. It expired, or someone used it. Start the sign-in again.',
+  /*
    * The linked accounts of the account page (Flow API, Preview 3, the group `connection` of
    * the step `settings`). The context has `name`, the name of the connection. The keys
    * `button.connection_link` and `success.connection_linked` are in the block of the upstream

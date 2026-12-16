@@ -2,7 +2,21 @@ import { CONNECTION_RETURN_STEP, parseConnectionReturn, type ConnectionReturn } 
 import { CsrfInvalidError, NetworkError, OathIDError, errorFromResponse } from './errors';
 import { createPkcePair, type PkcePair } from './pkce';
 import { newTraceId, traceparent } from './trace';
-import type { DevicePage, Flow, FlowMode, FlowType, FlowNode, Message, Session, SessionPage, StartFlowRequest, SubmitValues, Theme } from './types';
+import type {
+  DevicePage,
+  Flow,
+  FlowMode,
+  FlowType,
+  FlowNode,
+  LinkPreview,
+  LinkResult,
+  Message,
+  Session,
+  SessionPage,
+  StartFlowRequest,
+  SubmitValues,
+  Theme,
+} from './types';
 
 export const CSRF_HEADER = 'X-OathID-CSRF';
 export const FLOW_TOKEN_HEADER = 'X-OathID-Flow-Token';
@@ -372,6 +386,26 @@ export class FlowClient {
   async theme(clientId?: string): Promise<Theme> {
     const query = clientId ? `?client_id=${encodeURIComponent(clientId)}` : '';
     return this.request<Theme>('GET', `/v1/theme${query}`, {});
+  }
+
+  /**
+   * Preview the token of a magic link (`POST /v1/links` with the token alone). The token
+   * stays valid. The response has the masked email address of the flow and the flow type.
+   * An unknown, expired or used token gives a `FlowExpiredError`: its `problem` can have
+   * the `client_id` and the `return_to` of the flow. Do not keep the token in a log or a
+   * storage.
+   */
+  async previewLink(token: string): Promise<LinkPreview> {
+    return this.request<LinkPreview>('POST', '/v1/links', { body: { token } });
+  }
+
+  /**
+   * Use the token of a magic link (`POST /v1/links` with `confirm` = `true`). The response
+   * sets a new flow cookie: this browser gets the flow and its session. Read the flow at the
+   * UI path of its type. The errors are the errors of `previewLink`.
+   */
+  async useLink(token: string): Promise<LinkResult> {
+    return this.request<LinkResult>('POST', '/v1/links', { body: { token, confirm: true } });
   }
 
   /** Native mode: give the flow token of a flow, for example after the app restarts. */

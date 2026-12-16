@@ -399,6 +399,34 @@ export interface Problem {
    * authentication of the session, in seconds. Start a `step_up` flow with this `max_age`.
    */
   max_age?: number;
+  /**
+   * Only in the problem `flow_expired` of `POST /v1/links`, if OathID knows the flow of the
+   * token: the client of that flow. A new sign-in can start for this client.
+   */
+  client_id?: string;
+  /** Only in the problem `flow_expired` of `POST /v1/links`: the `return_to` of the flow of the token. */
+  return_to?: string | null;
+  [extra: string]: unknown;
+}
+
+/**
+ * The preview of the token of a magic link: the response of `POST /v1/links` without
+ * `confirm`. The token stays valid. Show only this address, never a value of the URL.
+ */
+export interface LinkPreview {
+  /** The masked email address of the flow, for example `a...@example.com`. */
+  address: string;
+  flow_type: FlowType;
+  [extra: string]: unknown;
+}
+
+/**
+ * The flow of the token of a magic link: the response of `POST /v1/links` with `confirm`
+ * = `true`. The response sets a new flow cookie. Read the flow at the UI path of its type.
+ */
+export interface LinkResult {
+  flow_id: string;
+  flow_type: FlowType;
   [extra: string]: unknown;
 }
 

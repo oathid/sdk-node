@@ -94,6 +94,10 @@ const RECOVERY_END_TEXTS = new Set(['error.flow_failed']);
  */
 const SIGNED_IN_STEPS = new Set(['passkey_enroll', 'consent', 'profile', 'link_connection']);
 
+/* The value of `link-error` after a magic link that is not valid, and the text of that end state. */
+const LINK_EXPIRED = 'expired';
+const LINK_EXPIRED_TEXT = 'error.link_expired';
+
 /* The step of the password of a known identifier. It shows the link "Forgot your password?". */
 const PASSWORD_STEP = 'password';
 
@@ -166,6 +170,7 @@ export class OathIDFlowElement extends LitElement {
     logoDark: { type: String, attribute: 'logo-dark' },
     logoAlt: { type: String, attribute: 'logo-alt' },
     recoveryHref: { type: String, attribute: 'recovery-href' },
+    linkError: { type: String, attribute: 'link-error' },
     theme: { attribute: false },
     flow: { attribute: false },
     status: { state: true },
@@ -208,6 +213,12 @@ export class OathIDFlowElement extends LitElement {
    * attribute, the screen shows no link to the recovery.
    */
   recoveryHref = '';
+  /**
+   * `expired`: the link page of a magic link sent the browser here, because the token is
+   * not valid (`?link_error=expired`). Without a flow, the screen shows `error.link_expired`
+   * and the button `button.sign_in`, which starts a new flow.
+   */
+  linkError = '';
   theme: Theme | null = null;
   flow: Flow | null = null;
   protected status: Status = 'loading';
@@ -238,6 +249,8 @@ export class OathIDFlowElement extends LitElement {
   private passkeyBusy = false;
   private lastStepKey = '';
   protected focusAfterRender: 'step' | 'error' | 'title' | undefined;
+  /* True after a response with an error for the same step: the next render removes the values of the password fields. */
+  private clearPasswords = false;
   private endedText = '';
   private loadSeq = 0;
   /* True if the last start of a new flow did not complete. Then "Try again" starts a new flow again. */
@@ -315,6 +328,12 @@ export class OathIDFlowElement extends LitElement {
     if (changed.has('flowId') && this.flowId && this.flow?.id !== this.flowId) {
       void this.load();
     }
+    if (this.clearPasswords) {
+      this.clearPasswords = false;
+      for (const input of Array.from(this.querySelectorAll<HTMLInputElement>('input[type="password"]'))) {
+        input.value = '';
+      }
+    }
     this.applyFocus();
     void this.armConditional();
   }
@@ -348,6 +367,11 @@ export class OathIDFlowElement extends LitElement {
       let flow: Flow;
       if (this.flowId) {
         flow = await this.client.get(this.flowId);
+      } else if (this.linkError === LINK_EXPIRED) {
+        /* No flow: the theme of the client of the query applies. */
+        void this.loadTheme({});
+        this.end(LINK_EXPIRED_TEXT);
+        return;
       } else if (this.autoStart) {
         flow = await this.startFlow();
       } else {
@@ -466,7 +490,8 @@ export class OathIDFlowElement extends LitElement {
     }
     this.status = 'ready';
     const key = `${flow.id}:${flow.step.name}`;
-    if (key !== this.lastStepKey) {
+    const sameStep = key === this.lastStepKey;
+    if (!sameStep) {
       this.lastStepKey = key;
       this.revealed = new Set();
       this.focusAfterRender = 'step';
@@ -481,9 +506,14 @@ export class OathIDFlowElement extends LitElement {
     } else if (hasErrors(flow)) {
       this.focusAfterRender = 'error';
     }
+    if (sameStep && hasErrors(flow)) {
+      /* The same step with an error, for example an incorrect password: the person types the password again. */
+      this.clearPasswords = true;
+      this.revealed = new Set();
+    }
   }
 
-  private async loadTheme(flow: Flow): Promise<void> {
+  private async loadTheme(flow: Pick<Flow, 'client_id'>): Promise<void> {
     if (this.noTheme || this.theme) {
       return;
     }
@@ -949,7 +979,7 @@ export class OathIDFlowElement extends LitElement {
     if (this.knownClientId() && this.canStartFlow()) {
       actions.push(
         html`<button type="button" class=${variant()} data-action="start_again" @click=${() => void this.startAgain()}>
-          ${this.t('button.start_again')}
+          ${this.t(this.endedText === LINK_EXPIRED_TEXT ? 'button.sign_in' : 'button.start_again')}
         </button>`,
       );
     } else if ((globalThis.history?.length ?? 0) > 1) {

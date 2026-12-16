@@ -8,6 +8,7 @@ import {
   OathIDStepUpElement,
   OathIDVerificationElement,
 } from './flow-element';
+import { OathIDLinkElement } from './link-element';
 import { OathIDLogoutElement } from './logout-element';
 
 /** The tag names of the components. */
@@ -21,6 +22,7 @@ export const ELEMENTS = {
   'oathid-account': OathIDAccountElement,
   'oathid-logout': OathIDLogoutElement,
   'oathid-error-screen': OathIDErrorElement,
+  'oathid-link': OathIDLinkElement,
 } as const;
 
 /** Register the components. A tag that has a definition stays unchanged. */

@@ -47,17 +47,22 @@ export class Inbox {
   }
 
   async nextCode(timeoutMs = 20_000): Promise<string> {
+    return this.nextMatch(CODE_PATTERN, 'email code', timeoutMs);
+  }
+
+  /** Gives the first group of the pattern in the first new message that has a match. */
+  async nextMatch(pattern: RegExp, name: string, timeoutMs = 20_000): Promise<string> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       // Mailpit gives the newest message first. Read the oldest new message first.
       const fresh = (await search(this.email)).filter((m) => !this.seen.has(m.ID)).reverse();
       for (const m of fresh) {
         this.seen.add(m.ID);
-        const match = (await messageText(m.ID)).match(CODE_PATTERN);
-        if (match) return match[1];
+        const match = (await messageText(m.ID)).match(pattern);
+        if (match?.[1]) return match[1];
       }
       await new Promise((r) => setTimeout(r, 250));
     }
-    throw new Error(`No email code for ${this.email} in ${timeoutMs} ms`);
+    throw new Error(`No ${name} for ${this.email} in ${timeoutMs} ms`);
   }
 }

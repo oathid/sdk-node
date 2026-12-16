@@ -732,6 +732,13 @@ const methodButtons = {
     messages: [],
   },
   sms_code: { type: 'button', name: 'method', value: 'sms_code', label: { key: 'button.sms_code', text: 'Text me a code' }, messages: [] },
+  magic_link: {
+    type: 'button',
+    name: 'method',
+    value: 'magic_link',
+    label: { key: 'button.magic_link', text: 'Email me a sign-in link' },
+    messages: [],
+  },
 } as const;
 
 export interface MethodsOptions {
@@ -744,8 +751,8 @@ export interface MethodsOptions {
 }
 
 /** The identifier step with the buttons of the methods, in the sequence of the methods. */
-export function identifierWithMethods(methods: Array<'email_code' | 'password' | 'sms_code'>, options: MethodsOptions = {}) {
-  const email = methods.includes('email_code') || methods.includes('password');
+export function identifierWithMethods(methods: Array<'email_code' | 'password' | 'sms_code' | 'magic_link'>, options: MethodsOptions = {}) {
+  const email = methods.includes('email_code') || methods.includes('password') || methods.includes('magic_link');
   const sms = methods.includes('sms_code');
   const input = options.input ?? (email && sms ? 'text' : sms ? 'tel' : 'email');
   const type = options.type ?? 'sign_in';
@@ -910,3 +917,39 @@ export function stepUpWithPassword() {
 export function completedFlow(id: string, type: string, redirectTo: string | null = null) {
   return { id, type, state: 'completed', client_id: 'cli_sample', step: null, result: { type: 'session', redirect_to: redirectTo } };
 }
+
+/*
+ * The magic links (Preview 3 contract, part B). After "Email me a sign-in link", the step
+ * `code` has the text `info.link_sent`: the email has a link and a code.
+ */
+export function magicLinkCode() {
+  return flowOf('flw_signin', 'sign_in', {
+    name: 'code',
+    nodes: [
+      {
+        type: 'text',
+        name: 'code_sent',
+        text: {
+          key: 'info.link_sent',
+          text: 'We sent a sign-in link and a code to a...@example.com.',
+          type: 'info',
+          context: { address: 'a...@example.com' },
+        },
+      },
+      {
+        type: 'input',
+        name: 'code',
+        input_type: 'code',
+        required: true,
+        label: { key: 'field.code', text: 'Code' },
+        attributes: { autocomplete: 'one-time-code', inputmode: 'numeric', maxlength: '6' },
+        messages: [],
+      },
+      { type: 'button', name: 'action', value: 'resend', label: { key: 'button.resend', text: 'Send a new code' }, messages: [] },
+    ],
+    messages: [],
+  });
+}
+
+/** The token of the link page in the tests. It must never occur in a URL, a request URL, a storage or the console. */
+export const LINK_TOKEN = 'dGVzdC1saW5rLXRva2VuLTI1Ni1iaXRzLW9mLXJhbmRvbQ';

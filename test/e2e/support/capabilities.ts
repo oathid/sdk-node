@@ -41,7 +41,8 @@ export type ServerFeature =
   | 'tenant_secrets'
   | 'module_config'
   | 'tenant_warnings'
-  | 'account_linking';
+  | 'account_linking'
+  | 'magic_link';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -64,6 +65,7 @@ const TITLES: Record<ServerFeature, string> = {
   module_config: 'the module configuration of a tenant (oathid/oathid#194, Preview 3)',
   tenant_warnings: 'the warnings of a tenant (oathid/oathid#34, Preview 3)',
   account_linking: 'the link of a connection on the account page (oathid/oathid#39, Preview 3)',
+  magic_link: 'the magic links, POST /v1/links (oathid/oathid#32, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
@@ -78,6 +80,7 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'module_config',
   'tenant_warnings',
   'account_linking',
+  'magic_link',
 ]);
 
 /* The features whose probe must have more than the server: a session, or a client (see requireAccountLinking, createThirdPartyClient). */
@@ -213,6 +216,14 @@ const PROBES: Record<Exclude<ServerFeature, ProbedLater>, Probe> = {
     return res.status === 200 && Array.isArray(res.body?.warnings)
       ? null
       : `GET /admin/v1/tenants/{tenant_id} gave HTTP ${res.status} without the list warnings`;
+  },
+  // POST /v1/links with an unknown token gives 410 flow_expired. The request does not use a
+  // token and changes no data. An earlier server has no route: 404.
+  async magic_link() {
+    const res = await new FlowClient().request<{ code?: unknown }>('POST', '/v1/links', { token: 'capability-probe' });
+    return res.status === 410 && (res.body as { code?: unknown } | null)?.code === 'flow_expired'
+      ? null
+      : `POST /v1/links with an unknown token gave ${summary(res)}, not 410 flow_expired`;
   },
 };
 

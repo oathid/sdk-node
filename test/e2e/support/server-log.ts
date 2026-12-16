@@ -20,12 +20,17 @@ export interface LogLine {
   [field: string]: unknown;
 }
 
-/** Gives the raw log text of the oathid service. */
-export function serverLogText(): string {
-  return execFileSync('docker', ['compose', '-f', composeFile, 'logs', '--no-color', '--no-log-prefix', 'oathid'], {
+/** Gives the raw log text of a service of the stack, for example `account-ui`. */
+export function serviceLogText(service: string): string {
+  return execFileSync('docker', ['compose', '-f', composeFile, 'logs', '--no-color', '--no-log-prefix', service], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
+}
+
+/** Gives the raw log text of the oathid service. */
+export function serverLogText(): string {
+  return serviceLogText('oathid');
 }
 
 /** Gives the JSON log lines of the oathid service. Other lines are ignored. */

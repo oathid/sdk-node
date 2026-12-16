@@ -443,6 +443,32 @@ describe('<oathid-sign-in> with a password', () => {
     expect(client.submit).toHaveBeenCalledWith(expect.anything(), { identifier: 'ada@example.com', password: PASSWORD, action: 'submit' });
   });
 
+  it('clears an incorrect password after the error of the same step', async () => {
+    const invalid = signInFlow(passwordStep([{ key: 'error.password_invalid', text: 'x', type: 'error' }]));
+    const el = await mount('oathid-sign-in', fakeClient(signInFlow(passwordStep()), [invalid]));
+    el.querySelector<HTMLInputElement>('input[name="password"]')!.value = PASSWORD;
+    el.querySelector<HTMLButtonElement>('button[value="submit"]')!.click();
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
+    await el.updateComplete;
+    expect(el.querySelector<HTMLInputElement>('input[name="password"]')!.value).toBe('');
+    /* The username field keeps its value. */
+    expect(el.querySelector<HTMLInputElement>('input[name="identifier"]')!.value).toBe('ada@example.com');
+  });
+
+  it('hides and clears a shown password after the error of the same step, also without the submit of the form', async () => {
+    const invalid = signInFlow(passwordStep([{ key: 'error.password_invalid', text: 'x', type: 'error' }]));
+    const el = await mount('oathid-sign-in', fakeClient(signInFlow(passwordStep()), [invalid]));
+    el.querySelector<HTMLButtonElement>('button.oathid-reveal')!.click();
+    await el.updateComplete;
+    const field = el.querySelector<HTMLInputElement>('input[name="password"]')!;
+    expect(field.type).toBe('text');
+    field.value = PASSWORD;
+    await el.submitValues({ password: PASSWORD, action: 'submit' });
+    await el.updateComplete;
+    expect(el.querySelector<HTMLInputElement>('input[name="password"]')!.type).toBe('password');
+    expect(el.querySelector<HTMLInputElement>('input[name="password"]')!.value).toBe('');
+  });
+
   it('writes no password to the console', async () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m));
     const el = await mount('oathid-sign-in', fakeClient(signInFlow(passwordStep()), [signInFlow(passwordStep([{ key: 'error.password_invalid', text: 'x', type: 'error' }]))]));
