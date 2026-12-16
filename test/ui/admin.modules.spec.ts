@@ -414,10 +414,11 @@ test.describe('flow definitions of Preview 3', () => {
 });
 
 test.describe('tenant warnings', () => {
-  const WARNINGS = ['breached_passwords_missing', 'migrate_credential_timing', 'future_check'];
+  const WARNINGS = ['breached_passwords_missing', 'migrate_credential_timing', 'sms_smpp_plaintext', 'future_check'];
   const TEXTS = [
     'Passwords are on, but no list of breached passwords is loaded. breached_passwords_missing',
     'The migrate_credential hook can show that an account does not exist, because the sign-in form is uniform. migrate_credential_timing',
+    'The SMPP connector sends the password without encryption. sms_smpp_plaintext',
     'The server gives a warning that this version of the admin app does not know. future_check',
   ];
 
@@ -440,7 +441,7 @@ test.describe('tenant warnings', () => {
     await expect(page.getByRole('region', { name: 'Warnings' }).getByRole('listitem')).toHaveText(TEXTS);
     await page.goto(`/${T}/flow-definitions/sign_in`);
     await settled(page);
-    await expect(page.getByRole('region', { name: 'Warnings' }).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByRole('region', { name: 'Warnings' }).getByRole('listitem')).toHaveCount(WARNINGS.length);
     const reads = () => requestsOf(api, 'GET', TENANT_PATH).length;
     const before = reads();
     await page.getByRole('button', { name: 'Save changes' }).press('Enter');
@@ -581,7 +582,7 @@ describeScreenGates('admin modules and secrets', [
     },
     { overrides: [{ method: 'DELETE', path: /secrets/, status: 409, body: { status: 409, code: 'conflict' } }] },
   ),
-  modulesScreen('tenant with warnings', '', visible('main .notice-warning'), { warnings: ['breached_passwords_missing', 'future_check'] }),
+  modulesScreen('tenant with warnings', '', visible('main .notice-warning'), { warnings: ['breached_passwords_missing', 'sms_smpp_plaintext', 'future_check'] }),
   modulesScreen('flow definitions with warnings', 'flow-definitions', visible('main .notice-warning'), {
     warnings: ['migrate_credential_timing'],
   }),

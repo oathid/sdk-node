@@ -962,6 +962,8 @@ const en: Record<string, string> = {
   'warning.breached_passwords_missing': 'Passwords are on, but no list of breached passwords is loaded.',
   'warning.migrate_credential_timing':
     'The migrate_credential hook can show that an account does not exist, because the sign-in form is uniform.',
+  // The warning of the SMPP connector (oathid/oathid#225).
+  'warning.sms_smpp_plaintext': 'The SMPP connector sends the password without encryption.',
   'warning.unknown': 'The server gives a warning that this version of the admin app does not know.',
   'flowDefinition.profileStep': 'Profile step',
   'flowDefinition.profileStepHint': 'The step asks for the necessary traits of the identity schema that the identity does not have.',
