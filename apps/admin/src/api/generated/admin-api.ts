@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 91bb0d8af28c0f67b5f17006cd94a7b0aef2f4b2)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 55932f75e41c782e2d196473fef547bd4c5107b7)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -280,6 +280,15 @@ export type ClientFields = {
   /** The origins for CORS and for the `return_to` of browser flows. */
   allowed_origins?: Array<string>;
   grant_types?: Array<"authorization_code" | "refresh_token" | "client_credentials">;
+  /**
+   * The scopes that the client can get. A removal or an addition of a scope
+   * also removes it from the active refresh tokens, the codes and the consents
+   * of the client. Thus a refresh after the removal gives tokens
+   * without the scope, also when the client gets the scope again. An access
+   * token keeps its scopes until it expires. If the client has the grant
+   * `refresh_token`, a removal of `offline_access` revokes the refresh tokens
+   * of the client.
+   */
   scopes?: Array<string>;
   /**
    * `none` is for public clients with PKCE. `client_secret_basic` sends the
@@ -305,8 +314,10 @@ export type ClientFields = {
    * authorization request of the client shows the consent step again. The
    * tokens of the previous consent stay valid until the person accepts the new
    * version. Then a token is valid only if the new consent contains its
-   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
-   * merge patch sets the default.
+   * scopes. A refresh can ask for fewer scopes. A removal or an addition of a
+   * scope of the client removes that scope from each consent for the client.
+   * A consent without scopes is revoked. An empty value or `null` in a merge
+   * patch sets the default.
    */
   consent_policy_version?: string;
   /**
@@ -353,6 +364,15 @@ export type ClientCreate = {
   /** The origins for CORS and for the `return_to` of browser flows. */
   allowed_origins?: Array<string>;
   grant_types?: Array<"authorization_code" | "refresh_token" | "client_credentials">;
+  /**
+   * The scopes that the client can get. A removal or an addition of a scope
+   * also removes it from the active refresh tokens, the codes and the consents
+   * of the client. Thus a refresh after the removal gives tokens
+   * without the scope, also when the client gets the scope again. An access
+   * token keeps its scopes until it expires. If the client has the grant
+   * `refresh_token`, a removal of `offline_access` revokes the refresh tokens
+   * of the client.
+   */
   scopes?: Array<string>;
   /**
    * `none` is for public clients with PKCE. `client_secret_basic` sends the
@@ -378,8 +398,10 @@ export type ClientCreate = {
    * authorization request of the client shows the consent step again. The
    * tokens of the previous consent stay valid until the person accepts the new
    * version. Then a token is valid only if the new consent contains its
-   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
-   * merge patch sets the default.
+   * scopes. A refresh can ask for fewer scopes. A removal or an addition of a
+   * scope of the client removes that scope from each consent for the client.
+   * A consent without scopes is revoked. An empty value or `null` in a merge
+   * patch sets the default.
    */
   consent_policy_version?: string;
   /**
@@ -421,6 +443,15 @@ export type Client = {
   /** The origins for CORS and for the `return_to` of browser flows. */
   allowed_origins?: Array<string>;
   grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
+  /**
+   * The scopes that the client can get. A removal or an addition of a scope
+   * also removes it from the active refresh tokens, the codes and the consents
+   * of the client. Thus a refresh after the removal gives tokens
+   * without the scope, also when the client gets the scope again. An access
+   * token keeps its scopes until it expires. If the client has the grant
+   * `refresh_token`, a removal of `offline_access` revokes the refresh tokens
+   * of the client.
+   */
   scopes?: Array<string>;
   /**
    * `none` is for public clients with PKCE. `client_secret_basic` sends the
@@ -446,8 +477,10 @@ export type Client = {
    * authorization request of the client shows the consent step again. The
    * tokens of the previous consent stay valid until the person accepts the new
    * version. Then a token is valid only if the new consent contains its
-   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
-   * merge patch sets the default.
+   * scopes. A refresh can ask for fewer scopes. A removal or an addition of a
+   * scope of the client removes that scope from each consent for the client.
+   * A consent without scopes is revoked. An empty value or `null` in a merge
+   * patch sets the default.
    */
   consent_policy_version?: string;
   /**
@@ -489,6 +522,15 @@ export type ClientWithSecret = {
   /** The origins for CORS and for the `return_to` of browser flows. */
   allowed_origins?: Array<string>;
   grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
+  /**
+   * The scopes that the client can get. A removal or an addition of a scope
+   * also removes it from the active refresh tokens, the codes and the consents
+   * of the client. Thus a refresh after the removal gives tokens
+   * without the scope, also when the client gets the scope again. An access
+   * token keeps its scopes until it expires. If the client has the grant
+   * `refresh_token`, a removal of `offline_access` revokes the refresh tokens
+   * of the client.
+   */
   scopes?: Array<string>;
   /**
    * `none` is for public clients with PKCE. `client_secret_basic` sends the
@@ -514,8 +556,10 @@ export type ClientWithSecret = {
    * authorization request of the client shows the consent step again. The
    * tokens of the previous consent stay valid until the person accepts the new
    * version. Then a token is valid only if the new consent contains its
-   * scopes. A refresh can ask for fewer scopes. An empty value or `null` in a
-   * merge patch sets the default.
+   * scopes. A refresh can ask for fewer scopes. A removal or an addition of a
+   * scope of the client removes that scope from each consent for the client.
+   * A consent without scopes is revoked. An empty value or `null` in a merge
+   * patch sets the default.
    */
   consent_policy_version?: string;
   /**
