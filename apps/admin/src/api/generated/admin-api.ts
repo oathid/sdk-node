@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit ce4bdb5f7b02799ff594a6553d778277d4fa2a0c)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 6496ba565fea0943dad7c05ca128e166b246f1d0)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -211,6 +211,10 @@ export type Tenant = {
    *   `warning.migrate_credential_timing`: "The migrate_credential hook can
    *   show that an account does not exist, because the sign-in form is
    *   uniform."
+   * - `sms_smpp_plaintext`: the tenant uses the module `sms.smpp` with `tls`
+   *   = `false`. The system ID and the password go over the link without
+   *   encryption. Key `warning.sms_smpp_plaintext`: "The SMPP connector
+   *   sends the password without encryption."
    *
    * Other codes can occur in a subsequent release.
    */
@@ -1098,6 +1102,9 @@ export type ConnectionFields = {
    * routes no domain. A domain belongs to one connection of the tenant only: a
    * domain of a different connection gets `409` with the problem `conflict`.
    * Only the Admin API can add a domain.
+   * A connection has a maximum of 100 domains. A connection of the type `saml`
+   * is for browser flows only (record 0032, item 81): in a native flow, an
+   * address of its domain gets `error.connection_unavailable`.
    */
   domains?: Array<string>;
   /**
@@ -1195,6 +1202,9 @@ export type ConnectionCreate = {
    * routes no domain. A domain belongs to one connection of the tenant only: a
    * domain of a different connection gets `409` with the problem `conflict`.
    * Only the Admin API can add a domain.
+   * A connection has a maximum of 100 domains. A connection of the type `saml`
+   * is for browser flows only (record 0032, item 81): in a native flow, an
+   * address of its domain gets `error.connection_unavailable`.
    */
   domains?: Array<string>;
   /**
@@ -1270,6 +1280,9 @@ export type Connection = {
    * routes no domain. A domain belongs to one connection of the tenant only: a
    * domain of a different connection gets `409` with the problem `conflict`.
    * Only the Admin API can add a domain.
+   * A connection has a maximum of 100 domains. A connection of the type `saml`
+   * is for browser flows only (record 0032, item 81): in a native flow, an
+   * address of its domain gets `error.connection_unavailable`.
    */
   domains: Array<string>;
   /**
