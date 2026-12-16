@@ -43,7 +43,9 @@ export type ServerFeature =
   | 'tenant_warnings'
   | 'account_linking'
   | 'magic_link'
-  | 'link_client';
+  | 'link_client'
+  // The directory module of a tenant (oathid/sdk-node#107).
+  | 'directory_module';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -68,6 +70,7 @@ const TITLES: Record<ServerFeature, string> = {
   account_linking: 'the link of a connection on the account page (oathid/oathid#39, Preview 3)',
   magic_link: 'the magic links, POST /v1/links (oathid/oathid#32, Preview 3)',
   link_client: 'the client of the flow in the preview of a magic link (oathid/oathid#217, Preview 3)',
+  directory_module: 'the directory module for LDAP and Active Directory (oathid/oathid#38, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
@@ -84,6 +87,7 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'account_linking',
   'magic_link',
   'link_client',
+  'directory_module',
 ]);
 
 /*
@@ -230,6 +234,15 @@ const PROBES: Record<Exclude<ServerFeature, ProbedLater>, Probe> = {
     return res.status === 410 && (res.body as { code?: unknown } | null)?.code === 'flow_expired'
       ? null
       : `POST /v1/links with an unknown token gave ${summary(res)}, not 410 flow_expired`;
+  },
+  // The module catalog has the permitted module directory.ldap in the slot directory (Preview 3).
+  // An earlier server has no such module, or no module catalog (404).
+  async directory_module() {
+    const missing = await listProbe('/modules');
+    if (missing) return missing;
+    const res = await admin<{ data: Array<{ id?: unknown; slot?: unknown; permitted?: unknown }> }>('/modules');
+    const found = res.body.data.find((m) => m.id === 'directory.ldap' && m.slot === 'directory' && m.permitted === true);
+    return found ? null : 'GET /admin/v1/modules gave no permitted module directory.ldap in the slot directory';
   },
 };
 
