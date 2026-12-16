@@ -89,11 +89,15 @@ on:
   workflow_dispatch:
 
 # Each job sets its own permissions. Only the job "npm" asks for id-token:
-# write. In a call from ci.yml, this block can also limit the jobs. In run
-# 49717342974, this block did not have id-token: write, and the job "npm" got
-# no id-token. Thus this block has each permission that a job asks for. The
-# caller job in ci.yml must also give each of these permissions, also for a
-# job that skips.
+# write. In a call from ci.yml, this block can also limit the jobs. Thus this
+# block has each permission that a job asks for. The caller job in ci.yml must
+# also give each of these permissions, also for a job that skips.
+# The re-run of the job "npm" of run 49717342974 stopped with ENEEDAUTH. The
+# cause is not proven. It was the trusted publishers on npmjs.com, which
+# changed after that run, or the re-run of a job that skipped. The log group
+# "GITHUB_TOKEN Permissions" does not show the id-token permission, thus the
+# log cannot tell if a job got it. The first step of the job "npm" stops with
+# an error if the job has no OIDC token.
 permissions:
   contents: write
   packages: write
