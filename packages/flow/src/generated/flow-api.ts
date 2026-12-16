@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 0980c8cc6f5ba41ba237810c6542594a43f91e5d)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 24c6e4a0403797a32fd2056ebe1e639ae1d27103)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -606,6 +606,14 @@ export type LinkPreview = {
   /** The masked email address of the flow. */
   address: string;
   flow_type: FlowType;
+  /**
+   * The client of the flow of the token, or `null` if the flow has none. With
+   * `client_id` and `return_to`, the link page can start a new sign-in, for
+   * example after a reload.
+   */
+  client_id?: string | null;
+  /** The `return_to` of the flow of the token, or `null` if the flow has none. */
+  return_to?: string | null;
 };
 
 /**

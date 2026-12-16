@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 0980c8cc6f5ba41ba237810c6542594a43f91e5d)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 24c6e4a0403797a32fd2056ebe1e639ae1d27103)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -1349,8 +1349,11 @@ export type ModuleList = {
 
 export type TenantSecretWrite = {
   /**
-   * The secret value, a maximum of 8 KiB. OathID encrypts it with the master key
-   * and never returns it.
+   * The secret value, a maximum of 8 KiB (8192 bytes of the UTF-8 value).
+   * `maxLength` counts characters, thus it is the exact limit only for ASCII
+   * text: a longer value in bytes gets `400 validation_failed` with the code
+   * `too_long`. OathID encrypts the value with the master key and never returns
+   * it.
    */
   value: string;
 };
