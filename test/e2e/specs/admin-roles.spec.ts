@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tabTo } from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
+import { requireServerFeatures, requireSupportAgentTenants } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the admin app shows only the actions that the role of the API key can do
@@ -28,6 +28,7 @@ const LABELS: Record<Role, string> = {
 
 /* The expected actions of each role, from x-oathid-roles of the contract (admin.yaml). */
 interface Expected {
+  /** The start page lists the tenants. Else it is the page without access. */
   listTenants: boolean;
   createTenant: boolean;
   createIdentity: boolean;
@@ -76,17 +77,18 @@ const EXPECTED: Record<Role, Expected> = {
     navHidden: ['API keys'],
     noAccess: [],
   },
+  // The role reads a TenantSummary of each tenant of its key (oathid/sdk-node#114, server release 0.32.1).
   support_agent: {
-    listTenants: false,
+    listTenants: true,
     createTenant: false,
     createIdentity: false,
     createClient: null,
     keys: null,
     apiKeys: false,
     config: null,
-    navShown: ['Tenants', 'Identities', 'Audit events'],
-    navHidden: ['Overview', 'Clients', 'Schemas', 'Signing keys', 'API keys', ...CONFIG_NAV, ...MODULES_NAV],
-    noAccess: ['', '/clients', '/identities/new', '/schemas', '/keys', '/themes', '/risk-policy', '/flow-definitions', '/webhooks', '/modules', '/secrets'],
+    navShown: ['Tenants', 'Overview', 'Identities', 'Audit events'],
+    navHidden: ['Clients', 'Schemas', 'Signing keys', 'API keys', ...CONFIG_NAV, ...MODULES_NAV],
+    noAccess: ['/clients', '/identities/new', '/schemas', '/keys', '/themes', '/risk-policy', '/flow-definitions', '/webhooks', '/modules', '/secrets'],
   },
   auditor: {
     listTenants: true,
@@ -171,7 +173,8 @@ async function signIn(page: Page, key: CreatedKey): Promise<void> {
   await page.goto(`${env.adminUrl}/#/sign-in`);
   await page.getByLabel('API key').fill(key.key);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(h1(page, 'Tenants')).toBeVisible();
+  await expect(page.locator('main h1')).not.toHaveText('Sign in');
+  await expect(page.locator('main p.status:not(:empty)')).toHaveCount(0);
 }
 
 async function open(page: Page, hash: string): Promise<void> {
@@ -189,6 +192,7 @@ for (const role of ROLES) {
 
   test(`${role}: the admin app shows only the permitted actions`, async ({ page }) => {
     const key = keys.get(role)!;
+    if (role === 'support_agent') await requireSupportAgentTenants(key.key);
     const refused = recordRefused(page);
     const main = page.locator('main');
     const nav = page.getByRole('navigation', { name: 'Main' });
@@ -196,13 +200,26 @@ for (const role of ROLES) {
     await signIn(page, key);
     await expectHeader(page, key);
 
-    // The start page: the list of the tenants, or the assigned tenants of the key.
+    // The start page: the tenants of the key. The keys of the other roles have the dev tenant only.
     if (expected.listTenants) {
-      await expect(main.getByRole('table', { name: 'Tenants' })).toBeVisible();
+      await expect(h1(page, 'Tenants')).toBeVisible();
+      const links = main.getByRole('table', { name: 'Tenants' }).getByRole('link');
+      if (role === 'owner') await expect(links.first()).toBeVisible();
+      else await expect(links).toHaveCount(1);
     } else {
-      await expect(main.getByRole('list', { name: 'Tenants of the API key' }).getByRole('link', { name: tenantId })).toBeVisible();
+      await expect(h1(page, 'No access to this page')).toBeVisible();
     }
     await expect(main.getByRole('link', { name: 'Create tenant' })).toHaveCount(expected.createTenant ? 1 : 0);
+
+    // The tenant page: no role can change or delete the tenant on it. A support agent gets the summary, without `settings`.
+    if (!expected.noAccess.includes('')) {
+      await open(page, tenant);
+      await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(main.locator('.properties code').first()).toHaveText(tenantId);
+      await expect(main.getByRole('heading', { name: 'Settings' })).toHaveCount(role === 'support_agent' ? 0 : 1);
+      await expect(main.getByRole('button')).toHaveCount(0);
+      await expect(main.locator('form')).toHaveCount(0);
+    }
 
     // The identities of the dev tenant: each role can open them.
     await open(page, `${tenant}/identities`);
@@ -259,8 +276,9 @@ for (const role of ROLES) {
   });
 }
 
-test('support_agent: a person signs in with the keyboard only, and opens the identities of the tenant', async ({ page }) => {
+test('support_agent: a person signs in with the keyboard only, opens the overview of the tenant, and then its identities', async ({ page }) => {
   const key = keys.get('support_agent')!;
+  await requireSupportAgentTenants(key.key);
   const refused = recordRefused(page);
   await page.goto(`${env.adminUrl}/#/sign-in`);
   await expect(h1(page, 'Sign in')).toBeVisible();
@@ -271,7 +289,13 @@ test('support_agent: a person signs in with the keyboard only, and opens the ide
   await expectHeader(page, key);
   expect(await axeViolations(page), 'WCAG 2.2 AA violations on the start page of a support agent').toEqual([]);
 
-  await tabTo(page, page.getByRole('main').getByRole('link', { name: tenantId }));
+  // The key has the dev tenant only, thus the list has one link: the name of that tenant.
+  await tabTo(page, page.getByRole('main').getByRole('table', { name: 'Tenants' }).getByRole('link'));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main h1')).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`#/tenants/${tenantId}$`));
+
+  await tabTo(page, page.getByRole('region', { name: 'Manage this tenant' }).getByRole('link', { name: 'Identities' }));
   await page.keyboard.press('Enter');
   await expect(h1(page, 'Identities')).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`#/tenants/${tenantId}/identities$`));

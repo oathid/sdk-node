@@ -187,10 +187,20 @@ function list<T>(items: T[]) {
   return { data: items, next_cursor: null };
 }
 
+/** The roles that get a TenantSummary, from the text of listTenants and getTenant in admin.yaml (oathid/sdk-node#114). */
+const SUMMARY_ROLES = ['support_agent'];
+
+/** The TenantSummary of a tenant: only id, slug, name, issuer and ui_url. */
+export function summaryOf(tenant: (typeof tenants)[number]) {
+  return { id: tenant.id, slug: tenant.slug, name: tenant.name, issuer: tenant.issuer, ui_url: tenant.ui_url };
+}
+
 /**
  * Mock the Admin API for a credential. The mock gives the responses of GET /me in sequence,
  * and keeps the last response. The mock refuses each operation that the role cannot do with 403,
- * and each tenant that the key does not have with 403.
+ * and each tenant that the key does not have with 403. The server gives 404 for such a tenant:
+ * the 403 lets refused() find each request to it. As on the server (oathid/sdk-node#114), the
+ * list of the tenants has only the tenants of the key. The role support_agent gets a TenantSummary.
  */
 export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promise<Recorded[]> {
   const answers = Array.isArray(me) ? [...me] : [me];
@@ -235,11 +245,16 @@ export async function mockRolesApi(page: Page, me: MeAnswer | MeAnswer[]): Promi
       return fulfill(route, status, body);
     };
     if (method !== 'GET') return send(405, problem(405, 'The method is not allowed.', 'method_not_allowed'));
-    if (path === '/tenants') return send(200, list(tenants));
+    // The role support_agent gets a TenantSummary of each tenant.
+    const shape = (tenant: (typeof tenants)[number]) => (credential && SUMMARY_ROLES.includes(credential.role) ? summaryOf(tenant) : tenant);
+    if (path === '/tenants') {
+      const assigned = credential?.tenant_ids ?? [];
+      return send(200, list((assigned.length > 0 ? tenants.filter((t) => assigned.includes(t.id)) : tenants).map(shape)));
+    }
     if (path === '/api-keys') return send(200, list(apiKeys));
     const tenant = tenants.find((t) => t.id === tenantId);
     if (!tenant) return send(404, problem(404, 'The tenant does not exist.', 'not_found'));
-    if (!collection) return send(200, tenant);
+    if (!collection) return send(200, shape(tenant));
     if (collection === 'clients') return send(200, itemId ? clients[0] : list(clients));
     if (collection === 'audit-events') return send(200, list(auditEvents));
     if (collection === 'schemas') return send(200, itemId ? schemas[0] : list(schemas));

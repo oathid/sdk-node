@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 6496ba565fea0943dad7c05ca128e166b246f1d0)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit b2e440e9af4936dd4f44ae007c2ccfe5de29515b)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -223,6 +223,19 @@ export type Tenant = {
   updated_at: string;
 };
 
+/**
+ * The summary of a tenant, for the role `support_agent`. It has only these
+ * members: no `settings`, no `warnings`, no `domain` and no times. A subsequent
+ * release does not add a member without a change of the roles.
+ */
+export type TenantSummary = {
+  id: string;
+  slug: string;
+  name: string;
+  issuer: string;
+  ui_url: string;
+};
+
 export type TenantCreate = {
   slug: string;
   name: string;
@@ -247,7 +260,8 @@ export type TenantUpdate = {
 };
 
 export type TenantList = {
-  data: Array<Tenant>;
+  /** The tenants. The role `support_agent` gets a `TenantSummary` for each tenant. */
+  data: Array<Tenant | TenantSummary>;
   next_cursor: NextCursor;
 };
 

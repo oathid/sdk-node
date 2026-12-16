@@ -1,7 +1,7 @@
 import { api, PAGE_SIZE } from '../api/client';
 import { usePagedList } from '../api/hooks';
 import { keysApi } from '../api/keys';
-import type { ApiKeyWithSecret, Tenant } from '../api/types';
+import type { ApiKeyWithSecret, TenantRead } from '../api/types';
 import { Data, ErrorAlert, Loading, PageHeading, Properties, usePageTitle } from '../components/common';
 import { CopyButton } from '../components/CopyButton';
 import { describedBy, SelectField, TextField } from '../components/fields';
@@ -19,7 +19,7 @@ interface TenantChoicesProps {
 
 /** The checkboxes of the tenants of a key. The first checkbox has the ID "tenant_ids". */
 function TenantChoices({ selected, onChange, error }: TenantChoicesProps) {
-  const list = usePagedList<Tenant>((cursor, signal) => api.listTenants({ limit: PAGE_SIZE, cursor }, signal), []);
+  const list = usePagedList<TenantRead>((cursor, signal) => api.listTenants({ limit: PAGE_SIZE, cursor }, signal), []);
   const id = 'tenant_ids';
   function toggle(tenantId: string, checked: boolean): void {
     onChange(checked ? [...selected, tenantId] : selected.filter((s) => s !== tenantId));

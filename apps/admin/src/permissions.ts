@@ -12,8 +12,8 @@ import { tenantIdOf, type Route } from './router';
  */
 export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly OperationId[] } = {
   'sign-in': [],
-  // For a role without listTenants, the page shows a choice of the tenant (TenantPicker).
-  tenants: [],
+  // The start page. Each role of the contract can list the tenants.
+  tenants: ['listTenants'],
   'tenant-new': ['createTenant'],
   tenant: ['getTenant'],
   clients: ['listClients'],
@@ -59,6 +59,15 @@ export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly Operati
 /** The pages of a tenant, in the sequence of preference for the first page of the tenant. */
 const TENANT_HOMES = ['tenant', 'identities', 'audit-events', 'clients'] as const;
 
+/**
+ * The roles that get a TenantSummary from listTenants and getTenant, not a full Tenant
+ * (oathid/sdk-node#114). The summary has only the ID, the slug, the name, the issuer and the UI URL.
+ */
+const SUMMARY_ROLES: ReadonlySet<string> = new Set(['support_agent']);
+
+/** The pages that use the full tenant: they read and change its `settings`. A role that gets the summary does not open them. */
+const FULL_TENANT_ROUTES: ReadonlySet<Route['name']> = new Set(['modules', 'migrate-hook']);
+
 export interface Permissions {
   /** The credential of the API key. Null if the server does not give it: then the app shows all actions. */
   readonly principal: Principal | null;
@@ -66,6 +75,10 @@ export interface Permissions {
   can(operation: OperationId, tenantId?: string | null): boolean;
   /** Tell if the role can use each operation of the page of the route. */
   canOpen(route: Route): boolean;
+  /** Tell if the key has access to the tenant. Without a principal or without a tenant, true. */
+  hasTenant(tenantId: string | null | undefined): boolean;
+  /** True if the role gets the full Tenant. Else it gets a TenantSummary. */
+  readonly fullTenant: boolean;
 }
 
 /** Tell if a role can use an operation (x-oathid-roles of admin.yaml). An unknown role cannot. */
@@ -82,10 +95,15 @@ export function tenantAllowed(principal: Principal, tenantId: string | null | un
 export function createPermissions(principal: Principal | null): Permissions {
   const can = (operation: OperationId, tenantId?: string | null): boolean =>
     principal === null || (roleCan(principal.role, operation) && tenantAllowed(principal, tenantId));
+  const fullTenant = principal === null || !SUMMARY_ROLES.has(principal.role);
   return {
     principal,
     can,
-    canOpen: (route) => ROUTE_OPERATIONS[route.name].every((operation) => can(operation, tenantIdOf(route))),
+    canOpen: (route) =>
+      (fullTenant || !FULL_TENANT_ROUTES.has(route.name)) &&
+      ROUTE_OPERATIONS[route.name].every((operation) => can(operation, tenantIdOf(route))),
+    hasTenant: (tenantId) => principal === null || tenantAllowed(principal, tenantId),
+    fullTenant,
   };
 }
 

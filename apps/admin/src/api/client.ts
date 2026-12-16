@@ -20,6 +20,7 @@ import type {
   Session,
   Tenant,
   TenantCreate,
+  TenantRead,
   Theme,
   ThemePatch,
   ThemeWrite,
@@ -206,10 +207,11 @@ const seg = encodeURIComponent;
 
 /** The calls that the admin app uses. */
 export const api = {
+  // The role support_agent gets a TenantSummary for each tenant (oathid/sdk-node#114).
   listTenants: (query: ListQuery, signal?: AbortSignal) =>
-    apiRequest<ListResponse<Tenant>>('/tenants', { query, signal }),
+    apiRequest<ListResponse<TenantRead>>('/tenants', { query, signal }),
   getTenant: (tenantId: string, signal?: AbortSignal) =>
-    apiRequest<Tenant>(`/tenants/${seg(tenantId)}`, { signal }),
+    apiRequest<TenantRead>(`/tenants/${seg(tenantId)}`, { signal }),
   createTenant: (body: TenantCreate, idempotencyKey: string) =>
     apiRequest<Tenant>('/tenants', { method: 'POST', body, idempotencyKey }),
 

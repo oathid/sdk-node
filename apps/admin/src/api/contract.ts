@@ -17,6 +17,8 @@ import type {
   Session,
   Tenant,
   TenantCreate,
+  TenantRead,
+  TenantSummary,
   Theme,
   ThemeWrite,
   Webhook,
@@ -50,7 +52,10 @@ import type { IdentityImportSource, MigrateCredentialHook, ModuleHookConfig } fr
 export const fromServer = {
   principal: (v: AdminApi.Principal): Principal => v,
   tenant: (v: AdminApi.Tenant): Tenant => v,
-  tenantList: (v: AdminApi.TenantList): ListResponse<Tenant> => v,
+  // The role support_agent gets a TenantSummary (oathid/sdk-node#114).
+  tenantSummary: (v: AdminApi.TenantSummary): TenantSummary => v,
+  tenantRead: (v: AdminApi.Tenant | AdminApi.TenantSummary): TenantRead => v,
+  tenantList: (v: AdminApi.TenantList): ListResponse<TenantRead> => v,
   client: (v: AdminApi.Client): Client => v,
   clientWithSecret: (v: AdminApi.ClientWithSecret): ClientWithSecret => v,
   clientList: (v: AdminApi.ClientList): ListResponse<Client> => v,
