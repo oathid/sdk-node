@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 24c6e4a0403797a32fd2056ebe1e639ae1d27103)
+ * Generated from openapi/flow.yaml (OathID Flow API 0.1.0, server commit 6496ba565fea0943dad7c05ca128e166b246f1d0)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -373,12 +373,15 @@ export type Flow = {
  *   - The link of a connection
  *   - The deletion of the account
  *
- *   The nodes of the `step_up` flow, also the button `method` = `password` in
- *   the same condition. If the identity has a second factor, a password does not
- *   satisfy the recent sign-in of the `settings` flow. A password with an email
- *   code also does not. After the authentication, OathID applies the change. For a
- *   link, the flow returns to the step `settings`, and the person selects the
- *   link again.
+ *   The nodes of the `step_up` flow, also the button `method` = `password` and
+ *   the `redirect` nodes of the connections in the same condition. If the
+ *   identity has a second factor, a password or a connection does not satisfy
+ *   the recent sign-in of the `settings` flow. A password with an email code also
+ *   does not. After the authentication, OathID applies the change. For a link,
+ *   the flow returns to the step `settings`, and the person selects the link
+ *   again. After the callback of a connection, OathID sends the browser to
+ *   `{ui_url}/account?flow={flow_id}`. A native `settings` flow has no
+ *   `redirect` nodes in this step.
  * - `totp_enroll`: an `image` node with the QR code, the key as text, and the
  *   input `totp_code`. Values `totp_code` (with `action` = `submit`), or
  *   `action` = `cancel`.
@@ -400,6 +403,17 @@ export type Flow = {
  * `max_age` or the rule of record 0023, without an `acr` above
  * `urn:oathid:aal1`. That button goes to the step `password`. There, the button
  * `action` = `back` returns to the step `step_up`.
+ *
+ * In the same condition, the step `step_up` also has one `redirect` node
+ * `connection` (group `connection`) for each enabled OpenID Connect connection
+ * of the identity (the type `oidc`). An OAuth 2.0 or SAML 2.0 connection has no
+ * node. The start adds `max_age=0` to the authorization request. The ID token
+ * must have an `auth_time` after the start (a clock difference of 1 minute is
+ * permitted), and the account at the provider must belong to the identity. Else
+ * the step gets the step message `error.connection_failed`. After the callback,
+ * OathID sends the browser to `{ui_url}/step-up?flow={flow_id}`. In native mode,
+ * the flow must have `return_to`, and the step `connection_return` follows the
+ * start.
  *
  * Steps of the `logout` flow: `logout`, with a text node and the buttons
  * `action` = `logout` and `action` = `cancel`. After `logout`, the result is
@@ -520,9 +534,16 @@ export type ImageNode = {
  * - `identifier` of the `sign_in` and `registration` flows: one node `connection`
  *   for each enabled connection of the tenant with `button` = `true`.
  * - `connection` (the domain routing): one node `connection`.
+ * - `step_up` (also in the `settings` flow), group `connection`: one node
+ *   `connection` for each enabled OpenID Connect connection of the identity, if
+ *   only a recent sign-in is necessary. The start adds `max_age=0`, and the ID
+ *   token must have an `auth_time` after the start. A native `settings` flow has
+ *   no such node.
  * - `settings`, group `connection`, browser mode only: one node
  *   `link_connection` for each enabled connection with `button` = `true` that
  *   the identity does not have.
+ *
+ * A SAML 2.0 connection has nodes in browser mode only.
  *
  * In browser mode, the UI opens `url` in the same window, as a top-level `GET`.
  * In native mode, the app opens `url` in the system browser (RFC 8252). The node

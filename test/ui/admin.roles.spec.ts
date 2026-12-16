@@ -63,8 +63,10 @@ const CONFIG = ['Themes', 'Risk policy', 'Flow definitions', 'Webhooks'];
 const UPSTREAM = ['Connections', 'Identity imports'];
 // Module configuration and tenant secrets (oathid/sdk-node#79). The tests of admin.modules.spec.ts examine the actions of each role on these pages.
 const MODULES = ['Modules', 'Secrets'];
-const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM, ...MODULES];
-const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM, ...MODULES];
+// The hook migrate_credential (oathid/sdk-node#107). The tests of admin.directory.spec.ts examine the actions of each role on this page.
+const HOOKS = ['Password migration'];
+const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM, ...MODULES, ...HOOKS];
+const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM, ...MODULES, ...HOOKS];
 const NO_API_KEYS = ['#/api-keys', '#/api-keys/new'];
 
 const EXPECTED: Record<Role, Expected> = {
@@ -133,6 +135,7 @@ const EXPECTED: Record<Role, Expected> = {
       `${T}/identity-imports/imp_01JDONE`,
       `${T}/modules`,
       `${T}/secrets`,
+      `${T}/hooks/migrate-credential`,
       ...NO_API_KEYS,
     ],
   },

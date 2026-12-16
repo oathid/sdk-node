@@ -51,6 +51,9 @@ export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly Operati
   // tenant and the module catalog. It reads the secret names only if the role can list them.
   modules: ['getTenant', 'listModules'],
   secrets: ['listSecrets'],
+  // The hook migrate_credential of a tenant (oathid/sdk-node#107). The page reads the tenant. A
+  // role without updateTenant sees the values without a form.
+  'migrate-hook': ['getTenant'],
 };
 
 /** The pages of a tenant, in the sequence of preference for the first page of the tenant. */

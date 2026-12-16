@@ -341,6 +341,7 @@ describe('the warnings of a tenant', () => {
     expect(warningText('migrate_credential_timing')).toBe(
       'The migrate_credential hook can show that an account does not exist, because the sign-in form is uniform.',
     );
+    expect(warningText('sms_smpp_plaintext')).toBe('The SMPP connector sends the password without encryption.');
     expect(warningText('future_code')).toBe('The server gives a warning that this version of the admin app does not know.');
   });
 

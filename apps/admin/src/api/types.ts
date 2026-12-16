@@ -593,6 +593,47 @@ export interface TenantPatch {
   };
 }
 
+// The directory module of a tenant (oathid/sdk-node#107). An identity import can read the
+// directory, and the hook migrate_credential can use the directory module in place of a URL.
+
+/** The JSON body of an identity import from a source of the tenant, in place of the NDJSON body. */
+export interface IdentityImportSource {
+  source: 'directory';
+}
+
+export type HookFailurePolicy = 'fail_closed' | 'fail_open';
+
+/** The hook migrate_credential with an HTTPS endpoint. The secret is write only: a read never gives it. */
+export interface UrlHookConfig {
+  url: string;
+  timeout_ms?: number;
+  failure_policy?: HookFailurePolicy;
+  secret?: string;
+}
+
+/** The hook migrate_credential without a URL: OathID examines the password with a bind to the directory module. */
+export interface ModuleHookConfig {
+  module: 'directory';
+  timeout_ms?: number;
+  failure_policy?: HookFailurePolicy;
+}
+
+/** The hook migrate_credential: one form of the oneOf of admin.yaml. */
+export type MigrateCredentialHook = UrlHookConfig | ModuleHookConfig;
+
+/**
+ * The body of the tenant update of the hook page: a JSON Merge Patch (RFC 7396) of
+ * `settings.hooks.migrate_credential`. A null member removes the member, and a null hook removes
+ * the hook. Thus a change of the form sends `url: null` or `module: null`.
+ */
+export interface TenantHooksPatch {
+  settings?: {
+    hooks: {
+      migrate_credential: { [K in keyof UrlHookConfig | keyof ModuleHookConfig]?: (UrlHookConfig & ModuleHookConfig)[K] | null } | null;
+    };
+  };
+}
+
 /** A secret of a tenant, without its value. */
 export interface TenantSecret extends ApiObject {
   name: string;

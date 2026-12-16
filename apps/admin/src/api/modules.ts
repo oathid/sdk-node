@@ -1,5 +1,5 @@
 import { apiRequest, apiRequestTagged } from './client';
-import type { ListQuery, ListResponse, Module, Tenant, TenantPatch, TenantSecret, TenantSecretWrite } from './types';
+import type { ListQuery, ListResponse, Module, Tenant, TenantHooksPatch, TenantPatch, TenantSecret, TenantSecretWrite } from './types';
 
 // The calls of the pages for the module configuration and the tenant secrets
 // (oathid/sdk-node#79). The read of the tenant gives the ETag, and the update sends it in
@@ -17,8 +17,8 @@ export const modulesApi = {
   /** The modules of the binary. The list has no pages. */
   listModules: (signal?: AbortSignal) => apiRequest<ListResponse<Module>>('/modules', { signal }),
   getTenant: (tenantId: string, signal?: AbortSignal) => apiRequestTagged<Tenant>(`/tenants/${seg(tenantId)}`, { signal }),
-  // A JSON Merge Patch (RFC 7396): null removes a member.
-  updateTenant: (tenantId: string, patch: TenantPatch, etag: string | null) =>
+  // A JSON Merge Patch (RFC 7396): null removes a member. The hook page sends a patch of its hook (oathid/sdk-node#107).
+  updateTenant: (tenantId: string, patch: TenantPatch | TenantHooksPatch, etag: string | null) =>
     apiRequestTagged<Tenant>(`/tenants/${seg(tenantId)}`, {
       method: 'PATCH',
       body: patch,

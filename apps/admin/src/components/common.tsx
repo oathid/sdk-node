@@ -25,13 +25,20 @@ export function Loading({ children }: { children: ReactNode }) {
   );
 }
 
-/** Show an API error. Show the title, the code and the trace ID. */
-export function ErrorAlert({ error, heading }: { error: AdminApiError; heading?: string }) {
+/**
+ * Show an API error. Show the title, the code and the trace ID. The children are a text of the
+ * app after the heading, for example the next action. The title and the detail of a problem of
+ * the server are data in the language of the server: the pseudo-locales do not change them.
+ */
+export function ErrorAlert({ error, heading, children }: { error: AdminApiError; heading?: string; children?: ReactNode }) {
+  const serverTitle = error.status > 0 && typeof error.problem.title === 'string' && error.problem.title !== '';
+  const title = serverTitle ? <Data>{error.title}</Data> : error.title;
   return (
     <div role="alert" className="alert alert-error">
-      <p className="alert-title">{heading ?? error.title}</p>
-      {heading && <p>{error.title}</p>}
-      {error.detail && <p>{error.detail}</p>}
+      <p className="alert-title">{heading ?? title}</p>
+      {children}
+      {heading && <p>{title}</p>}
+      {error.detail && <p>{error.status > 0 ? <Data>{error.detail}</Data> : error.detail}</p>}
       <dl className="alert-meta">
         {error.status > 0 && (
           <div>

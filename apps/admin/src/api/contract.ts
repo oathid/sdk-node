@@ -36,6 +36,8 @@ import type {
 import type { Connection, ConnectionCreate, ConnectionWrite, IdentityImport } from './types';
 // Module configuration and tenant secrets (oathid/sdk-node#79).
 import type { Module, TenantPatch, TenantSecret, TenantSecretWrite } from './types';
+// The directory module of a tenant (oathid/sdk-node#107).
+import type { IdentityImportSource, MigrateCredentialHook, ModuleHookConfig } from './types';
 
 /*
  * Contract checks. The type checker does these checks (`yarn typecheck`).
@@ -86,6 +88,8 @@ export const fromServer = {
   moduleList: (v: AdminApi.ModuleList): ListResponse<Module> => v,
   tenantSecret: (v: AdminApi.TenantSecret): TenantSecret => v,
   tenantSecretList: (v: AdminApi.TenantSecretList): ListResponse<TenantSecret> => v,
+  // The directory module of a tenant (oathid/sdk-node#107): a read of the module form of the hook.
+  moduleHookConfig: (v: AdminApi.ModuleHookConfig): ModuleHookConfig => v,
 };
 
 export const toServer = {
@@ -109,4 +113,9 @@ export const toServer = {
   // JSON Merge Patch of the tenant with the members modules and module_config of the settings.
   tenantPatch: (v: TenantPatch): AdminApi.TenantUpdate => v,
   tenantSecretWrite: (v: TenantSecretWrite): AdminApi.TenantSecretWrite => v,
+  // The directory module of a tenant (oathid/sdk-node#107). The JSON body of an import from the
+  // directory. The hook page sends a JSON Merge Patch of the hook migrate_credential: the result
+  // of the patch is one form of the oneOf.
+  identityImportSource: (v: IdentityImportSource): AdminApi.IdentityImportSource => v,
+  migrateCredentialHook: (v: MigrateCredentialHook): NonNullable<AdminApi.HookSettings['migrate_credential']> => v,
 };

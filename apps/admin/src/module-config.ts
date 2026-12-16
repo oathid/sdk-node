@@ -451,6 +451,7 @@ export function tenantWarnings(tenant: Tenant | null | undefined): string[] {
 const WARNING_KEYS: Record<string, string> = {
   breached_passwords_missing: 'warning.breached_passwords_missing',
   migrate_credential_timing: 'warning.migrate_credential_timing',
+  sms_smpp_plaintext: 'warning.sms_smpp_plaintext',
 };
 
 /** The text of a warning code. A code that the app does not know gets a generic text. The page shows the code after the text. */
