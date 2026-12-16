@@ -33,9 +33,11 @@
 # result is "code=true". The variable NEXT_RELEASE gives a different path of
 # next-release.ts.
 #
-# Accepted risk: a commit of a type that makes no release (for example
-# refactor, test or chore) gets no new run from a docs-only push. If the run
-# of its own push did not complete, no run examines the commit again.
+# A commit of a type that makes no release (for example refactor, test or
+# chore) does not cause a run: its pull request ran all the jobs. Accepted risk:
+# a docs-only push does not examine such a commit again on main. If the run of
+# its own push did not complete, no other run examines it. For example, a
+# newer push can cancel the run while it waits in the queue.
 set -eu
 event=${1:?usage: classify-change.sh <event> <base> <head>}
 base=${2:-}
@@ -62,11 +64,12 @@ if [ "$event" = push ]; then
   # Rule 1. A force push can give a <base> that is not an ancestor of <head>.
   git merge-base --is-ancestor "$base" "$head" || code true
   # Rule 2.
-  is_code "$(git diff --no-renames --name-only "$base" "$head")" && code true
+  files=$(git diff --no-renames --name-only "$base" "$head") || code true
+  is_code "$files" && code true
   # Rule 3: the same decision as the release job.
   next_release=${NEXT_RELEASE:-$(dirname "$0")/next-release.ts}
   if ! version=$(node "$next_release" version "$head"); then
-    echo "classify-change: $next_release gave an error, thus the result is code=true." >&2
+    echo "::warning::classify-change: $next_release gave an error, thus the result is code=true." >&2
     code true
   fi
   [ -n "$version" ] && code true

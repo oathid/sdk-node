@@ -6,9 +6,11 @@ set -eu
 script=$(cd "$(dirname "$0")" && pwd)/classify-change.sh
 failures=0
 cases=0
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
 
 setup() {
-  repo=$(mktemp -d)
+  repo=$(mktemp -d "$root/repo.XXXXXX")
   cd "$repo"
   git init -q -b main
   git config user.name test
@@ -134,9 +136,10 @@ main=$(git rev-parse HEAD)
 expect pull_request "$main" "$feature" "code=false" "a pull request that does not contain a later code commit of main"
 
 # For a docs-only push on main, the classifier runs next-release.ts on the
-# head, as the release job does. A version gives "code=true". In the order of #93 and #99, a
-# new commit arrives on main during a run. Thus that run makes no release, and
-# the next docs-only push must release its commits.
+# head, as the release job does. A version gives "code=true". For example, a
+# feat pull request merges, and a new commit arrives on main during its run.
+# Thus that run makes no release. Then a docs-only pull request merges. Its
+# push must release the feat commit.
 setup
 commit "feat: add a step" packages/flow/src/index.ts
 before=$(git rev-parse HEAD)
@@ -170,7 +173,7 @@ before=$(git rev-parse HEAD)
 change README.md
 expect push "$before" HEAD "code=true" "a docs-only push after a breaking change with a footer"
 
-# A commit of type ci, test or chore makes no release, and its own push ran all
+# A commit of type ci, test or chore makes no release. Its pull request ran all
 # the jobs.
 setup
 commit "ci: pin an action" .github/workflows/ci.yml
@@ -179,7 +182,7 @@ change README.md
 expect push "$before" HEAD "code=false" "a docs-only push after a ci commit that has no release"
 
 # If next-release.ts gives an error, the safe result is "code=true".
-broken=$(mktemp -d)/next-release.ts
+broken=$root/next-release.ts
 echo "process.exit(1);" >"$broken"
 export NEXT_RELEASE="$broken"
 expect push "$before" HEAD "code=true" "a docs-only push when next-release.ts gives an error"
