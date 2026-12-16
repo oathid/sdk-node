@@ -10,6 +10,16 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-16
+
+### Added
+
+- The step `step_up` of the account page and of the step-up screen shows a "Continue with
+  {name}" link for each OIDC connection of the identity. The links are the same as on the
+  sign-in screen. The screen opens the provider only after a click. After the provider, the
+  screen continues the flow and shows the step message, for example
+  `error.connection_failed`. The OathID server gives these links from release 0.29.0.
+
 ## [0.23.0] - 2026-12-16
 
 ### Added
@@ -396,7 +406,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/oathid/sdk-node/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/oathid/sdk-node/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/oathid/sdk-node/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/oathid/sdk-node/compare/v0.20.0...v0.21.0
