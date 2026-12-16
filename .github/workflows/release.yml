@@ -578,7 +578,8 @@ jobs:
   # has a maximum of two jobs: one job that runs and one job that waits. Thus
   # no job is cancelled.
   # The job does not publish a version that npmjs.com has. Thus "Re-run failed
-  # jobs" and the manual npm path publish only the remaining packages.
+  # jobs" and the manual npm path publish only the remaining packages. They
+  # examine the provenance of all three packages again.
   npm:
     name: Publish to npmjs.com
     needs: release
@@ -680,7 +681,6 @@ jobs:
             echo "::error::npm $npm_version cannot use trusted publishing. npm $min or a newer version is necessary."
             exit 1
           fi
-          published=""
           for pkg in $PACKAGES; do
             file="$RUNNER_TEMP/npm/$(echo "$pkg" | tr -d '@' | tr '/' '-')-$NUMBER.tgz"
             if [ ! -f "$file" ]; then
@@ -717,24 +717,29 @@ jobs:
               echo "::error::npm cannot publish $pkg@$NUMBER to npmjs.com. Make sure that the package exists on npmjs.com and has the trusted publisher oathid/sdk-node, ci.yml, environment release (read the comment of this job)."
               exit 1
             fi
-            published="$published $pkg"
           done
-          # Each published version must show a provenance attestation. The
-          # registry can show a new version after some seconds.
-          for pkg in $published; do
+          # Each version must show a provenance attestation on npmjs.com. The
+          # registry can show a new version some minutes after the publish:
+          # for release 0.27.0, it took more than 2 minutes. Thus the job
+          # examines the three packages for a maximum of 10 minutes in total.
+          # It examines all packages, also the versions of an earlier attempt.
+          # Thus "Re-run failed jobs" examines them again.
+          deadline=$(( $(date +%s) + 600 ))
+          for pkg in $PACKAGES; do
             found=""
-            for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            while :; do
               found=$(npm view "$pkg@$NUMBER" dist.attestations.provenance.predicateType \
                 --registry "$REGISTRY" --prefer-online 2> /dev/null || true)
               [ -z "$found" ] || break
-              echo "npmjs.com does not show $pkg@$NUMBER with provenance yet (attempt $attempt)."
-              sleep 10
+              [ "$(date +%s)" -lt "$deadline" ] || break
+              echo "npmjs.com does not show $pkg@$NUMBER with provenance yet."
+              sleep 15
             done
             if [ "$found" != "https://slsa.dev/provenance/v1" ]; then
-              echo "::error::npmjs.com shows no provenance attestation for $pkg@$NUMBER."
+              echo "::error::npmjs.com shows no provenance attestation for $pkg@$NUMBER after 10 minutes. Wait some minutes, then use \"Re-run failed jobs\": the job does not publish a version again, and it examines the provenance again."
               exit 1
             fi
-            echo "Published $pkg@$NUMBER with provenance: https://www.npmjs.com/package/$pkg/v/$NUMBER"
+            echo "$pkg@$NUMBER has provenance on npmjs.com: https://www.npmjs.com/package/$pkg/v/$NUMBER"
           done
 
   # Copies the two images to Docker Hub, docker.io/oathid/account-ui and
