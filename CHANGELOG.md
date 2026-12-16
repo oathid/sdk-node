@@ -10,6 +10,18 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-16
+
+### Added
+
+- The page of a magic link keeps the client and the return URL of the preview. After the
+  read of the token, the address bar has them in the query, but never the token. After a
+  reload of the page, or after a link that is not valid, "Sign in" starts a new sign-in for
+  that client. `<oathid-link>` has the attributes `client-id` and `return-to` for them.
+- The type `LinkPreview` of `@oathid/flow` has the optional members `client_id` and
+  `return_to`: the client and the return URL of the flow of the token. The OathID server
+  gives them from release 0.24.0.
+
 ## [0.22.0] - 2026-12-16
 
 ### Added
@@ -384,7 +396,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/oathid/sdk-node/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/oathid/sdk-node/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/oathid/sdk-node/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/oathid/sdk-node/compare/v0.19.0...v0.20.0
