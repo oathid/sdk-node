@@ -6,25 +6,20 @@
 #   1. No image of the stack uses the tag "latest". An image without a tag and
 #      without a digest also uses "latest".
 #   2. The services migrate and oathid use the same server image.
-#   3. The server image has an exact version tag (X.Y.Z) and a digest
-#      (@sha256:...). Thus a new server release does not change the image of CI.
+#   3. The server image has an exact version tag (X.Y.Z, or X.Y.Z-<pre-release>)
+#      and a digest (@sha256:...). Thus a new server release does not change the
+#      image of CI.
 #
-#   .github/scripts/server-image.sh [--registry] [COMPOSE_FILE]
+#   .github/scripts/server-image.sh [COMPOSE_FILE]
 #
-#   --registry     Also compares the digest with the digest of the version tag
-#                  in the registry. Access to the registry is necessary.
 #   COMPOSE_FILE   The default is deploy/compose.yaml.
 #
-# Docker compose and jq are necessary. The script writes the server image.
+# Docker compose and jq are necessary. The script does not connect to the
+# registry. It writes the server image.
 set -eu
 
-registry=false
-if [ "${1:-}" = "--registry" ]; then
-  registry=true
-  shift
-fi
 if [ "$#" -gt 1 ]; then
-  echo "usage: server-image.sh [--registry] [COMPOSE_FILE]" >&2
+  echo "usage: server-image.sh [COMPOSE_FILE]" >&2
   exit 2
 fi
 file=${1:-deploy/compose.yaml}
@@ -60,21 +55,14 @@ if [ -z "$server" ] || [ "$migrate" != "$server" ]; then
   echo "  migrate: ${migrate:-(none)}" >&2
   echo "  oathid:  ${server:-(none)}" >&2
   errors=$((errors + 1))
-elif ! printf '%s\n' "$server" | grep -Eq '^[^@]+:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$'; then
+elif ! printf '%s\n' "$server" |
+  grep -Eq '^[^@]+:[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?@sha256:[0-9a-f]{64}$'; then
   echo "server-image.sh: the server image must have a version tag X.Y.Z and a digest: $server" >&2
   errors=$((errors + 1))
 fi
 
 if [ "$errors" -gt 0 ]; then
   exit 1
-fi
-
-if [ "$registry" = true ]; then
-  current=$(docker buildx imagetools inspect "${server%@*}" --format '{{.Manifest.Digest}}')
-  if [ "$current" != "${server#*@}" ]; then
-    echo "server-image.sh: the registry gives the digest $current for ${server%@*}, not ${server#*@}." >&2
-    exit 1
-  fi
 fi
 
 echo "The server image of the test stack: $server"

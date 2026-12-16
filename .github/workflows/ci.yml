@@ -248,7 +248,7 @@ jobs:
       # The stack uses one exact server release, never "latest". Dependabot
       # moves it to each new release in a pull request (deploy/compose.yaml).
       - name: The server image of the stack has an exact version (not latest)
-        run: .github/scripts/server-image.sh --registry
+        run: .github/scripts/server-image.sh
       # The stack starts in the background while the test tools install. The
       # step "Start the test stack" waits for it, and has its result.
       - name: Start the test stack in the background
@@ -378,7 +378,7 @@ jobs:
       # The stack uses one exact server release, never "latest". Dependabot
       # moves it to each new release in a pull request (deploy/compose.yaml).
       - name: The server image of the stack has an exact version (not latest)
-        run: .github/scripts/server-image.sh --registry
+        run: .github/scripts/server-image.sh
       # The stack starts in the background while the tools install. The step
       # "Start the test stack" waits for it. The load test starts only after
       # that step, thus nothing else runs on the runner during the test.

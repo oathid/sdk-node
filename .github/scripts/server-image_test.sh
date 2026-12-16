@@ -35,15 +35,16 @@ expect() {
 
 # fixture NAME MIGRATE_IMAGE SERVER_IMAGE [OTHER_IMAGE]
 # Writes a compose file with the services migrate and oathid. With OTHER_IMAGE,
-# the file also has the service other. An empty image gives no image key.
+# the file also has the service other. For an empty image, the service has a
+# build context and no image.
 fixture() {
   {
     echo "name: server-image-test"
     echo "services:"
     echo "  migrate:"
-    [ -z "$2" ] || echo "    image: \"$2\""
+    if [ -n "$2" ]; then echo "    image: \"$2\""; else echo "    build: ."; fi
     echo "  oathid:"
-    [ -z "$3" ] || echo "    image: \"$3\""
+    if [ -n "$3" ]; then echo "    image: \"$3\""; else echo "    build: ."; fi
     if [ "$#" -ge 4 ]; then
       echo "  other:"
       echo "    image: \"$4\""
@@ -67,6 +68,9 @@ expect 0 "the same exact image in migrate and oathid" "$(fixture same "$exact" "
 expect 1 "different images in migrate and oathid" \
   "$(fixture different "ghcr.io/oathid/oathid:0.24.1@$digest" "$exact")"
 expect 1 "no image in the service oathid" "$(fixture no-server "$exact" "")"
+expect 1 "no image in the services migrate and oathid" "$(fixture no-images "" "")"
+expect 0 "an exact pre-release version" \
+  "$(fixture pre-release "ghcr.io/oathid/oathid:1.0.0-rc.1@$digest" "ghcr.io/oathid/oathid:1.0.0-rc.1@$digest")"
 expect 1 "an other image with the tag latest" "$(fixture other-latest "$exact" "$exact" postgres:latest)"
 expect 1 "an other image without a tag" "$(fixture other-no-tag "$exact" "$exact" postgres)"
 expect 1 "an other image without a tag, in a registry with a port" \
