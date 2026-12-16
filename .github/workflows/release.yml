@@ -4,7 +4,8 @@
 #      (.github/scripts/next-release.ts). No releasable commit: no release.
 #      Then it selects the signing mode (see "Signatures" below). An
 #      incorrect key stops the release before the tag.
-#   2. Moves the unreleased entries of CHANGELOG.md to the new version, commits
+#   2. Moves the fragments of changelog.d/ to the new version in CHANGELOG.md
+#      and deletes them (record 0026). Commits
 #      "docs(changelog): release x.y.z", tags that commit and pushes the commit
 #      and the tag vX.Y.Z in one atomic push. The push uses SSH with the deploy
 #      key of the secret RELEASE_DEPLOY_KEY of the environment "release", because
