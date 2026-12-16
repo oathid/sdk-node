@@ -24,9 +24,8 @@ signature from a stolen private key also shows in the log.
 
 The commands on this page are for cosign v2.6.6.
 
-Release 0.5.0 and the releases before it have no signatures. A release with log
-entries has the file `checksums.txt.bundle`. The earlier releases have no log entries:
-examine them with `--insecure-ignore-tlog=true`.
+The procedures on this page are for a release with log entries in Rekor: release 0.26.0
+and each subsequent release. Such a release has the file `checksums.txt.bundle`.
 
 ## Release files
 
@@ -85,8 +84,7 @@ WARNING: Skipping tlog verification is an insecure practice that lacks transpare
    of the project, and the log entry with the public key of Rekor. Cosign gets the
    public key of Rekor from the Sigstore TUF repository.
 
-   Without access to the internet, or for a release without `checksums.txt.bundle`,
-   examine the signature with the public key only:
+   Without access to the internet, examine the signature with the public key only:
 
    ```bash
    cosign verify-blob --key cosign.pub --insecure-ignore-tlog=true \
@@ -126,8 +124,6 @@ If a command shows an error, do not use the package files.
      - Existence of the claims in the transparency log was verified offline
      - The signatures were verified against the specified public key
    ```
-
-   For a release without log entries, add `--insecure-ignore-tlog=true`.
 
 3. Optional: read the log entry in Rekor. Get the log index:
 
@@ -259,5 +255,5 @@ the image and the signature tag. The tool must keep the digests.
 | `no signatures found` | The registry does not have the signature tag of this digest. | Copy the signature tag. Use the digest of the image index. |
 | `invalid signature when validating ASN.1 encoded signature` | The file or the image changed, or the public key is not correct. | Do not use the release. Compare `cosign.pub` with your copy. |
 | The release has no file `checksums.txt.sig`. | The release has no signatures. | Do not use the release where signatures are necessary. |
-| `signature not found in transparency log` | The signature has no entry in Rekor. The earlier releases have no log entries. | For an earlier release, add `--insecure-ignore-tlog=true`. For a release with log entries, do not use the release, and tell the maintainers. |
+| `signature not found in transparency log` | The signature has no entry in Rekor. | Do not use the release. Tell the maintainers about the problem. |
 | `getting Rekor public keys` | Cosign cannot get the public key of Rekor from the Sigstore TUF repository. | Examine the log entries on a computer with access to the internet. |
