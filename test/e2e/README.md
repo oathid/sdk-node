@@ -261,7 +261,7 @@ The default values agree with the two stacks.
 | `OATHID_ISSUER` | `http://localhost:8000` |
 | `OATHID_ADMIN_URL` | `http://localhost:8001` |
 | `OATHID_BEHIND_LB_URL` | `http://localhost:8002`: the service `account-ui-behind-lb` of the test stack, an `account-ui` with `OATHID_UI_TRUSTED_PROXIES` |
-| `OATHID_UPSTREAM_URL` | `http://localhost:8080`: the published public listener of `oathid`. The issuer of the upstream tenant of the connections gate has this base, and oathid gets to it at the same URL. |
+| `OATHID_UPSTREAM_URL` | `http://127.0.0.1:8080`: the published public listener of `oathid`. The issuers of the upstream tenant and of the other tenants of the gates have this base. oathid gets to it at the same URL. The host must not be the host of the dev tenant: a host of a tenant with a domain serves only that tenant. |
 | `OATHID_RUNNER_ADDRESS` | `172.30.57.1`: the address of the test computer for the UI containers, the gateway of the network of the test stack. `deploy/compose.yaml` also reads this variable. If you change it, set it for `docker compose up` too. |
 | `OATHID_SERVER_IMAGE` | The exact release of `x-oathid-image` in `deploy/compose.yaml`. Only `deploy/compose.yaml` reads this variable, thus set it for `docker compose up`. Read "Server version of the test stack". |
 | `OATHID_SAMPLE_URL` | `http://localhost:3001` |

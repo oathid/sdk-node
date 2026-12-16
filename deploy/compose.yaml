@@ -45,8 +45,7 @@ x-oathid-env: &oathid-env
   # For account-ui-behind-lb, the test runner is the load balancer, thus the
   # server must also trust the runner. The gates send their requests through
   # the UI containers. Only the connections gate also uses the published port
-  # 8080 of the server, for its upstream tenant. A server before release 0.7.0
-  # ignores the variable, and reads X-Forwarded-For from each private peer.
+  # 8080 of the server, for its upstream tenant.
   OATHID_TRUSTED_PROXIES: 172.30.57.10/32,172.30.57.11/32,172.30.57.12/32,${OATHID_RUNNER_ADDRESS:-172.30.57.1}/32
   # The fixed rate limits of the server (oathid/oathid issue #9) count the
   # requests of each client address. All requests of the gates and of the load
