@@ -708,17 +708,22 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
       body: `<!doctype html><html lang="en"><title>Provider</title><main><h1>Provider</h1><a href="${callback.replace(/&/g, '&amp;')}">Approve</a></main></html>`,
     });
   });
+  /* As the server: the state must name a flow at the step step_up, else the callback gives 404. */
   await page.route('**/v1/connections/*/callback**', (route) => {
     const url = new URL(route.request().url());
     const id = decodeURIComponent(url.pathname.split('/').at(-2) ?? '');
-    const name = stepUpConnections.find((c) => c.id === id)?.name ?? id;
+    const connection = stepUpConnections.find((c) => c.id === id);
+    const state = url.searchParams.get('state');
     const ok = options.stepUpConnectionResult !== 'failed';
-    if (url.searchParams.get('state') === 'flw_up') {
-      stepUpCurrent = ok ? stepUpCompleted() : stepUpFlow({ connections: stepUpConnections, messages: [connectionFailed(name)] });
+    if (connection && state === 'flw_up' && stepName(stepUpCurrent) === 'step_up') {
+      stepUpCurrent = ok ? stepUpCompleted() : stepUpFlow({ connections: stepUpConnections, messages: [connectionFailed(connection.name)] });
       return route.fulfill(replaceWith(`${ACCOUNT_URL}/step-up?flow=flw_up`));
     }
-    current = ok ? afterSettingsStepUp() : settingsStepUpStep([connectionFailed(name)]);
-    return route.fulfill(replaceWith(`${ACCOUNT_URL}/account?flow=flw_set`));
+    if (connection && state === 'flw_set' && stepName(current) === 'step_up') {
+      current = ok ? afterSettingsStepUp() : settingsStepUpStep([connectionFailed(connection.name)]);
+      return route.fulfill(replaceWith(`${ACCOUNT_URL}/account?flow=flw_set`));
+    }
+    return route.fulfill(notFound());
   });
   await page.route(/\/v1\/sessions(\?.*)?$/, (route) => {
     const url = new URL(route.request().url());

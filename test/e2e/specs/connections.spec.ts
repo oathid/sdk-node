@@ -15,7 +15,6 @@ import {
   signInAtUpstream,
   type Connection,
   type Upstream,
-  type UpstreamStart,
 } from '../support/upstream';
 
 // Gate: the start of a sign-in through an upstream provider (oathid/sdk-node#38). The test
@@ -252,16 +251,7 @@ test.describe('a step-up through an OIDC connection to a second tenant', () => {
     const email = personEmail('upstream-step-up', browserName);
     const inbox = await Inbox.open(email);
     const config = await discover();
-    const routed = await routeUpstreamStart(page);
-    /* The authorize URLs of the upstream tenant that the start URLs gave. */
-    const authorizeUrls: string[] = [];
-    const start: UpstreamStart = {
-      async next() {
-        const url = await routed.next();
-        authorizeUrls.push(url);
-        return url;
-      },
-    };
+    const start = await routeUpstreamStart(page);
 
     // 1. The person signs in through the connection. OathID makes an identity with the
     //    credential of the connection.
@@ -290,14 +280,14 @@ test.describe('a step-up through an OIDC connection to a second tenant', () => {
         const link = p.locator('[data-section="group:connection"]').getByRole('group').getByRole('link', { name: `Continue with ${created.name}` });
         await expect(link).toBeVisible();
         expect(await axeViolations(p), 'WCAG 2.2 AA violations on the step-up screen with a connection').toEqual([]);
-        expect(authorizeUrls, 'the step-up screen does not open the provider without a click').toHaveLength(1);
+        expect(start.all(), 'the step-up screen does not open the provider without a click').toHaveLength(1);
 
         // 3. The person opens the link. The provider confirms the person, and the callback
         //    sends the browser back to the step-up screen. The flow is completed, and the
         //    screen opens the authorize endpoint again. The sample app gets a new code.
         await ui.tabTo(p, link);
         await p.keyboard.press('Enter');
-        await signInAtUpstream(p, start, email, inbox);
+        await signInAtUpstream(p, start, email, inbox, { stepUp: true });
       },
       undefined,
       { max_age: '0' },
@@ -305,7 +295,8 @@ test.describe('a step-up through an OIDC connection to a second tenant', () => {
     const steppedUp = second.tokens.claims()!;
     expect(steppedUp.sub, 'the step-up keeps the identity').toBe(signedIn.sub);
     expect(steppedUp.auth_time, 'the step-up gives a new authentication time').toBeGreaterThan(signedIn.auth_time!);
+    const authorizeUrls = start.all();
     expect(authorizeUrls).toHaveLength(2);
-    expect(new URL(authorizeUrls[1]!).searchParams.get('max_age'), 'the start URL of the step-up asks the provider for a new sign-in').toBe('0');
+    expect(new URL(authorizeUrls[1]!).searchParams.get('max_age'), 'the start URL of the step-up sends max_age=0 to the provider').toBe('0');
   });
 });
