@@ -27,7 +27,7 @@ name: oathid
 # digest together. If a gate does not pass with the new release, only that pull
 # request stops. CI examines the image with .github/scripts/server-image.sh.
 x-oathid-image: &oathid-image
-  image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:0.25.0@sha256:8c31dcce464f4282a30f06f11b86fe3bc5288e460fe1eb70852159db99fcb5c6}
+  image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:0.26.0@sha256:dfcf47cd648a5e9b25691c251c1a59a08ce9f40f6c887b894b811709b985e626}
 
 x-oathid-env: &oathid-env
   OATHID_DATABASE_URL: postgres://oathid:oathid-dev-only@postgres:5432/oathid?sslmode=disable
