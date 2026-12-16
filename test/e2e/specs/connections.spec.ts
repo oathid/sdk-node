@@ -10,7 +10,6 @@ import {
   removeOldConnections,
   removeUpstream,
   requireUpstreamListener,
-  routeUpstreamUi,
   signInAtUpstream,
   type Connection,
   type Upstream,
@@ -22,9 +21,12 @@ import {
 // keyboard only and opens it. The server sends the browser to the authorization endpoint
 // of the provider, with the callback URL of the connection and PKCE.
 //
-// The provider is not real: its host is in the reserved domain "example" (RFC 2606). A
-// route of the page answers the request to the provider. Thus the test stops at the
-// provider, and does not complete the sign-in. The server does not call the provider.
+// The provider is not real: its host is in the reserved domain "example" (RFC 2606), thus
+// the host does not resolve. The server sends the browser to the provider with a redirect,
+// and Playwright routes only the first URL of a navigation. Thus a route of the start URL
+// sends the request itself, keeps the redirect and gives a page of the provider. The test
+// stops at the provider, and does not complete the sign-in. The server does not call the
+// provider.
 //
 // Connections are a server feature of Preview 3. The gate skips if the server of the
 // stack does not have them (support/capabilities.ts). The project "quickstart" runs this
@@ -72,15 +74,8 @@ test.afterAll(async () => {
 
 test('a person starts the sign-in through a connection with the keyboard only', async ({ page }) => {
   const created = connection!;
-  const authorize: URL[] = [];
-  await page.route(`${PROVIDER}/**`, (route) => {
-    authorize.push(new URL(route.request().url()));
-    return route.fulfill({
-      status: 200,
-      contentType: 'text/html',
-      body: '<!doctype html><html lang="en"><title>Provider</title><h1>Provider</h1></html>',
-    });
-  });
+  /* The responses of the start URL: the status and the Location header. */
+  const starts: Array<{ status: number; location: URL | undefined }> = [];
 
   await page.goto('/');
   await ui.tabTo(page, page.getByRole('button', { name: 'Sign in' }));
@@ -94,13 +89,29 @@ test('a person starts the sign-in through a connection with the keyboard only', 
   expect(start.pathname).toMatch(new RegExp(`^/v1/flows/[^/]+/connections/${created.id}$`));
   expect(await axeViolations(page), 'WCAG 2.2 AA violations on the sign-in screen with a redirect node').toEqual([]);
 
+  await page.route(
+    (url) => url.href === start.href,
+    async (route) => {
+      const res = await route.fetch({ maxRedirects: 0 });
+      const location = res.headers()['location'];
+      starts.push({ status: res.status(), location: location ? new URL(location, start) : undefined });
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<!doctype html><html lang="en"><title>Provider</title><h1>Provider</h1></html>',
+      });
+    },
+  );
   await ui.tabTo(page, link);
   await page.keyboard.press('Enter');
-  await page.waitForURL(`${PROVIDER}/authorize**`);
   await expect(page.getByRole('heading', { name: 'Provider' })).toBeVisible();
 
-  expect(authorize).toHaveLength(1);
-  const params = authorize[0]!.searchParams;
+  expect(starts).toHaveLength(1);
+  expect(starts[0]!.status).toBe(303);
+  const authorize = starts[0]!.location;
+  expect(authorize?.origin, 'the start URL sends the browser to the provider').toBe(PROVIDER);
+  expect(authorize?.pathname).toBe('/authorize');
+  const params = authorize!.searchParams;
   expect(params.get('response_type')).toBe('code');
   expect(params.get('client_id')).toBe(CLIENT_ID);
   expect(params.get('redirect_uri')).toBe(created.callback_url);
@@ -138,7 +149,6 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
     const created = upstream!.connection;
     const email = personEmail('upstream-oidc', browserName);
     const inbox = await Inbox.open(email);
-    await routeUpstreamUi(page);
 
     await page.goto('/');
     await ui.tabTo(page, page.getByRole('button', { name: 'Sign in' }));

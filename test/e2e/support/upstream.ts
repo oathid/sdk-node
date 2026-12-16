@@ -13,16 +13,25 @@ import type { Inbox } from './mailpit';
 //   address. The browser and oathid thus get to the issuer of the upstream tenant at the
 //   same URL.
 // - The account app serves the tenant of its host only. The authorize endpoint of the
-//   upstream tenant sends the browser to the UI URL of that tenant, a host in the reserved
-//   domain "example" (RFC 2606). A route of the page answers it (routeUpstreamUi). The
-//   test then does the sign-in at the upstream tenant through its Flow API, with the
-//   cookies of the browser (signInAtUpstream).
+//   upstream tenant sends the browser to the UI URL of that tenant with a redirect. A page
+//   route does not get that request, because Playwright routes only the first URL of a
+//   navigation. Thus the UI URL is an address that resolves:
+//   a path of the published listener of oathid, which gives 404. The test then does the
+//   sign-in at the upstream tenant through its Flow API, with the cookies of the browser
+//   (signInAtUpstream).
 
 const UPSTREAM_SLUG = 'e2e-upstream';
 /** The issuer of the upstream tenant. */
 export const upstreamIssuer = `${env.upstreamUrl}/t/${UPSTREAM_SLUG}`;
-/* The UI URL of the upstream tenant. */
-const UPSTREAM_UI = 'https://upstream-ui.example';
+/* The UI URL of the upstream tenant: a path of the published listener of oathid without a page (404). */
+const UPSTREAM_UI = `${env.upstreamUrl}/e2e-upstream-ui`;
+
+interface Tenant {
+  id: string;
+  slug: string;
+  issuer: string;
+  ui_url?: string;
+}
 
 export interface Connection {
   id: string;
@@ -37,18 +46,36 @@ export interface Upstream {
   connection: Connection;
 }
 
+/** Gives the UI URL of the upstream tenant. An earlier version of the tests made the tenant with a different UI URL. */
+async function keepUiUrl(tenant: Tenant): Promise<void> {
+  if (tenant.ui_url === UPSTREAM_UI) return;
+  const path = `/tenants/${tenant.id}`;
+  const etag = (await admin(path)).headers.get('etag');
+  if (!etag) throw new Error(`The tenant ${UPSTREAM_SLUG} has no ETag: the test cannot send If-Match`);
+  const res = await admin(path, {
+    method: 'PATCH',
+    headers: { 'If-Match': etag, 'Content-Type': 'application/merge-patch+json' },
+    body: JSON.stringify({ ui_url: UPSTREAM_UI }),
+  });
+  if (res.status !== 200) throw new Error(`PATCH the UI URL of the tenant ${UPSTREAM_SLUG}: HTTP ${res.status} ${JSON.stringify(res.body)}`);
+}
+
 /** Gives the ID of the upstream tenant. It makes the tenant if it does not exist. */
 async function upstreamTenantId(): Promise<string> {
   let cursor: string | null = null;
   do {
-    const page: { status: number; body: { data: Array<{ id: string; slug: string; issuer: string }>; next_cursor: string | null } } =
-      await admin(`/tenants?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    const page: { status: number; body: { data: Tenant[]; next_cursor: string | null } } = await admin(
+      `/tenants?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+    );
     if (page.status !== 200) throw new Error(`GET /tenants: HTTP ${page.status}`);
     const found = page.body.data.find((t) => t.slug === UPSTREAM_SLUG);
     if (found && found.issuer !== upstreamIssuer) {
       throw new Error(`The tenant ${UPSTREAM_SLUG} has the issuer ${found.issuer}, not ${upstreamIssuer}. Delete the tenant, or set OATHID_UPSTREAM_URL.`);
     }
-    if (found) return found.id;
+    if (found) {
+      await keepUiUrl(found);
+      return found.id;
+    }
     cursor = page.body.next_cursor;
   } while (cursor);
   const res = await admin<{ id: string }>('/tenants', {
@@ -169,17 +196,6 @@ export async function removeUpstream(upstream: Upstream): Promise<void> {
   if (failed.length) throw new Error(failed.join(', '));
 }
 
-/** Answers the requests to the UI of the upstream tenant with an empty page. Call it before the page opens the link of the connection. */
-export async function routeUpstreamUi(page: Page): Promise<void> {
-  await page.route(`${UPSTREAM_UI}/**`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'text/html',
-      body: '<!doctype html><html lang="en"><title>Upstream</title><h1>Upstream provider</h1></html>',
-    }),
-  );
-}
-
 interface UpstreamFlow {
   state: string;
   csrf_token?: string;
@@ -190,16 +206,16 @@ interface UpstreamFlow {
 /**
  * The part of the provider: the person signs in at the upstream tenant with an email code.
  * The authorize endpoint of the upstream tenant sends the browser to its UI path
- * (`{ui_url}/sign-in?flow=`). The account app does not serve that tenant, thus a route of
- * the page gives an empty page there (routeUpstreamUi). The test then sends the steps to the
- * Flow API of the upstream tenant through page.request, which has the cookies of the
- * browser (the flow cookie). At the end, the browser opens the `redirect_to` of the result.
+ * (`{ui_url}/sign-in?flow=`). No UI serves that tenant: the browser gets a 404 page there.
+ * The test then sends the steps to the Flow API of the upstream tenant through
+ * page.request, which has the cookies of the browser (the flow cookie). At the end, the browser opens the `redirect_to` of the result.
  * The upstream tenant sends the browser to the callback URL of the connection.
  */
 export async function signInAtUpstream(page: Page, email: string, inbox: Inbox): Promise<void> {
-  await page.waitForURL(`${UPSTREAM_UI}/sign-in?flow=*`);
-  const flowId = new URL(page.url()).searchParams.get('flow')!;
-  const headers = { Accept: 'application/json', Origin: UPSTREAM_UI };
+  await page.waitForURL((url) => url.href.startsWith(`${UPSTREAM_UI}/sign-in?`));
+  const flowId = new URL(page.url()).searchParams.get('flow');
+  expect(flowId, 'the flow ID in the UI URL of the upstream tenant').toBeTruthy();
+  const headers = { Accept: 'application/json', Origin: new URL(UPSTREAM_UI).origin };
   const read = await page.request.get(`${upstreamIssuer}/v1/flows/${flowId}`, { headers });
   expect(read.status(), 'GET the flow of the upstream tenant').toBe(200);
   let flow = (await read.json()) as UpstreamFlow;

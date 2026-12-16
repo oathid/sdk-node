@@ -10,7 +10,6 @@ import {
   removeOldConnections,
   removeUpstream,
   requireUpstreamListener,
-  routeUpstreamUi,
   signInAtUpstream,
   type Upstream,
 } from '../support/upstream';
@@ -76,7 +75,6 @@ test('a person links a test provider on the account page and removes the link, w
   const inbox = await Inbox.open(email);
   const upstreamEmail = personEmail('linked-upstream', browserName);
   const upstreamInbox = await Inbox.open(upstreamEmail);
-  await routeUpstreamUi(page);
 
   await openAccount(page, email, inbox);
   await requireAccountLinking(page, connection.id);
