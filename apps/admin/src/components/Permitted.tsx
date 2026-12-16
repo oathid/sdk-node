@@ -10,9 +10,13 @@ import { routeHref, type Route } from '../router';
 
 const PermissionsContext = createContext<Permissions | null>(null);
 
-/** Give the permissions of the principal to the components. The app shows them only after it knows the principal. */
-export function PermissionsProvider({ principal, children }: { principal: Principal; children: ReactNode }) {
-  const permissions = useMemo(() => createPermissions(principal), [principal]);
+/**
+ * Give the permissions of the principal to the components. Before the app knows the principal,
+ * the provider gives no permissions, and the app shows no component that uses them. The provider
+ * stays in the tree when the principal loads. Thus the layout keeps its elements and the focus.
+ */
+export function PermissionsProvider({ principal, children }: { principal: Principal | undefined; children: ReactNode }) {
+  const permissions = useMemo(() => (principal ? createPermissions(principal) : null), [principal]);
   return <PermissionsContext.Provider value={permissions}>{children}</PermissionsContext.Provider>;
 }
 

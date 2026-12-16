@@ -489,6 +489,27 @@ test.describe('the credential of the session', () => {
     await expectHeader(page, 'tenant admin desk', 'Tenant admin');
   });
 
+  test('when the credential loads, the focus stays on its control, and the title becomes the title of the page', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, principal('owner'));
+    // Hold GET /me until the skip link has the focus. Then the mock above answers.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/admin/v1/me', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/#/tenants');
+    await expect(h1(page, 'Signing in')).toBeVisible();
+    await expect(page).toHaveTitle('Signing in - OathID Admin');
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    await tabTo(page, skip);
+    release();
+    await expect(h1(page, 'Tenants')).toBeVisible();
+    await expect(page).toHaveTitle('Tenants - OathID Admin');
+    await expect(skip).toBeFocused();
+  });
+
   test('the person can sign out while the app reads the credential', async ({ page }) => {
     await signIn(page);
     await mockRolesApi(page, principal('owner'));
