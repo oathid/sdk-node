@@ -90,10 +90,18 @@ export function expiredLinkUrl(signIn: string, problem: Problem | undefined, opt
  * sign-in page or the registration page of the flow. Mail scanners open the link, but they
  * do not select the button. Thus they do not use the token.
  *
+ * The preview also gives the `client_id` and the `return_to` of the flow. The page keeps them,
+ * and writes them into the query of the address bar. After a reload, the host page gives
+ * them back in `client-id` and `return-to`.
+ *
  * A token that is not valid sends the browser to the sign-in page with `link_error=expired`.
+ * A page without a token does the same, for example after a reload. The sign-in page gets the
+ * client and the return URL of the problem, else the client and the return URL of the page.
+ * With a client, "Sign in" on that page starts a new flow.
  *
  * Attributes: `base-url`, `sign-in-url` (default `/sign-in`), `registration-url` (default
- * `/registration`), `locale`, `no-redirect`, `no-theme`, `logo`, `logo-dark` and `logo-alt`.
+ * `/registration`), `client-id`, `return-to`, `locale`, `no-redirect`, `no-theme`, `logo`,
+ * `logo-dark` and `logo-alt`.
  *
  * Events: `oathid-link-preview` (the flow type of the token is known), and
  * `oathid-link-complete` and `oathid-link-expired`. Cancel one of the last two events to
@@ -104,6 +112,8 @@ export class OathIDLinkElement extends LitElement {
     baseUrl: { type: String, attribute: 'base-url' },
     signInUrl: { type: String, attribute: 'sign-in-url' },
     registrationUrl: { type: String, attribute: 'registration-url' },
+    clientId: { type: String, attribute: 'client-id' },
+    returnTo: { type: String, attribute: 'return-to' },
     locale: { type: String },
     noRedirect: { type: Boolean, attribute: 'no-redirect' },
     noTheme: { type: Boolean, attribute: 'no-theme' },
@@ -120,6 +130,13 @@ export class OathIDLinkElement extends LitElement {
   baseUrl = '';
   signInUrl = '/sign-in';
   registrationUrl = '/registration';
+  /**
+   * The client of the link, for example from the query after a reload. The preview of the
+   * token replaces it with the client of the flow of the token.
+   */
+  clientId = '';
+  /** The return URL of the link, with `client-id`. The preview of the token replaces it. */
+  returnTo = '';
   /** The locale of the page, for example from the URL. The next page gets it. */
   locale = '';
   noRedirect = false;
@@ -252,12 +269,41 @@ export class OathIDLinkElement extends LitElement {
     this.failure = null;
     try {
       this.preview = await this.client.previewLink(this.#token);
+      this.keepClient(this.preview);
       this.show('ready');
       this.dispatchEvent(
         new CustomEvent<LinkPreviewDetail>('oathid-link-preview', { detail: { flowType: this.preview.flow_type }, bubbles: true, composed: true }),
       );
     } catch (error) {
       this.fail(error, 'loading');
+    }
+  }
+
+  /*
+   * Keep the client and the return URL of the flow of the token. Write them into the query of
+   * the address bar, never the token. Thus after a reload, the page knows the client. A server
+   * before oathid/oathid 0.24.0 does not give the client: then the page keeps its attributes.
+   */
+  private keepClient(preview: LinkPreview): void {
+    if (typeof preview.client_id !== 'string' || !preview.client_id) {
+      return;
+    }
+    this.clientId = preview.client_id;
+    this.returnTo = typeof preview.return_to === 'string' ? preview.return_to : '';
+    const location = globalThis.location;
+    if (!location) {
+      return;
+    }
+    const url = new URL(location.href);
+    url.hash = '';
+    url.searchParams.set('client_id', this.clientId);
+    if (this.returnTo) {
+      url.searchParams.set('return_to', this.returnTo);
+    } else {
+      url.searchParams.delete('return_to');
+    }
+    if (url.href !== location.href) {
+      globalThis.history?.replaceState(globalThis.history.state, '', `${url.pathname}${url.search}`);
     }
   }
 
@@ -284,9 +330,14 @@ export class OathIDLinkElement extends LitElement {
     }
   }
 
+  /*
+   * Go to the sign-in page with `link_error=expired`. The client and the return URL of the
+   * problem apply. Without them, the client and the return URL of the page apply.
+   */
   private expired(problem: Problem | undefined): void {
     this.#token = '';
-    const url = expiredLinkUrl(this.signInUrl || '/sign-in', problem, this.locale ? { locale: this.locale } : {});
+    const known = typeof problem?.client_id === 'string' && problem.client_id ? problem : { client_id: this.clientId, return_to: this.returnTo || null };
+    const url = expiredLinkUrl(this.signInUrl || '/sign-in', known, this.locale ? { locale: this.locale } : {});
     this.target = url;
     this.show('expired');
     this.navigate('oathid-link-expired', { url } satisfies LinkExpiredDetail, url);
