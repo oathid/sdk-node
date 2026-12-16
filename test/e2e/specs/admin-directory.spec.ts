@@ -29,7 +29,7 @@ const DIRECTORY_MODULE = 'directory.ldap';
 const BIND_SECRET = 'ldap_bind_password';
 /**
  * The directory server of the configuration: the mail server of the stack, at a port where no
- * server listens. Its address is in the network of the stack (OATHID_UPSTREAM_ALLOWED_NETWORKS),
+ * server listens. Its address is in the network of the stack (OATHID_OUTBOUND_ALLOWED_NETWORKS),
  * thus the server connects, and the connection fails. The dev role accepts ldap:// without TLS.
  */
 const DIRECTORY_URL = 'ldap://mailpit:1389';

@@ -237,7 +237,7 @@ describe('the slots and the values of the form', () => {
     expect(constraintHint(field('timeout_ms'))).toBe('A whole number. The minimum is 100. The maximum is 10,000. Default: 2,000.');
     expect(constraintHint(field('token'))).toBe('The name of a secret of the tenant. The configuration holds the name only.');
     expect(constraintHint(field('url'))).toBe(
-      'A full URL, for example https://sms.example.com/send. The module connects only to the host of this value. The server refuses a loopback, link-local or private address.',
+      'A full URL, for example https://sms.example.com/send. The module connects only to the host of this value. The server refuses a loopback, private or other special address, if the operator configuration does not let it use that network. It always refuses a link-local address.',
     );
   });
 });

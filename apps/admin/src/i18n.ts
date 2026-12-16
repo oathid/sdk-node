@@ -955,7 +955,7 @@ const en: Record<string, string> = {
   'schemaField.hint.uri': 'A full URL, for example https://sms.example.com/send.',
   'schemaField.hint.email': 'An email address.',
   'schemaField.hint.host':
-    'The module connects only to the host of this value. The server refuses a loopback, link-local or private address.',
+    'The module connects only to the host of this value. The server refuses a loopback, private or other special address, if the operator configuration does not let it use that network. It always refuses a link-local address.',
   'schemaField.hint.secret': 'The name of a secret of the tenant. The configuration holds the name only.',
   'schemaField.hint.default': 'Default: {value}.',
   'schemaField.error.select': 'Select a value.',

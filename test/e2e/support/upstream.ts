@@ -9,7 +9,7 @@ import type { Inbox } from './mailpit';
 //
 // - The stack runs oathid in the dev role, and publishes its public listener at
 //   env.upstreamUrl (deploy/compose.yaml). In the dev role only, oathid calls an upstream
-//   server with http. OATHID_UPSTREAM_ALLOWED_NETWORKS lets it call its own loopback
+//   server with http. OATHID_OUTBOUND_ALLOWED_NETWORKS lets it call its own loopback
 //   address. The browser and oathid thus get to the issuer of the upstream tenant at the
 //   same URL.
 // - The account app serves the tenant of its host only. The UI URL of the upstream tenant
