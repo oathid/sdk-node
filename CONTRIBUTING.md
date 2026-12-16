@@ -91,10 +91,16 @@ lefthook runs these hooks (`lefthook.yml`):
 CI runs the same checks again, because a person can skip a hook.
 
 A docs-only change has only Markdown files (`*.md`) and files in `docs/`. For a
-docs-only push or pull request, CI skips the build job, the e2e job and the load test.
-Their checks show "skipped". Thus a docs-only push to `main` makes no
-release, also when it has a `feat` or `fix` commit. The next push with code makes that
-release. The commit, changelog, workflow and license checks always run.
+docs-only pull request, CI skips the build job, the e2e job and the load test. Their
+checks show "skipped". The commit, changelog, workflow and license checks always run.
+
+For a push to `main`, CI also examines each commit since the last release tag. If one of
+these commits changes a file that is not docs, CI runs all the jobs and the release job.
+Thus a docs-only push can start the release of a previous push. The release job makes the
+version from the types of all the commits since the last release tag (see
+[Releases](#releases)). If each commit since the last release tag changes only docs, CI
+skips these jobs and the release, also for a `feat` or `fix` commit. Without a release
+tag, CI examines only the files of the push.
 
 ## Developer Certificate of Origin (DCO)
 

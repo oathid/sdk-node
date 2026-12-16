@@ -30,6 +30,31 @@ change() {
   git commit -q -m "change"
 }
 
+# release <tag> commits a change of CHANGELOG.md and tags that commit, as the
+# release workflow does.
+release() {
+  change CHANGELOG.md
+  git tag -a "$1" -m "release $1"
+}
+
+# merge <branch> <file>... changes the files on a new branch. Then it merges
+# the branch into main with a merge commit, as a pull request does.
+merge() {
+  branch=$1
+  shift
+  git switch -q -c "$branch"
+  change "$@"
+  git switch -q main
+  git merge -q --no-ff -m "Merge $branch" "$branch"
+}
+
+# move <from> <to> moves a file with git mv and commits the change.
+move() {
+  mkdir -p "$(dirname "$2")"
+  git mv "$1" "$2"
+  git commit -q -m "move"
+}
+
 expect() {
   cases=$((cases + 1))
   got=$("$script" "$1" "$2" "$3")
@@ -60,6 +85,10 @@ change "packages/flow/src/notes.md.ts"
 expect push "$base" HEAD "code=true" "a file that only contains .md in its name"
 
 setup
+move packages/flow/src/index.ts docs/index.md
+expect push "$base" HEAD "code=true" "a source file that moves to docs/"
+
+setup
 change README.md
 expect workflow_dispatch "$base" HEAD "code=true" "a manual run"
 
@@ -80,6 +109,56 @@ git switch -q main
 change packages/flow/src/index.ts
 main=$(git rev-parse HEAD)
 expect pull_request "$main" "$feature" "code=false" "a pull request that does not contain a later code commit of main"
+
+# For a push on main, the classifier also examines each commit since the last
+# release tag. If a new commit arrives on main during a run, that run makes no
+# release. Thus the next docs-only push must release the code commits of that
+# run.
+setup
+release v0.1.0
+change packages/flow/src/index.ts
+before=$(git rev-parse HEAD)
+change README.md
+expect push "$before" HEAD "code=true" "a docs-only push after a code commit that has no release"
+
+setup
+release v0.1.0
+merge feat packages/flow/src/index.ts
+before=$(git rev-parse HEAD)
+merge docs docs/guide.md
+expect push "$before" HEAD "code=true" "a docs-only merge after a code merge that has no release"
+
+setup
+release v0.1.0
+move packages/flow/src/index.ts docs/index.md
+before=$(git rev-parse HEAD)
+change README.md
+expect push "$before" HEAD "code=true" "a docs-only push after a move of a source file that has no release"
+
+setup
+release v0.1.0
+change packages/flow/src/index.ts
+before=$(git rev-parse HEAD)
+release v0.2.0
+expect push "$before" HEAD "code=false" "the changelog commit of a release"
+before=$(git rev-parse HEAD)
+change docs/guide.md README.md
+expect push "$before" HEAD "code=false" "a docs-only push with only docs since the last release tag"
+
+setup
+git tag -a docs-1 -m "not a release tag"
+change packages/flow/src/index.ts
+before=$(git rev-parse HEAD)
+change README.md
+expect push "$before" HEAD "code=false" "a docs-only push with no release tag"
+
+setup
+release v0.1.0
+change packages/flow/src/index.ts
+main=$(git rev-parse HEAD)
+git switch -q -c feature
+change docs/guide.md
+expect pull_request "$main" HEAD "code=false" "a docs-only pull request after a code commit of main that has no release"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures of $cases cases failed."

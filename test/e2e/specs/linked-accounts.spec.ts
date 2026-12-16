@@ -10,7 +10,7 @@ import {
   removeOldConnections,
   removeUpstream,
   requireUpstreamListener,
-  routeUpstreamUi,
+  routeUpstreamStart,
   signInAtUpstream,
   type Upstream,
 } from '../support/upstream';
@@ -76,7 +76,6 @@ test('a person links a test provider on the account page and removes the link, w
   const inbox = await Inbox.open(email);
   const upstreamEmail = personEmail('linked-upstream', browserName);
   const upstreamInbox = await Inbox.open(upstreamEmail);
-  await routeUpstreamUi(page);
 
   await openAccount(page, email, inbox);
   await requireAccountLinking(page, connection.id);
@@ -90,9 +89,10 @@ test('a person links a test provider on the account page and removes the link, w
 
   // 1. The link opens the provider in the same window. After the sign-in at the provider,
   //    the server sends the browser back to the account page with the flow.
+  const upstreamStart = await routeUpstreamStart(page);
   await ui.tabTo(page, link, 80);
   await page.keyboard.press('Enter');
-  await signInAtUpstream(page, upstreamEmail, upstreamInbox);
+  await signInAtUpstream(page, upstreamStart, upstreamEmail, upstreamInbox);
   await page.waitForURL(/\/account\?flow=/);
   await expect(section.getByRole('status')).toHaveText(`${connection.name} is linked.`);
   await expect(section.getByRole('heading', { level: 2 })).toBeFocused();
