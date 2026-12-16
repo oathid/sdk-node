@@ -48,7 +48,9 @@ export type ServerFeature =
   // The directory module of a tenant (oathid/sdk-node#107).
   | 'directory_module'
   // The tenant summary of the role support_agent (oathid/sdk-node#114).
-  | 'support_agent_tenants';
+  | 'support_agent_tenants'
+  // The client authentication method client_secret_post (oathid/sdk-node#119).
+  | 'client_secret_post';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
 const TITLES: Record<ServerFeature, string> = {
@@ -76,6 +78,7 @@ const TITLES: Record<ServerFeature, string> = {
   step_up_connection: 'the step-up through an OIDC connection (oathid/oathid#36, Preview 3)',
   directory_module: 'the directory module for LDAP and Active Directory (oathid/oathid#38, Preview 3)',
   support_agent_tenants: 'the tenant summary of the role support_agent (oathid/oathid#234, #239, Preview 3)',
+  client_secret_post: 'the client authentication method client_secret_post (oathid/oathid#118, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
@@ -95,6 +98,7 @@ const PREVIEW3: ReadonlySet<ServerFeature> = new Set<ServerFeature>([
   'step_up_connection',
   'directory_module',
   'support_agent_tenants',
+  'client_secret_post',
 ]);
 
 /*
@@ -147,6 +151,13 @@ const PROBES: Record<Exclude<ServerFeature, ProbedLater>, Probe> = {
     return Array.isArray(values) && values.includes(AAL2)
       ? null
       : `acr_values_supported of the discovery document is ${JSON.stringify(values ?? null)}, without ${AAL2}`;
+  },
+  // The discovery document lists client_secret_post for the token endpoint (Preview 3, release 0.33.0). An earlier server does not list it.
+  async client_secret_post() {
+    const methods = (await discovery()).token_endpoint_auth_methods_supported;
+    return Array.isArray(methods) && methods.includes('client_secret_post')
+      ? null
+      : `token_endpoint_auth_methods_supported of the discovery document is ${JSON.stringify(methods ?? null)}, without client_secret_post`;
   },
   // Without id_token_hint, the end session endpoint starts a logout flow and sends the browser to the logout screen.
   async logout() {
