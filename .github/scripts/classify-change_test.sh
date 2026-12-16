@@ -48,6 +48,13 @@ merge() {
   git merge -q --no-ff -m "Merge $branch" "$branch"
 }
 
+# move <from> <to> moves a file with git mv and commits the change.
+move() {
+  mkdir -p "$(dirname "$2")"
+  git mv "$1" "$2"
+  git commit -q -m "move"
+}
+
 expect() {
   cases=$((cases + 1))
   got=$("$script" "$1" "$2" "$3")
@@ -76,6 +83,10 @@ expect push "$base" HEAD "code=false" "a file in docs/ that is not Markdown"
 setup
 change "packages/flow/src/notes.md.ts"
 expect push "$base" HEAD "code=true" "a file that only contains .md in its name"
+
+setup
+move packages/flow/src/index.ts docs/index.md
+expect push "$base" HEAD "code=true" "a source file that moves to docs/"
 
 setup
 change README.md
@@ -116,6 +127,13 @@ merge feat packages/flow/src/index.ts
 before=$(git rev-parse HEAD)
 merge docs docs/guide.md
 expect push "$before" HEAD "code=true" "a docs-only merge after a code merge that has no release"
+
+setup
+release v0.1.0
+move packages/flow/src/index.ts docs/index.md
+before=$(git rev-parse HEAD)
+change README.md
+expect push "$before" HEAD "code=true" "a docs-only push after a move of a source file that has no release"
 
 setup
 release v0.1.0
