@@ -10,6 +10,19 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-16
+
+### Added
+
+- The admin app starts an identity import from the directory module of a tenant (LDAP or
+  Active Directory), after a confirmation that tells the effect. The job page shows the job
+  as for an NDJSON file. The page shows the next action for a `409` and a `503` response.
+- The new page "Password migration hook" sets the hook `migrate_credential` of a tenant: an
+  HTTPS endpoint with a signing secret, or the directory module. Each save sends `If-Match`,
+  and a `412` response shows the reload action. Only the roles with `updateTenant` see the form.
+- The admin app shows the tenant warning `sms_smpp_plaintext`: the SMPP connector
+  sends the password without encryption.
+
 ## [0.24.0] - 2026-12-16
 
 ### Added
@@ -406,7 +419,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/oathid/sdk-node/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/oathid/sdk-node/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/oathid/sdk-node/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/oathid/sdk-node/compare/v0.21.0...v0.22.0
