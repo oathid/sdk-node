@@ -1,14 +1,14 @@
 # Examine the signatures of a release
 
-Each release of `oathid/sdk-node` has cosign signatures for these items:
+Release 0.26.0 and each subsequent release of `oathid/sdk-node` have cosign signatures
+for these items:
 
 - The images `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`. Each image has
   a signature for its image index and for each manifest in the index. These manifests
   are the image of each platform and the provenance attestations of the build.
 - The copies of the images on Docker Hub, `docker.io/oathid/account-ui` and
   `docker.io/oathid/admin-ui`. A copy has the same digest as the image on `ghcr.io`,
-  and its own signatures in its Docker Hub repository. The first releases are only on
-  `ghcr.io`.
+  and its own signatures in its Docker Hub repository.
 - The file `checksums.txt`. This file has the SHA-256 checksum of each package file
   (`.tgz`) of the release.
 
@@ -23,9 +23,6 @@ signature from a stolen private key also shows in the log.
   only (`--insecure-ignore-tlog=true`).
 
 The commands on this page are for cosign v2.6.6.
-
-The procedures on this page are for a release with log entries in Rekor: release 0.26.0
-and each subsequent release. Such a release has the file `checksums.txt.bundle`.
 
 ## Release files
 
