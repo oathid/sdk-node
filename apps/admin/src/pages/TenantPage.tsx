@@ -84,6 +84,10 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
               <li>
                 <RouteLink to={{ name: 'secrets', tenantId }}>{t('nav.secrets')}</RouteLink>
               </li>
+              {/* The hook migrate_credential (oathid/sdk-node#107). */}
+              <li>
+                <RouteLink to={{ name: 'migrate-hook', tenantId }}>{t('nav.migrateHook')}</RouteLink>
+              </li>
             </ul>
           </section>
           <OtherFields fields={unknownFields(tenant, KNOWN)} />

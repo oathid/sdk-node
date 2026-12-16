@@ -47,6 +47,8 @@ import { IdentityImportsPage } from './pages/IdentityImportsPage';
 // Module configuration and tenant secrets (oathid/sdk-node#79).
 import { ModulesPage } from './pages/ModulesPage';
 import { SecretsPage } from './pages/SecretsPage';
+// The hook migrate_credential of a tenant (oathid/sdk-node#107).
+import { MigrateHookPage } from './pages/MigrateHookPage';
 
 
 function Page({ route }: { route: Route }) {
@@ -122,6 +124,9 @@ function Page({ route }: { route: Route }) {
       return <ModulesPage tenantId={route.tenantId} />;
     case 'secrets':
       return <SecretsPage tenantId={route.tenantId} />;
+    // The hook migrate_credential of a tenant (oathid/sdk-node#107).
+    case 'migrate-hook':
+      return <MigrateHookPage tenantId={route.tenantId} />;
     default:
       return <NotFoundPage />;
   }

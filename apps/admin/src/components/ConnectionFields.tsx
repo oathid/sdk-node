@@ -9,7 +9,7 @@ import {
   type ConnectionValues,
 } from '../connection-form';
 import { t } from '../i18n';
-import { CheckboxField, describedBy, TextAreaField, TextField } from './fields';
+import { CheckboxField, describedBy, RadioGroup, TextAreaField, TextField } from './fields';
 
 /** The name of a connection type in the UI locale, for example "OpenID Connect". */
 export function connectionTypeLabel(type: unknown): string {
@@ -31,60 +31,6 @@ interface ConnectionFieldsProps {
   mode: 'create' | 'update';
   /** The update form only: tells if the connection has a client secret and a private key. */
   stored?: StoredSecrets;
-}
-
-interface RadioGroupProps {
-  /** The id of the fieldset. It gets the focus when the group has an error. */
-  id: string;
-  legend: string;
-  value: string;
-  options: Array<{ value: string; label: string }>;
-  onChange: (value: string) => void;
-  hint?: string | undefined;
-  error?: string | undefined;
-}
-
-/**
- * A group of radio buttons in a fieldset. The arrow keys select a different button, thus a
- * keyboard user changes the value without a list box.
- */
-function RadioGroup({ id, legend, value, options, onChange, hint, error }: RadioGroupProps) {
-  return (
-    <fieldset
-      id={id}
-      tabIndex={-1}
-      className={error ? 'field-group field-invalid' : 'field-group'}
-      aria-describedby={describedBy(id, hint, error)}
-    >
-      <legend>{legend}</legend>
-      {hint && (
-        <p id={`${id}-hint`} className="hint">
-          {hint}
-        </p>
-      )}
-      <ul className="plain-list check-list">
-        {options.map((option) => (
-          <li key={option.value || 'none'} className="field-checkbox">
-            <input
-              id={`${id}-${option.value || 'none'}`}
-              type="radio"
-              name={id}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            />
-            <label htmlFor={`${id}-${option.value || 'none'}`}>{option.label}</label>
-          </li>
-        ))}
-      </ul>
-      {error && (
-        <p id={`${id}-error`} className="field-error">
-          <span className="visually-hidden">{t('field.errorPrefix')}</span>
-          {error}
-        </p>
-      )}
-    </fieldset>
-  );
 }
 
 /** The hint of a write-only field: the create hint, or the state of the stored value. */

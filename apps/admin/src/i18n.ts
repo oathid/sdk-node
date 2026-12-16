@@ -822,7 +822,7 @@ const en: Record<string, string> = {
   'connectionForm.error.domainTaken': 'A different connection of the tenant has one of these domains. A domain belongs to one connection only.',
   'identityImports.title': 'Identity imports',
   'identityImports.start': 'Start an import',
-  'identityImports.lead': 'An import makes identities from an NDJSON file, with their password hashes. A line whose identifiers all belong to one identity that exists counts as skipped. Thus you can import a file again.',
+  'identityImports.lead': 'An import makes identities from an NDJSON file, with their password hashes, or from the directory module of the tenant. A line whose identifiers all belong to one identity that exists counts as skipped. Thus you can import a file again.',
   'identityImports.caption': 'Identity import jobs',
   'importState.queued': 'In the queue',
   'importState.running': 'Running',
@@ -830,7 +830,7 @@ const en: Record<string, string> = {
   'importState.failed': 'Failed',
   'importNew.title': 'Start an identity import',
   'importNew.lead': 'Select an NDJSON file: one identity on each line, with its traits, its identifiers and an optional password hash.',
-  'importNew.formHeading': 'Import file',
+  'importNew.formHeading': 'Import a file',
   'importNew.file': 'NDJSON file',
   'importNew.fileHint': 'The maximum size of the file is {max}.',
   'importNew.maxSize': '{size} MiB',
@@ -861,6 +861,59 @@ const en: Record<string, string> = {
   'importJob.backToList': 'Go to the list of import jobs',
   'importJob.another': 'Start another import',
   'importError.identifier_taken': 'An identifier of the line belongs to a different identity.',
+
+  // The directory module of a tenant (oathid/sdk-node#107): an import from the directory, and the
+  // hook migrate_credential. LDAP, Active Directory, HTTPS and the codes of the API stay in English.
+  'importNew.directory.heading': 'Import from the directory',
+  'importNew.directory.text':
+    'OathID reads the accounts of the directory module of the tenant (LDAP or Active Directory). Each account becomes one line of the job, with the traits of the mapping of the module and no password.',
+  'importNew.directory.start': 'Import from the directory',
+  'importNew.directory.confirmTitle': 'Import the accounts of the directory?',
+  'importNew.directory.effect':
+    'OathID reads all accounts of the directory now, and then starts a job. The job makes an identity for each new account, with identifiers that are not verified. It skips an account whose identifiers all belong to one identity that exists.',
+  'importNew.directory.confirm': 'Start the import',
+  'importNew.directory.busy': 'Reading the directory',
+  'importNew.directory.conflict':
+    'OathID cannot use the directory module of the tenant, or the directory gave no accounts. Examine the module of the slot directory and its configuration. Then try again.',
+  'importNew.directory.openModules': 'Go to the modules',
+  'importNew.directory.unavailable': 'The directory server did not give a correct response. Try again later.',
+  'nav.migrateHook': 'Password migration',
+  'migrateHook.title': 'Password migration hook',
+  'migrateHook.lead':
+    'The hook migrate_credential moves accounts from a different system to OathID. When an unknown identifier signs in with a password, OathID sends the password to an HTTPS endpoint, or examines the password with a bind to the directory module of the tenant.',
+  'migrateHook.loading': 'Loading the tenant.',
+  'migrateHook.error': 'Cannot load the tenant.',
+  'migrateHook.edit': 'Hook settings',
+  'migrateHook.mode': 'Check of the password',
+  'migrateHook.modeHint': 'Select where OathID examines the password of an unknown identifier.',
+  'migrateHook.mode.none': 'No hook',
+  'migrateHook.mode.url': 'HTTPS endpoint',
+  'migrateHook.mode.module': 'Directory module (LDAP or Active Directory)',
+  'migrateHook.moduleText':
+    'OathID does a bind to the directory with the identifier and the password. A correct password makes a new identity with the traits of the mapping of the module. The identifiers are not verified.',
+  'migrateHook.directoryModule': 'The slot directory uses this module:',
+  'migrateHook.noDirectoryModule': 'The tenant has no module in the slot directory. Select a module and set its configuration first.',
+  'migrateHook.openModules': 'Go to the modules',
+  'migrateHook.url': 'URL',
+  'migrateHook.urlHint': 'The endpoint that gets the password, for example https://legacy.example.com/migrate. The URL must use https.',
+  'migrateHook.secret': 'Signing secret',
+  'migrateHook.secretNew': 'New signing secret',
+  'migrateHook.secretHint':
+    'whsec_ and 16 to 64 bytes in standard Base64. The endpoint uses it to verify the signature of each request. OathID never shows the secret.',
+  'migrateHook.secretSetHint': 'A secret is stored. Leave the field empty to keep it. A new value replaces it.',
+  'migrateHook.timeout': 'Timeout in milliseconds',
+  'migrateHook.timeoutHint': 'From {min} to {max}. The default is {default}.',
+  'migrateHook.failurePolicy': 'If the check fails or takes too much time',
+  'migrateHook.policy.fail_closed': 'Stop the sign-in',
+  'migrateHook.policy.fail_open': 'Continue as for an unknown identifier',
+  'migrateHook.error.mode': 'Select a value.',
+  'migrateHook.error.urlMissing': 'Type a URL.',
+  'migrateHook.error.url': 'Type a full URL that starts with https://.',
+  'migrateHook.error.secretMissing': 'Type a signing secret. A new HTTPS hook must have one.',
+  'migrateHook.error.secret': 'Type whsec_ and 16 to 64 bytes in standard Base64.',
+  'migrateHook.error.timeout': 'Type a whole number from {min} to {max}.',
+  'migrateHook.error.noDirectory': 'Select a module for the slot directory on the modules page first.',
+  'migrateHook.error.policy': 'Select a value.',
 
   // Module configuration and tenant secrets (oathid/sdk-node#79). The title and the description
   // of a schema member are English texts of the server: the page shows them as they are.

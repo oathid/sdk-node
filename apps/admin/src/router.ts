@@ -41,7 +41,9 @@ export type Route =
   | { name: 'identity-import'; tenantId: string; importId: string }
   // Module configuration and tenant secrets (oathid/sdk-node#79).
   | { name: 'modules'; tenantId: string }
-  | { name: 'secrets'; tenantId: string };
+  | { name: 'secrets'; tenantId: string }
+  // The hook migrate_credential of a tenant (oathid/sdk-node#107).
+  | { name: 'migrate-hook'; tenantId: string };
 
 export const DEFAULT_ROUTE: Route = { name: 'tenants' };
 
@@ -116,6 +118,8 @@ export function parseHash(hash: string): Route {
   // Module configuration and tenant secrets (oathid/sdk-node#79).
   if (b === 'modules' && c === undefined) return { name: 'modules', tenantId: t };
   if (b === 'secrets' && c === undefined) return { name: 'secrets', tenantId: t };
+  // The hook migrate_credential of a tenant (oathid/sdk-node#107).
+  if (b === 'hooks' && c === 'migrate-credential') return { name: 'migrate-hook', tenantId: t };
   return { name: 'not-found' };
 }
 
@@ -196,6 +200,9 @@ export function routeHref(route: Route): string {
       return `#/tenants/${e(route.tenantId)}/modules`;
     case 'secrets':
       return `#/tenants/${e(route.tenantId)}/secrets`;
+    // The hook migrate_credential of a tenant (oathid/sdk-node#107).
+    case 'migrate-hook':
+      return `#/tenants/${e(route.tenantId)}/hooks/migrate-credential`;
   }
 }
 

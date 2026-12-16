@@ -1,5 +1,5 @@
 import { apiRequest, apiRequestTagged } from './client';
-import type { Connection, ConnectionCreate, ConnectionPatch, IdentityImport, ListQuery, ListResponse } from './types';
+import type { Connection, ConnectionCreate, ConnectionPatch, IdentityImport, IdentityImportSource, ListQuery, ListResponse } from './types';
 
 // The calls of the pages for connections and identity imports (oathid/sdk-node#15).
 // Each read of a connection gives the ETag, and each update sends it in If-Match.
@@ -9,6 +9,9 @@ const seg = encodeURIComponent;
 
 /** The media type of the body of an identity import: one JSON object on each line. */
 export const NDJSON = 'application/x-ndjson';
+
+/** The body of an import from the directory module of the tenant. */
+export const DIRECTORY_IMPORT: IdentityImportSource = { source: 'directory' };
 
 export const connectionsApi = {
   listConnections: (tenantId: string, query: ListQuery, signal?: AbortSignal) =>
@@ -38,6 +41,18 @@ export const connectionsApi = {
       method: 'POST',
       body: file,
       contentType: NDJSON,
+      idempotencyKey,
+    }),
+  /**
+   * Import the accounts of the directory module of the tenant (oathid/sdk-node#107): the JSON body
+   * {"source": "directory"}. The server reads the directory before the response. It gives 409 or
+   * 503 if it cannot read the directory, and then it makes no job.
+   */
+  startDirectoryImport: (tenantId: string, idempotencyKey: string) =>
+    apiRequest<IdentityImport>(`/tenants/${seg(tenantId)}/identity-imports`, {
+      method: 'POST',
+      body: DIRECTORY_IMPORT,
+      contentType: 'application/json',
       idempotencyKey,
     }),
 };

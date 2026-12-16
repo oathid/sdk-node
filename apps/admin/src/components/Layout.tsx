@@ -181,6 +181,12 @@ function MainNav({ route }: { route: Route }) {
                 {t('nav.secrets')}
               </NavLink>
             </li>
+            {/* The hook migrate_credential (oathid/sdk-node#107). */}
+            <li>
+              <NavLink target={{ name: 'migrate-hook', tenantId }} current={route} section={[]}>
+                {t('nav.migrateHook')}
+              </NavLink>
+            </li>
           </ul>
         </>
       )}
