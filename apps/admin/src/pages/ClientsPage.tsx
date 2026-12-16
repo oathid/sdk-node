@@ -35,7 +35,7 @@ export function ClientsPage({ tenantId }: { tenantId: string }) {
         <ButtonLink to={{ name: 'client-new', tenantId }}>{t('clients.create')}</ButtonLink>
       </div>
       <p className="lead">{t('clients.lead')}</p>
-      <PagedTable list={list} caption={t('clients.caption')} columns={columns} rowKey={(c) => c.id} texts="clients" />
+      <PagedTable list={list} caption={t('clients.caption')} columns={columns} rowKey={(c) => c.id} texts="clients" scrollable />
     </>
   );
 }

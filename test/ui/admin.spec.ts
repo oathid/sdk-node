@@ -1,7 +1,8 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { expectKeyboardFocusVisible, expectNoAxeViolations } from './axe';
 import { emulateForcedColors, pressTab } from './browsers';
 import { expectAllTextTransformed, expectNoHorizontalOverflow } from './i18n';
+import { describeScreenGates, type GateScreen } from './screen-gates';
 
 // The accessibility and behaviour tests of the admin app.
 // The tests mock the Admin API with page.route. No server is necessary.
@@ -102,6 +103,51 @@ const clients = [
     updated_at: '2026-11-04T12:00:00Z',
   },
 ];
+
+// A client of each other method (oathid/sdk-node#119). The list and the read of these
+// clients use overrides (clientOverrides), thus the paged list of the other tests stays.
+const postClient = {
+  ...clientDefaults,
+  id: 'cli_post04',
+  name: 'Billing service',
+  type: 'confidential',
+  token_endpoint_auth_method: 'client_secret_post',
+  first_party: false,
+  redirect_uris: ['https://billing.example.com/cb'],
+  created_at: '2026-11-05T12:00:00Z',
+  updated_at: '2026-11-05T12:00:00Z',
+};
+
+const jwtClient = {
+  ...clientDefaults,
+  id: 'cli_jwt05',
+  name: 'Payroll batch',
+  type: 'confidential',
+  token_endpoint_auth_method: 'private_key_jwt',
+  first_party: false,
+  redirect_uris: ['https://payroll.example.com/cb'],
+  jwks: {
+    keys: [
+      {
+        kty: 'EC',
+        crv: 'P-256',
+        kid: 'payroll-1',
+        x: 'f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU',
+        y: 'x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0',
+      },
+    ],
+  },
+  created_at: '2026-11-06T12:00:00Z',
+  updated_at: '2026-11-06T12:00:00Z',
+};
+
+/* The label of each method in the client list and on the client page. */
+const METHOD_LABELS: Record<string, string> = {
+  none: 'None (public client with PKCE)',
+  client_secret_basic: 'Client secret (HTTP Basic)',
+  client_secret_post: 'Client secret (form body)',
+  private_key_jwt: 'Private key JWT',
+};
 
 const identities = [
   {
@@ -295,7 +341,7 @@ async function mockApi(page: Page, overrides: Override[] = []): Promise<Recorded
         });
       }
       if (collection === 'clients') {
-        const secret = body.token_endpoint_auth_method === 'client_secret_basic';
+        const secret = body.token_endpoint_auth_method === 'client_secret_basic' || body.token_endpoint_auth_method === 'client_secret_post';
         return fulfill(route, 201, {
           ...clientDefaults,
           id: 'cli_new04',
@@ -361,6 +407,23 @@ async function signIn(page: Page): Promise<void> {
 }
 
 const h1 = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
+
+/** Push the Tab key until the element has the focus. */
+async function tabTo(page: Page, target: Locator, max = 40): Promise<void> {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    await pressTab(page);
+  }
+  await expect(target).toBeFocused();
+}
+
+/** Overrides that give all the clients on one page of the list, and the read of each client. */
+function clientOverrides(items: Array<{ id: string }>): Override[] {
+  return [
+    { path: /^\/tenants\/ten_01JACME\/clients$/, status: 200, body: { data: items, next_cursor: null } },
+    ...items.map((item) => ({ path: new RegExp(`^/tenants/ten_01JACME/clients/${item.id}$`), status: 200, body: item })),
+  ];
+}
 
 test.describe('signed out', () => {
   test('sign-in page has no accessibility violations', async ({ page }) => {
@@ -519,6 +582,27 @@ test.describe('signed in', () => {
     await expect(page.getByText('refresh_token', { exact: true })).toBeVisible();
     await expect(page.locator('pre.json')).toContainText('software_statement');
     await expectNoAxeViolations(page);
+  });
+
+  test('the client list and the client page show the label of each authentication method', async ({ page }) => {
+    const all = [...clients, postClient, jwtClient];
+    await mockApi(page, clientOverrides(all));
+    await page.goto('/#/tenants/ten_01JACME/clients');
+    const table = page.getByRole('table', { name: 'Clients' });
+    await expect(table.getByRole('columnheader')).toHaveText(['Name', 'Type', 'Authentication', 'First party', 'ID', 'Created']);
+    for (const client of all) {
+      const row = table.getByRole('row').filter({ has: page.getByRole('link', { name: client.name, exact: true }) });
+      await expect(row.getByRole('cell').nth(2)).toHaveText(METHOD_LABELS[client.token_endpoint_auth_method]!);
+    }
+    await expectNoAxeViolations(page);
+
+    // One client of each method.
+    for (const client of [clients[1]!, clients[0]!, postClient, jwtClient]) {
+      await page.goto(`/#/tenants/ten_01JACME/clients/${client.id}`);
+      await expect(h1(page, client.name)).toBeVisible();
+      const method = page.locator('.properties > div').filter({ has: page.locator('dt').getByText('Client authentication', { exact: true }) });
+      await expect(method.locator('dd')).toHaveText(METHOD_LABELS[client.token_endpoint_auth_method]!);
+    }
   });
 
   test('identities list with search', async ({ page }) => {
@@ -763,7 +847,7 @@ test.describe('create forms', () => {
     await expectKeyboardFocusVisible(page);
 
     await page.getByLabel('Name').fill('Billing service');
-    await expect(page.getByLabel('Client authentication')).toHaveValue('client_secret_basic');
+    await expect(page.getByRole('radio', { name: 'Client secret (HTTP Basic)' })).toBeChecked();
     await page.getByLabel('Redirect URIs').fill('https://billing.example.com/cb\n\nhttps://billing.example.com/cb2\n');
     await page.getByLabel('Allowed origins').fill('https://billing.example.com\nhttp://localhost:3000\n');
     await page.getByLabel('First-party client').check();
@@ -790,7 +874,7 @@ test.describe('create forms', () => {
     const requests = await mockApi(page);
     await page.goto('/#/tenants/ten_01JACME/clients/new');
     await page.getByLabel('Name').fill('Single-page app');
-    await page.getByLabel('Client authentication').selectOption('none');
+    await page.getByRole('radio', { name: 'None (public client with PKCE)' }).check();
     await page.getByLabel('Redirect URIs').fill('https://spa.example.com/cb');
     await page.getByRole('button', { name: 'Create client' }).click();
     await expect(page.getByRole('heading', { name: 'The client is created.' })).toBeFocused();
@@ -804,6 +888,61 @@ test.describe('create forms', () => {
       first_party: false,
     });
     await expectNoAxeViolations(page);
+  });
+
+  test('create a client_secret_post client with the keyboard only: the request body and the secret one time', async ({ page }) => {
+    const requests = await mockApi(page);
+    await page.goto('/#/tenants/ten_01JACME/clients/new');
+    await expect(h1(page, 'Create a client')).toBeVisible();
+    const methods = page.getByRole('group', { name: 'Client authentication' });
+    await expect(methods.getByRole('radio')).toHaveCount(3);
+    await expect(page.getByRole('radio', { name: 'Client secret (HTTP Basic)' })).toHaveAccessibleDescription(
+      'The client sends its client ID and secret in the HTTP Basic authorization header.',
+    );
+    await expect(page.getByRole('radio', { name: 'Client secret (form body)' })).toHaveAccessibleDescription(
+      'The client sends its client ID and secret in the form body.',
+    );
+    await expect(page.getByRole('radio', { name: 'None (public client with PKCE)' })).toHaveAccessibleDescription(
+      'A public client has no secret. It uses PKCE.',
+    );
+
+    await tabTo(page, page.getByLabel('Name'));
+    await page.keyboard.type('Billing service');
+    // Tab moves the focus to the selected radio button. An arrow key selects the next method.
+    await pressTab(page);
+    await expect(page.getByRole('radio', { name: 'Client secret (HTTP Basic)' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: 'Client secret (form body)' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Client secret (form body)' })).toBeFocused();
+    await pressTab(page);
+    await expect(page.getByLabel('Redirect URIs')).toBeFocused();
+    await page.keyboard.type('https://billing.example.com/cb');
+    await tabTo(page, page.getByRole('button', { name: 'Create client' }));
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('heading', { name: 'The client is created.' })).toBeFocused();
+    const post = requests.find((r) => r.method === 'POST');
+    expect(post?.path).toBe('/tenants/ten_01JACME/clients');
+    expect(post?.headers['idempotency-key']).toMatch(UUID);
+    expect(post?.body).toEqual({
+      name: 'Billing service',
+      token_endpoint_auth_method: 'client_secret_post',
+      redirect_uris: ['https://billing.example.com/cb'],
+      first_party: false,
+    });
+    await expect(page.locator('#client-secret')).toHaveText('ocs_s3cr3t_9d8c7b6a5f4e3d2c');
+    await expect(page.getByText('Copy the client secret now.')).toBeVisible();
+    const method = page.locator('.properties > div').filter({ has: page.locator('dt').getByText('Client authentication', { exact: true }) });
+    await expect(method.locator('dd')).toHaveText('Client secret (form body)');
+    await expectNoAxeViolations(page);
+
+    // The page shows the secret one time only: a new form has no secret.
+    await tabTo(page, page.getByRole('button', { name: 'Create another client' }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Name')).toBeFocused();
+    await expect(page.getByRole('radio', { name: 'Client secret (HTTP Basic)' })).toBeChecked();
+    await expect(page.getByText('ocs_s3cr3t_9d8c7b6a5f4e3d2c')).toHaveCount(0);
+    expect(requests.filter((r) => r.method === 'POST')).toHaveLength(1);
   });
 
   test('create client validates the redirect URIs and the origins', async ({ page }) => {
@@ -1152,3 +1291,58 @@ test.describe('theme contrast refusal', () => {
     await expectNoHorizontalOverflow(page);
   });
 });
+
+/**
+ * A screen of the admin app for describeScreenGates. The gates add "?locale=" to the path,
+ * and the admin app reads the locale from the query, not from the hash. Thus the path is
+ * "/" and an init script adds the hash of the route before the app starts.
+ */
+function adminScreen(name: string, hash: string, ready: (page: Page) => Promise<void>, overrides: Override[] = []): GateScreen {
+  return {
+    name,
+    path: '/',
+    mock: async (page) => {
+      await signIn(page);
+      await page.addInitScript((target) => {
+        if (location.hash === '') history.replaceState(history.state, '', `${location.pathname}${location.search}${target}`);
+      }, hash);
+      await mockApi(page, overrides);
+    },
+    ready: async (page) => {
+      await ready(page);
+      await expect(page.locator('main p.status:not(:empty)')).toHaveCount(0);
+    },
+  };
+}
+
+// The gates of the client screens that show the method client_secret_post (oathid/sdk-node#119).
+// The gates are axe-core in the light, dark and forced-colors modes and in ar-XB, en-XA, and
+// ar-XB at 320 px. The selectors do not use texts, because the pseudo-locales change the texts.
+const allClients = [...clients, postClient, jwtClient];
+describeScreenGates('admin client pages', [
+  adminScreen('create client form with client_secret_post', '#/tenants/ten_01JACME/clients/new', async (page) => {
+    await page.locator('#token_endpoint_auth_method-client_secret_post').check();
+  }),
+  adminScreen('new client with client_secret_post and its secret', '#/tenants/ten_01JACME/clients/new', async (page) => {
+    await page.locator('#name').fill('Billing service');
+    await page.locator('#token_endpoint_auth_method-client_secret_post').check();
+    await page.locator('main form button[type="submit"]').click();
+    await expect(page.locator('#client-secret')).toBeVisible();
+  }),
+  adminScreen(
+    'clients list with each method',
+    '#/tenants/ten_01JACME/clients',
+    async (page) => {
+      await expect(page.locator('main table tbody tr')).toHaveCount(allClients.length);
+    },
+    clientOverrides(allClients),
+  ),
+  adminScreen(
+    'client with client_secret_post',
+    `#/tenants/ten_01JACME/clients/${postClient.id}`,
+    async (page) => {
+      await expect(page.locator('main .properties')).toBeVisible();
+    },
+    clientOverrides(allClients),
+  ),
+]);
