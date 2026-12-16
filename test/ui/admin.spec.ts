@@ -903,7 +903,7 @@ test.describe('create forms', () => {
       'The client sends its client ID and secret in the form body.',
     );
     await expect(page.getByRole('radio', { name: 'None (public client with PKCE)' })).toHaveAccessibleDescription(
-      'A public client has no secret. It uses PKCE.',
+      'The client sends no secret. It sends its client ID and a PKCE code verifier.',
     );
 
     await tabTo(page, page.getByLabel('Name'));

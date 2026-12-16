@@ -43,10 +43,19 @@ interface TokenError {
 
 /** Removes the clients of the dev tenant with the name prefix, for example of earlier runs that stopped before their end. */
 async function removeOldClients(tenantId: string, prefix: string): Promise<void> {
-  const list = await admin<{ data: Array<{ id: string; name: string }> }>(`/tenants/${tenantId}/clients?limit=200`);
-  if (list.status !== 200) throw new Error(`GET clients: HTTP ${list.status}`);
-  for (const old of list.body.data.filter((c) => c.name.startsWith(prefix))) {
-    await admin(`/tenants/${tenantId}/clients/${old.id}`, { method: 'DELETE' });
+  const old: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const list: { status: number; body: { data: Array<{ id: string; name: string }>; next_cursor: string | null } } = await admin(
+      `/tenants/${tenantId}/clients?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+    );
+    if (list.status !== 200) throw new Error(`GET clients: HTTP ${list.status}`);
+    old.push(...list.body.data.filter((c) => c.name.startsWith(prefix)).map((c) => c.id));
+    cursor = list.body.next_cursor;
+  } while (cursor);
+  for (const id of old) {
+    const res = await admin(`/tenants/${tenantId}/clients/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.status !== 204) throw new Error(`DELETE the old client ${id}: HTTP ${res.status}`);
   }
 }
 

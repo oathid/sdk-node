@@ -210,7 +210,7 @@ const en: Record<string, string> = {
   'clientNew.methodHint': 'With a client secret, the API shows the secret one time after you create the client.',
   'clientNew.methodBasicHint': 'The client sends its client ID and secret in the HTTP Basic authorization header.',
   'clientNew.methodPostHint': 'The client sends its client ID and secret in the form body.',
-  'clientNew.methodNoneHint': 'A public client has no secret. It uses PKCE.',
+  'clientNew.methodNoneHint': 'The client sends no secret. It sends its client ID and a PKCE code verifier.',
   'clientNew.redirectHint': 'Type one URI on each line.',
   'clientNew.originsHint':
     'Type one origin on each line, for example https://app.example.com. The origins control CORS and the return_to of browser flows.',
