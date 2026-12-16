@@ -60,13 +60,13 @@ export const ROUTE_OPERATIONS: { readonly [N in Route['name']]: readonly Operati
 const TENANT_HOMES = ['tenant', 'identities', 'audit-events', 'clients'] as const;
 
 /**
- * The roles that see only the summary fields of a tenant: the name, the ID and the issuer
- * (oathid/sdk-node#114). The tenant list shows only these fields to such a role.
+ * The roles that get a TenantSummary from listTenants and getTenant, not a full Tenant
+ * (oathid/sdk-node#114). The summary has only the ID, the slug, the name, the issuer and the UI URL.
  */
 const SUMMARY_ROLES: ReadonlySet<string> = new Set(['support_agent']);
 
-/** The pages that show the other fields of a tenant, for example the hooks and the warnings. */
-const FULL_TENANT_ROUTES: ReadonlySet<Route['name']> = new Set(['tenant', 'modules', 'migrate-hook']);
+/** The pages that use the full tenant: they read and change its `settings`. A role that gets the summary does not open them. */
+const FULL_TENANT_ROUTES: ReadonlySet<Route['name']> = new Set(['modules', 'migrate-hook']);
 
 export interface Permissions {
   /** The credential of the API key. Null if the server does not give it: then the app shows all actions. */
@@ -77,7 +77,7 @@ export interface Permissions {
   canOpen(route: Route): boolean;
   /** Tell if the key has access to the tenant. Without a principal or without a tenant, true. */
   hasTenant(tenantId: string | null | undefined): boolean;
-  /** True if the role sees all the fields of a tenant. Else it sees only the summary fields. */
+  /** True if the role gets the full Tenant. Else it gets a TenantSummary. */
   readonly fullTenant: boolean;
 }
 

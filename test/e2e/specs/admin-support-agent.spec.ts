@@ -5,12 +5,12 @@ import { axeViolations } from '../support/axe';
 import { requireServerFeatures, requireSupportAgentTenants } from '../support/capabilities';
 import { env } from '../support/env';
 
-// Gate: the role support_agent reads the tenants of its API key in the admin app
-// (oathid/sdk-node#114, server release 0.32.0). The test makes two tenants and a support_agent
+// Gate: the role support_agent reads a summary of the tenants of its API key in the admin app
+// (oathid/sdk-node#114, server release 0.32.1). The test makes two tenants and a support_agent
 // key with only the first tenant. A person signs in with that key with the keyboard only. The
-// start page lists the first tenant and not the second tenant, with no action to change a
-// tenant. The page of the second tenant shows "not found", as the Admin API gives 404 not_found
-// for it.
+// start page lists the first tenant and not the second tenant. The overview of the first tenant
+// shows only the fields of a TenantSummary, with no action to change the tenant. The page of
+// the second tenant shows "not found", as the Admin API gives 404 not_found for it.
 //
 // At the end, the test revokes the key and deletes the two tenants. Thus a subsequent gate sees
 // no change.
@@ -42,8 +42,11 @@ function tenantSlug(label: string, browserName: string): string {
   return `support-${label}-${browserName}-${env.runId}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 55) + `-${random}`;
 }
 
+/** The fields of a TenantSummary (admin.yaml): only these members. */
+const SUMMARY_FIELDS = ['id', 'issuer', 'name', 'slug', 'ui_url'];
+
 /** Sends a request to the Admin API with the support_agent key, not with the key of the stack. */
-async function asSupportAgent(path: string, init: RequestInit = {}): Promise<{ status: number; code: unknown }> {
+async function asSupportAgent(path: string, init: RequestInit = {}): Promise<{ status: number; code: unknown; etag: string | null; members: string[] }> {
   const res = await fetch(`${env.adminUrl}/admin/v1${path}`, {
     ...init,
     headers: {
@@ -55,7 +58,7 @@ async function asSupportAgent(path: string, init: RequestInit = {}): Promise<{ s
   });
   const text = await res.text();
   const body = (text ? JSON.parse(text) : null) as { code?: unknown } | null;
-  return { status: res.status, code: body?.code };
+  return { status: res.status, code: body?.code, etag: res.headers.get('etag'), members: body ? Object.keys(body).sort() : [] };
 }
 
 test.beforeAll(async ({ browserName }) => {
@@ -95,7 +98,7 @@ test.afterAll(async () => {
   if (failed.length) throw new Error(`The cleanup did not complete: ${failed.join(', ')}`);
 });
 
-test('support_agent: a person signs in with the keyboard only, and sees only the tenant of the key, with no action to change it', async ({ page }) => {
+test('support_agent: a person signs in with the keyboard only, and sees only the summary of the tenant of the key, with no action', async ({ page }) => {
   await requireSupportAgentTenants(apiKey!.key);
   const [assigned, other] = tenants as [Tenant, Tenant];
   const main = page.locator('main');
@@ -122,18 +125,26 @@ test('support_agent: a person signs in with the keyboard only, and sees only the
   // The start page lists the tenant of the key, and not the second tenant. It has no action to change a tenant.
   const list = main.getByRole('table', { name: 'Tenants' });
   await expect(list.getByRole('link')).toHaveText([assigned.name]);
-  await expect(list.getByRole('cell').nth(2)).toHaveText(assigned.id);
+  await expect(list.getByRole('columnheader')).toHaveText(['Name', 'Slug', 'Issuer', 'ID']);
+  await expect(list.getByRole('cell').nth(3)).toHaveText(assigned.id);
   await expect(main.getByText(other.name)).toHaveCount(0);
   await expect(main.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
   await expect(main.getByRole('button')).toHaveCount(0);
   expect(await axeViolations(page), 'WCAG 2.2 AA violations on the tenant list of a support agent').toEqual([]);
 
-  // The link of the tenant goes to the first page of the tenant that the role can open: the identities.
+  // The overview of the tenant of the key: only the fields of the summary, and no action to change or delete the tenant.
   await tabTo(page, list.getByRole('link', { name: assigned.name }));
   await page.keyboard.press('Enter');
-  await expect(h1(page, 'Identities')).toBeFocused();
-  await expect(page).toHaveURL(new RegExp(`#/tenants/${assigned.id}/identities$`));
-  await expect(nav.getByRole('link', { name: 'Identities', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(h1(page, assigned.name)).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`#/tenants/${assigned.id}$`));
+  await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(main.locator('.properties dt')).toHaveText(['ID', 'Name', 'Slug', 'Issuer', 'UI URL']);
+  await expect(main.locator('.properties code').first()).toHaveText(assigned.id);
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Manage this tenant']);
+  await expect(main.getByRole('button')).toHaveCount(0);
+  await expect(main.locator('form')).toHaveCount(0);
+  await expect(main.getByRole('link', { name: /create|edit|change|delete/i })).toHaveCount(0);
+  expect(await axeViolations(page), 'WCAG 2.2 AA violations on the tenant summary of a support agent').toEqual([]);
 
   // The page of the second tenant shows "not found", and the app sends no request for that tenant.
   await page.goto(`${env.adminUrl}/#/tenants/${other.id}`);
@@ -143,9 +154,11 @@ test('support_agent: a person signs in with the keyboard only, and sees only the
   expect(requests.filter((r) => r.includes(other.id)), 'requests for the second tenant').toEqual([]);
   expect(refused, 'requests that the Admin API refused with 403').toEqual([]);
 
-  // The Admin API agrees: the key reads its tenant, gets 404 for the second tenant, and cannot make a tenant.
-  expect(await asSupportAgent(`/tenants/${assigned.id}`)).toEqual({ status: 200, code: undefined });
-  expect(await asSupportAgent(`/tenants/${other.id}`)).toEqual({ status: 404, code: 'not_found' });
+  // The Admin API agrees. The key reads a summary of its tenant, without `settings` and without an ETag. It gets
+  // 404 for the second tenant, and it cannot make a tenant.
+  const read = await asSupportAgent(`/tenants/${assigned.id}`);
+  expect(read).toMatchObject({ status: 200, etag: null, members: SUMMARY_FIELDS });
+  expect(await asSupportAgent(`/tenants/${other.id}`)).toMatchObject({ status: 404, code: 'not_found' });
   const create = await asSupportAgent('/tenants', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: '{}' });
-  expect(create).toEqual({ status: 403, code: 'forbidden' });
+  expect(create).toMatchObject({ status: 403, code: 'forbidden' });
 });

@@ -47,7 +47,7 @@ export type ServerFeature =
   | 'step_up_connection'
   // The directory module of a tenant (oathid/sdk-node#107).
   | 'directory_module'
-  // The tenant read of the role support_agent (oathid/sdk-node#114).
+  // The tenant summary of the role support_agent (oathid/sdk-node#114).
   | 'support_agent_tenants';
 
 /** The name of each feature in the skip text, with the issue of oathid/oathid. */
@@ -75,7 +75,7 @@ const TITLES: Record<ServerFeature, string> = {
   link_client: 'the client of the flow in the preview of a magic link (oathid/oathid#217, Preview 3)',
   step_up_connection: 'the step-up through an OIDC connection (oathid/oathid#36, Preview 3)',
   directory_module: 'the directory module for LDAP and Active Directory (oathid/oathid#38, Preview 3)',
-  support_agent_tenants: 'the tenant read of the role support_agent (oathid/oathid#234, Preview 3)',
+  support_agent_tenants: 'the tenant summary of the role support_agent (oathid/oathid#234, #239, Preview 3)',
 };
 
 /** The features of Preview 3. OATHID_E2E_PREVIEW2 does not change their probes. */
@@ -428,19 +428,32 @@ export async function requireStepUpConnection(page: Page, connectionId: string):
 }
 
 /**
- * Makes sure that the role `support_agent` reads the tenants of its API key (Preview 3, server
- * release 0.32.0). An API key of that role is necessary for the probe: call it in a test, after
- * the test makes the key. `GET /admin/v1/tenants` with that key must give `200`. An earlier
- * server refuses the role with `403`: then the test skips. A different status stops the test
- * with an error. The probe changes no data.
+ * Makes sure that the role `support_agent` reads a summary of the tenants of its API key
+ * (Preview 3, server releases 0.32.0 and 0.32.1). The probe uses an API key of that role with
+ * one or more tenants. Thus call it in a test, after the test makes the key.
+ * `GET /admin/v1/tenants` with that key must give `200` with a `TenantSummary` for each tenant:
+ * no member `settings`. An earlier server gives `403`, or a full `Tenant`: then the test skips.
+ * A different response stops the test with an error. The probe changes no data.
  */
 export async function requireSupportAgentTenants(apiKey: string): Promise<void> {
   const res = await fetch(`${env.adminUrl}/admin/v1/tenants?limit=1`, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
   });
-  await res.body?.cancel();
-  if (res.status !== 200 && res.status !== 403) {
+  if (res.status === 403) {
+    await res.body?.cancel();
+    apply('support_agent_tenants', 'GET /admin/v1/tenants with a support_agent key gave HTTP 403, not 200');
+    return;
+  }
+  if (res.status !== 200) {
+    await res.body?.cancel();
     throw new Error(`requireSupportAgentTenants: GET /admin/v1/tenants with the support_agent key gave HTTP ${res.status}`);
   }
-  apply('support_agent_tenants', res.status === 200 ? null : 'GET /admin/v1/tenants with a support_agent key gave HTTP 403, not 200');
+  const items = ((await res.json()) as { data?: Array<Record<string, unknown>> }).data ?? [];
+  if (items.length === 0) throw new Error('requireSupportAgentTenants: the support_agent key has no tenant, thus the probe cannot examine the shape');
+  apply(
+    'support_agent_tenants',
+    items.every((item) => !('settings' in item))
+      ? null
+      : 'GET /admin/v1/tenants with a support_agent key gave a Tenant with settings, not a TenantSummary',
+  );
 }

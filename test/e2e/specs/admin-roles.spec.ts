@@ -77,8 +77,7 @@ const EXPECTED: Record<Role, Expected> = {
     navHidden: ['API keys'],
     noAccess: [],
   },
-  // The role lists the tenants of its key (oathid/sdk-node#114, server release 0.32.0). It sees
-  // only the summary fields of a tenant, thus it does not open the tenant page.
+  // The role reads a TenantSummary of each tenant of its key (oathid/sdk-node#114, server release 0.32.1).
   support_agent: {
     listTenants: true,
     createTenant: false,
@@ -87,9 +86,9 @@ const EXPECTED: Record<Role, Expected> = {
     keys: null,
     apiKeys: false,
     config: null,
-    navShown: ['Tenants', 'Identities', 'Audit events'],
-    navHidden: ['Overview', 'Clients', 'Schemas', 'Signing keys', 'API keys', ...CONFIG_NAV, ...MODULES_NAV],
-    noAccess: ['', '/clients', '/identities/new', '/schemas', '/keys', '/themes', '/risk-policy', '/flow-definitions', '/webhooks', '/modules', '/secrets'],
+    navShown: ['Tenants', 'Overview', 'Identities', 'Audit events'],
+    navHidden: ['Clients', 'Schemas', 'Signing keys', 'API keys', ...CONFIG_NAV, ...MODULES_NAV],
+    noAccess: ['/clients', '/identities/new', '/schemas', '/keys', '/themes', '/risk-policy', '/flow-definitions', '/webhooks', '/modules', '/secrets'],
   },
   auditor: {
     listTenants: true,
@@ -212,11 +211,12 @@ for (const role of ROLES) {
     }
     await expect(main.getByRole('link', { name: 'Create tenant' })).toHaveCount(expected.createTenant ? 1 : 0);
 
-    // The tenant page: no role can change or delete the tenant on it.
+    // The tenant page: no role can change or delete the tenant on it. A support agent gets the summary, without `settings`.
     if (!expected.noAccess.includes('')) {
       await open(page, tenant);
       await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(main.locator('.properties code').first()).toHaveText(tenantId);
+      await expect(main.getByRole('heading', { name: 'Settings' })).toHaveCount(role === 'support_agent' ? 0 : 1);
       await expect(main.getByRole('button')).toHaveCount(0);
       await expect(main.locator('form')).toHaveCount(0);
     }
@@ -276,7 +276,7 @@ for (const role of ROLES) {
   });
 }
 
-test('support_agent: a person signs in with the keyboard only, and opens the identities of the tenant from the tenant list', async ({ page }) => {
+test('support_agent: a person signs in with the keyboard only, opens the overview of the tenant, and then its identities', async ({ page }) => {
   const key = keys.get('support_agent')!;
   await requireSupportAgentTenants(key.key);
   const refused = recordRefused(page);
@@ -289,9 +289,13 @@ test('support_agent: a person signs in with the keyboard only, and opens the ide
   await expectHeader(page, key);
   expect(await axeViolations(page), 'WCAG 2.2 AA violations on the start page of a support agent').toEqual([]);
 
-  // The key has the dev tenant only, thus the list has one link: the name of that tenant. The
-  // link goes to the first page of the tenant that the role can open.
+  // The key has the dev tenant only, thus the list has one link: the name of that tenant.
   await tabTo(page, page.getByRole('main').getByRole('table', { name: 'Tenants' }).getByRole('link'));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main h1')).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`#/tenants/${tenantId}$`));
+
+  await tabTo(page, page.getByRole('region', { name: 'Manage this tenant' }).getByRole('link', { name: 'Identities' }));
   await page.keyboard.press('Enter');
   await expect(h1(page, 'Identities')).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`#/tenants/${tenantId}/identities$`));

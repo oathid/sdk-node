@@ -38,16 +38,16 @@ const ROLE_LABELS: Record<Role, string> = {
 /* The expected actions of each role, from x-oathid-roles of admin.yaml. */
 interface Expected {
   createTenant: boolean;
-  /** The columns of the tenant list. A role that sees only the summary fields of a tenant gets fewer columns. */
+  /** The columns of the tenant list. A TenantSummary has no times, thus the list has no column "Created" for it. */
   columns: string[];
-  /** The target of the link of a tenant in the list, after "#/tenants/{tenant_id}". */
-  tenantLink: string;
+  /** The names of the values on the tenant page: all the fields of a Tenant, or the fields of a TenantSummary. */
+  properties: string[];
   /** The links of the navigation on the start page. */
   startNav: string[];
   /** The links of the navigation on a page of the tenant. */
   nav: string[];
-  /** The links of "Manage this tenant" on the tenant page, or null if the role cannot open the tenant page. */
-  manage: string[] | null;
+  /** The links of "Manage this tenant" on the tenant page. Each role can open the tenant page (oathid/sdk-node#114). */
+  manage: string[];
   /** Null: the role cannot open the clients. */
   createClient: boolean | null;
   createIdentity: boolean;
@@ -72,12 +72,13 @@ const TENANT_NAV = ['Overview', 'Clients', 'Identities', 'Audit events', 'Schema
 const MANAGE = ['Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG, ...UPSTREAM, ...MODULES, ...HOOKS];
 const NO_API_KEYS = ['#/api-keys', '#/api-keys/new'];
 const COLUMNS = ['Name', 'Slug', 'Issuer', 'ID', 'Created'];
+const PROPERTIES = ['ID', 'Name', 'Slug', 'Domain', 'Issuer', 'UI URL', 'Created', 'Updated'];
 
 const EXPECTED: Record<Role, Expected> = {
   owner: {
     createTenant: true,
     columns: COLUMNS,
-    tenantLink: '',
+    properties: PROPERTIES,
     startNav: ['Tenants', 'API keys'],
     nav: ['Tenants', 'API keys', ...TENANT_NAV],
     manage: MANAGE,
@@ -91,7 +92,7 @@ const EXPECTED: Record<Role, Expected> = {
   tenant_admin: {
     createTenant: false,
     columns: COLUMNS,
-    tenantLink: '',
+    properties: PROPERTIES,
     startNav: ['Tenants'],
     nav: ['Tenants', ...TENANT_NAV],
     manage: MANAGE,
@@ -102,15 +103,15 @@ const EXPECTED: Record<Role, Expected> = {
     config: { change: true },
     noAccess: ['#/tenants/new', ...NO_API_KEYS],
   },
-  // The role lists the tenants of its key (oathid/sdk-node#114). It sees only the summary fields
-  // of a tenant. Thus the list has fewer columns. The role does not open the tenant page and the hook page.
+  // The role reads a TenantSummary of each tenant of its key (oathid/sdk-node#114). It does not open
+  // the pages that use the full tenant: the modules and the hook page.
   support_agent: {
     createTenant: false,
-    columns: ['Name', 'Issuer', 'ID'],
-    tenantLink: '/identities',
+    columns: ['Name', 'Slug', 'Issuer', 'ID'],
+    properties: ['ID', 'Name', 'Slug', 'Issuer', 'UI URL'],
     startNav: ['Tenants'],
-    nav: ['Tenants', 'Identities', 'Audit events'],
-    manage: null,
+    nav: ['Tenants', 'Overview', 'Identities', 'Audit events'],
+    manage: ['Identities', 'Audit events'],
     createClient: null,
     createIdentity: false,
     keys: null,
@@ -118,7 +119,6 @@ const EXPECTED: Record<Role, Expected> = {
     config: null,
     noAccess: [
       '#/tenants/new',
-      T,
       `${T}/clients`,
       `${T}/clients/new`,
       `${T}/clients/cli_web01`,
@@ -151,7 +151,7 @@ const EXPECTED: Record<Role, Expected> = {
   auditor: {
     createTenant: false,
     columns: COLUMNS,
-    tenantLink: '',
+    properties: PROPERTIES,
     startNav: ['Tenants'],
     nav: ['Tenants', ...TENANT_NAV],
     manage: MANAGE,
@@ -223,7 +223,7 @@ test.describe('the actions of each role', () => {
       const tenants = main.getByRole('table', { name: 'Tenants' });
       await expect(tenants.getByRole('columnheader')).toHaveText(expected.columns);
       await expect(tenants.getByRole('link')).toHaveText(['Acme Corp', 'Globex']);
-      await expect(tenants.getByRole('link', { name: 'Acme Corp' })).toHaveAttribute('href', `${T}${expected.tenantLink}`);
+      await expect(tenants.getByRole('link', { name: 'Acme Corp' })).toHaveAttribute('href', T);
       await expect(main.getByRole('link', { name: 'Create tenant' })).toHaveCount(expected.createTenant ? 1 : 0);
       await expectNoAxeViolations(page);
 
@@ -244,15 +244,15 @@ test.describe('the actions of each role', () => {
       await go(page, `${T}/audit-events`);
       await expect(page.getByRole('table', { name: 'Audit events' })).toBeVisible();
 
-      // The tenant page, if the role can open it. It has no action to change or delete the tenant.
-      if (expected.manage) {
-        await go(page, T);
-        await expect(h1(page, 'Acme Corp')).toBeVisible();
-        await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
-        await expect(page.getByRole('region', { name: 'Manage this tenant' }).getByRole('link')).toHaveText(expected.manage);
-        await expect(main.getByRole('button')).toHaveCount(0);
-        await expect(main.locator('form')).toHaveCount(0);
-      }
+      // The tenant page: each role can open it. It has no action to change or delete the tenant.
+      await go(page, T);
+      await expect(h1(page, 'Acme Corp')).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+      await expect(main.locator('.properties dt')).toHaveText(expected.properties);
+      await expect(main.getByRole('heading', { name: 'Settings' })).toHaveCount(expected.properties === PROPERTIES ? 1 : 0);
+      await expect(page.getByRole('region', { name: 'Manage this tenant' }).getByRole('link')).toHaveText(expected.manage);
+      await expect(main.getByRole('button')).toHaveCount(0);
+      await expect(main.locator('form')).toHaveCount(0);
 
       // The clients, if the role can open them.
       if (expected.createClient !== null) {
@@ -338,19 +338,32 @@ test.describe('the actions of each role', () => {
 });
 
 test.describe('a key with assigned tenants', () => {
-  test('a support agent lists only the tenants of the key, with the summary fields and no action to change a tenant', async ({ page }) => {
+  test('a support agent lists only the tenants of the key, and the overview shows only the summary, with no action', async ({ page }) => {
     await signIn(page);
     const requests = await mockRolesApi(page, principal('support_agent', [TENANT_ID]));
     const main = page.getByRole('main');
     await go(page, '#/tenants');
     const tenants = main.getByRole('table', { name: 'Tenants' });
     await expect(tenants.getByRole('link')).toHaveText(['Acme Corp']);
-    await expect(tenants.getByRole('cell')).toHaveText(['Acme Corp', 'https://id.acme.example.com', TENANT_ID]);
+    await expect(tenants.getByRole('cell')).toHaveText(['Acme Corp', 'acme', 'https://id.acme.example.com', TENANT_ID]);
     await expect(main.getByText('Globex')).toHaveCount(0);
     await expect(main.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
     await expect(main.getByRole('button')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
+
+    // The overview of a TenantSummary: only its five fields. No warnings, no `settings`, no other fields and no action.
+    await go(page, T);
+    await expect(h1(page, 'Acme Corp')).toBeVisible();
+    await expect(main.locator('.properties dd')).toHaveText([TENANT_ID, 'Acme Corp', 'acme', 'https://id.acme.example.com', 'https://id.acme.example.com']);
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Manage this tenant']);
+    await expect(main.locator('pre')).toHaveCount(0);
+    await expect(main.getByRole('button')).toHaveCount(0);
+    await expect(main.locator('form')).toHaveCount(0);
+    await expect(main.getByRole('link', { name: /create|edit|change|delete/i })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await expectKeyboardFocusVisible(page);
+    expect(requests.filter((r) => r.path === `/tenants/${TENANT_ID}`)).toHaveLength(1);
     expect(refused(requests)).toEqual([]);
   });
 
@@ -374,7 +387,7 @@ test.describe('a key with assigned tenants', () => {
 });
 
 test.describe('keyboard only', () => {
-  test('a support agent signs in, and opens the identities of a tenant from the tenant list', async ({ page }) => {
+  test('a support agent signs in, opens the overview of a tenant, and then its identities', async ({ page }) => {
     const requests = await mockRolesApi(page, principal('support_agent', [TENANT_ID]));
     await page.goto('/#/sign-in');
     await expect(h1(page, 'Sign in')).toBeVisible();
@@ -385,6 +398,11 @@ test.describe('keyboard only', () => {
     await expectHeader(page, 'support agent desk', 'Support agent');
 
     await tabTo(page, page.getByRole('main').getByRole('link', { name: 'Acme Corp' }));
+    await page.keyboard.press('Enter');
+    await expect(h1(page, 'Acme Corp')).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`${T}$`));
+
+    await tabTo(page, page.getByRole('region', { name: 'Manage this tenant' }).getByRole('link', { name: 'Identities' }));
     await page.keyboard.press('Enter');
     await expect(h1(page, 'Identities')).toBeFocused();
     await expect(page).toHaveURL(new RegExp(`${T}/identities$`));
@@ -523,9 +541,13 @@ test.describe('the credential of the session', () => {
 });
 
 describeScreenGates('admin roles', [
-  // The tenants of the key for a support agent, and a tenant outside the key (oathid/sdk-node#114).
+  // The tenants of the key and the summary of a tenant for a support agent, and a tenant outside the key (oathid/sdk-node#114).
   roleScreen('tenant list of a support agent', '#/tenants', principal('support_agent', [TENANT_ID]), async (page) => {
     await expect(page.locator('main table a')).toHaveCount(1);
+  }),
+  roleScreen('tenant summary of a support agent', T, principal('support_agent', [TENANT_ID]), async (page) => {
+    await expect(page.locator('main .properties dt')).toHaveCount(5);
+    await expect(page.locator('main .link-list a').first()).toBeVisible();
   }),
   roleScreen('tenant outside the key of a support agent', `#/tenants/${OTHER_TENANT_ID}`, principal('support_agent', [TENANT_ID]), async (page) => {
     await expect(page.locator('main p a')).toBeVisible();
@@ -534,7 +556,7 @@ describeScreenGates('admin roles', [
   roleScreen('page without access of a support agent', `${T}/clients`, principal('support_agent'), async (page) => {
     await expect(page.locator('main p a')).toBeVisible();
     await expect(page.locator('header .principal')).toBeVisible();
-    await expect(page.locator('nav a')).toHaveCount(3);
+    await expect(page.locator('nav a')).toHaveCount(4);
   }),
   // The problem has no title: the server text is not a text of the app, thus en-XA cannot transform it.
   // The values of an item without the edit form, for a role that cannot change the item.

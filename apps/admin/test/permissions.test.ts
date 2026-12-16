@@ -65,9 +65,9 @@ const OPEN: Record<string, Route['name'][]> = {
     'connections', 'connection-new', 'connection', 'identity-imports', 'identity-import-new', 'identity-import',
     'modules', 'secrets', 'migrate-hook',
   ],
-  // The role lists the tenants (oathid/sdk-node#114). It sees only the summary fields of a tenant.
-  // Thus it does not open the tenant page, the modules and the hook page.
-  support_agent: ['sign-in', 'tenants', 'identities', 'identity', 'audit-events', 'not-found'],
+  // The role reads a summary of the tenants (oathid/sdk-node#114). It does not open the pages that use
+  // the full tenant: the modules and the hook page.
+  support_agent: ['sign-in', 'tenants', 'tenant', 'identities', 'identity', 'audit-events', 'not-found'],
   auditor: [
     'sign-in', 'tenants', 'tenant', 'clients', 'client', 'identities', 'identity', 'audit-events', 'schemas', 'schema', 'signing-keys',
     'themes', 'theme', 'risk-policy', 'flow-definitions', 'flow-definition', 'webhooks', 'webhook', 'not-found',
@@ -173,24 +173,24 @@ describe('the tenants of the key', () => {
     expect(assigned.hasTenant(TENANT)).toBe(true);
     expect(assigned.hasTenant(OTHER)).toBe(false);
     expect(assigned.hasTenant(null)).toBe(true);
-    expect(assigned.canOpen({ name: 'identities', tenantId: TENANT })).toBe(true);
-    expect(assigned.canOpen({ name: 'identities', tenantId: OTHER })).toBe(false);
+    expect(assigned.canOpen({ name: 'tenant', tenantId: TENANT })).toBe(true);
+    expect(assigned.canOpen({ name: 'tenant', tenantId: OTHER })).toBe(false);
     expect(createPermissions(principal('support_agent')).hasTenant(OTHER)).toBe(true);
     expect(createPermissions(null).hasTenant(OTHER)).toBe(true);
   });
 });
 
-describe('the fields of a tenant', () => {
-  it('gives only the summary fields to the role support_agent, and all fields to the other roles', () => {
+describe('the summary of a tenant', () => {
+  it('gives the summary to the role support_agent, and the full tenant to the other roles', () => {
     expect(createPermissions(principal('support_agent')).fullTenant).toBe(false);
     for (const role of ['owner', 'tenant_admin', 'auditor']) expect(createPermissions(principal(role)).fullTenant, role).toBe(true);
     expect(createPermissions(null).fullTenant).toBe(true);
   });
 
-  it('does not open the pages with the other fields of a tenant for the role support_agent, which can read the tenant', () => {
+  it('opens the tenant page for the role support_agent, and not the pages that use the full tenant', () => {
     const permissions = createPermissions(principal('support_agent'));
-    expect(permissions.can('getTenant', TENANT)).toBe(true);
-    for (const name of ['tenant', 'modules', 'migrate-hook'] as const) {
+    expect(permissions.canOpen({ name: 'tenant', tenantId: TENANT })).toBe(true);
+    for (const name of ['modules', 'migrate-hook'] as const) {
       expect(permissions.canOpen({ name, tenantId: TENANT }), name).toBe(false);
       expect(createPermissions(principal('auditor')).canOpen({ name, tenantId: TENANT }), name).toBe(true);
     }
@@ -201,7 +201,7 @@ describe('tenantHome', () => {
   it('gives the first page of a tenant that the role can open', () => {
     expect(tenantHome(createPermissions(principal('owner')), TENANT)).toEqual({ name: 'tenant', tenantId: TENANT });
     expect(tenantHome(createPermissions(principal('auditor')), TENANT)).toEqual({ name: 'tenant', tenantId: TENANT });
-    expect(tenantHome(createPermissions(principal('support_agent')), TENANT)).toEqual({ name: 'identities', tenantId: TENANT });
+    expect(tenantHome(createPermissions(principal('support_agent')), TENANT)).toEqual({ name: 'tenant', tenantId: TENANT });
   });
 
   it('gives null if the role can open no page of the tenant', () => {

@@ -1,5 +1,7 @@
-import { apiRequest, apiRequestTagged } from './client';
-import type { ListQuery, ListResponse, Module, Tenant, TenantHooksPatch, TenantPatch, TenantSecret, TenantSecretWrite } from './types';
+import { t } from '../i18n';
+import { AdminApiError, apiRequest, apiRequestTagged, type Tagged } from './client';
+import { isFullTenant } from './types';
+import type { ListQuery, ListResponse, Module, Tenant, TenantHooksPatch, TenantPatch, TenantRead, TenantSecret, TenantSecretWrite } from './types';
 
 // The calls of the pages for the module configuration and the tenant secrets
 // (oathid/sdk-node#79). The read of the tenant gives the ETag, and the update sends it in
@@ -16,7 +18,16 @@ const MAX_SECRET_PAGES = 50;
 export const modulesApi = {
   /** The modules of the binary. The list has no pages. */
   listModules: (signal?: AbortSignal) => apiRequest<ListResponse<Module>>('/modules', { signal }),
-  getTenant: (tenantId: string, signal?: AbortSignal) => apiRequestTagged<Tenant>(`/tenants/${seg(tenantId)}`, { signal }),
+  /**
+   * Read the full tenant and its ETag, for the pages that change the tenant. A TenantSummary (role
+   * support_agent) has no `settings` and no ETag. Thus the read then gives an error, and no page
+   * sends If-Match for a summary (oathid/sdk-node#114).
+   */
+  getTenant: async (tenantId: string, signal?: AbortSignal): Promise<Tagged<Tenant>> => {
+    const res = await apiRequestTagged<TenantRead>(`/tenants/${seg(tenantId)}`, { signal });
+    if (!isFullTenant(res.data)) throw new AdminApiError(0, { title: t('tenant.summaryOnly') });
+    return { data: res.data, etag: res.etag };
+  },
   // A JSON Merge Patch (RFC 7396): null removes a member. The hook page sends a patch of its hook (oathid/sdk-node#107).
   updateTenant: (tenantId: string, patch: TenantPatch | TenantHooksPatch, etag: string | null) =>
     apiRequestTagged<Tenant>(`/tenants/${seg(tenantId)}`, {

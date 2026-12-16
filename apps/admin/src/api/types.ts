@@ -41,6 +41,26 @@ export interface Tenant extends ApiObject {
   updated_at: string;
 }
 
+/**
+ * The summary of a tenant (TenantSummary of admin.yaml). The role support_agent gets it from the
+ * list and from the read of the tenants (oathid/sdk-node#114). It has only these members.
+ */
+export interface TenantSummary {
+  id: string;
+  slug: string;
+  name: string;
+  issuer: string;
+  ui_url: string;
+}
+
+/** A tenant from the list or from the read of a tenant: a Tenant, or a TenantSummary for the role support_agent. */
+export type TenantRead = Tenant | TenantSummary;
+
+/** Tell if a tenant is a full Tenant. Only a Tenant has the member `settings`. */
+export function isFullTenant(tenant: TenantRead | null | undefined): tenant is Tenant {
+  return typeof tenant === 'object' && tenant !== null && 'settings' in tenant;
+}
+
 export interface TenantCreate {
   slug: string;
   name: string;

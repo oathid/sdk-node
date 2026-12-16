@@ -7,7 +7,7 @@
 // "x-oathid-host": true holds the endpoint of the module: the core lets the module connect only to its host.
 // No React here, thus the unit tests can examine it.
 import { mergePatchOf } from './api/merge-patch';
-import type { Module, Tenant, TenantPatch } from './api/types';
+import { isFullTenant, type Module, type Tenant, type TenantPatch, type TenantRead } from './api/types';
 import { formatNumber } from './format';
 import { t } from './i18n';
 
@@ -441,9 +441,9 @@ export function constraintHint(field: SchemaField): string {
   return parts.join(' ');
 }
 
-/** The warning codes of a tenant. Only the read of one tenant gives them. */
-export function tenantWarnings(tenant: Tenant | null | undefined): string[] {
-  const raw = tenant?.warnings;
+/** The warning codes of a tenant. Only the read of one full tenant gives them: a TenantSummary has none. */
+export function tenantWarnings(tenant: TenantRead | null | undefined): string[] {
+  const raw = isFullTenant(tenant) ? tenant.warnings : undefined;
   return Array.isArray(raw) ? raw.filter((code): code is string => typeof code === 'string' && code !== '') : [];
 }
 

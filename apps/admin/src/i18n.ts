@@ -163,6 +163,9 @@ const en: Record<string, string> = {
   'tenant.loading': 'Loading the tenant.',
   'tenant.error': 'Cannot load the tenant.',
   'tenant.lead': 'Tenant details.',
+  // The summary of a tenant for the role support_agent (oathid/sdk-node#114).
+  'tenant.summaryLead': 'The API key gets a summary of this tenant: the ID, the name, the slug, the issuer and the UI URL.',
+  'tenant.summaryOnly': 'The API key gets only a summary of this tenant. This page uses all the data of the tenant.',
   'tenant.settings': 'Settings',
   'tenant.manage': 'Manage this tenant',
   'tenantNew.title': 'Create a tenant',
@@ -389,7 +392,8 @@ const en: Record<string, string> = {
   'role.auditor': 'Auditor',
   'role.owner.hint': 'Owner: all operations, also on API keys and tenants.',
   'role.tenantAdmin.hint': 'Tenant admin: all operations on the resources of the tenants of the key.',
-  'role.supportAgent.hint': 'Support agent: read identities, sessions and audit events. Unlock identities and revoke sessions.',
+  'role.supportAgent.hint':
+    'Support agent: read identities, credentials, sessions and audit events. Export the data of an identity, unlock identities, revoke sessions and remove second factors. Read a summary of the tenants that the API key can use: only the ID, slug, name, issuer and UI URL.',
   'role.auditor.hint': 'Auditor: read only.',
   'apiKeys.title': 'API keys',
   'apiKeys.create': 'Create API key',

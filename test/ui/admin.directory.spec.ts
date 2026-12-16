@@ -15,6 +15,7 @@ import {
   settled,
   signIn,
   T,
+  TENANT,
   TENANT_PATH,
   UUID,
   type TenantFixture,
@@ -399,6 +400,18 @@ test.describe('the actions of each role', () => {
     }
     expect(refused(api)).toEqual([]);
     expect(api.requests.filter((r) => r.path.startsWith(TENANT_PATH))).toEqual([]);
+  });
+
+  // The role support_agent gets a TenantSummary (oathid/sdk-node#114). It has no `settings` and no ETag.
+  test('a TenantSummary of the read gives a clear state on the hook page, and no change request', async ({ page }) => {
+    const summary = { id: TENANT, slug: 'acme', name: 'Acme Corp', issuer: 'https://id.acme.example.com', ui_url: 'https://id.acme.example.com' };
+    const api = await openDirectoryPage(page, HOOK_PAGE, { overrides: [{ method: 'GET', path: new RegExp(`^${TENANT_PATH}$`), status: 200, body: summary }] });
+    const alert = page.locator('main [role="alert"]');
+    await expect(alert).toContainText('The API key gets only a summary of this tenant. This page uses all the data of the tenant.');
+    await expect(page.locator('main form')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Current values' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    expect(api.requests.filter((r) => r.method !== 'GET')).toEqual([]);
   });
 
   test('the mock refuses an operation that the role cannot do: the guard of the tests above can fail', async ({ page }) => {

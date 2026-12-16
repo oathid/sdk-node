@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyMergePatch } from '../src/api/merge-patch';
-import type { FlowDefinition, Module, Tenant } from '../src/api/types';
+import { isFullTenant, type FlowDefinition, type Module, type Tenant, type TenantSummary } from '../src/api/types';
 import { FLOW_METHODS, methodList } from '../src/flow-definitions';
 import {
   changeModule,
@@ -348,6 +348,23 @@ describe('the warnings of a tenant', () => {
   it('reads only the codes of the response', () => {
     expect(tenantWarnings(tenant({}, { warnings: ['a', '', 3 as unknown as string, 'b'] }))).toEqual(['a', 'b']);
     expect(tenantWarnings(tenant({}))).toEqual([]);
+  });
+});
+
+// The role support_agent gets a TenantSummary (oathid/sdk-node#114).
+describe('the summary of a tenant', () => {
+  const summary: TenantSummary = { id: 'ten_1', slug: 'acme', name: 'Acme', issuer: 'https://id.example.com', ui_url: 'https://id.example.com' };
+
+  it('tells a full Tenant from a TenantSummary by the member settings', () => {
+    expect(isFullTenant(tenant({}))).toBe(true);
+    expect(isFullTenant(summary)).toBe(false);
+    expect(isFullTenant(null)).toBe(false);
+    expect(isFullTenant(undefined)).toBe(false);
+  });
+
+  it('gives no warnings for a summary, also if the response has the member warnings', () => {
+    expect(tenantWarnings(summary)).toEqual([]);
+    expect(tenantWarnings({ ...summary, warnings: ['a'] } as TenantSummary)).toEqual([]);
   });
 });
 
