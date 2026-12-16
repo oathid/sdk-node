@@ -6,6 +6,12 @@
 //                                                  example v0.2.0), or nothing
 //   node .github/scripts/next-release.ts notes     writes the release notes in
 //                                                  Markdown
+//   node .github/scripts/next-release.ts commits   writes the SHA of each commit
+//                                                  that makes a release, one on
+//                                                  each line (for the change
+//                                                  classifier of CI)
+//
+// An optional second argument gives the commit to examine in place of HEAD.
 //
 // Rules:
 //   - No tag v*.*.* yet: v0.1.0.
@@ -33,16 +39,16 @@ function git(...args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 }
 
-function lastTag(): string | undefined {
+function lastTag(rev: string): string | undefined {
   try {
-    return git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*.[0-9]*.[0-9]*');
+    return git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*.[0-9]*.[0-9]*', rev);
   } catch {
     return undefined;
   }
 }
 
-function commitsSince(tag: string | undefined): Commit[] {
-  const range = tag ? [`${tag}..HEAD`] : ['HEAD'];
+function commitsSince(tag: string | undefined, rev: string): Commit[] {
+  const range = tag ? [`${tag}..${rev}`] : [rev];
   const out = git('log', '--no-merges', `--format=%H${FIELD}%s${FIELD}%b${SEPARATOR}`, ...range);
   return out
     .split(SEPARATOR)
@@ -109,14 +115,17 @@ export function releaseNotes(commits: Commit[]): string {
 }
 
 const mode = process.argv[2];
-const tag = lastTag();
-const commits = commitsSince(tag);
+const rev = process.argv[3] ?? 'HEAD';
+const tag = lastTag(rev);
+const commits = commitsSince(tag, rev);
 if (mode === 'version') {
   const v = nextVersion(tag, commits);
   if (v) console.log(v);
 } else if (mode === 'notes') {
   process.stdout.write(releaseNotes(commits));
+} else if (mode === 'commits') {
+  for (const c of commits) if (bumpOf(c) !== 'none') console.log(c.sha);
 } else {
-  console.error('Usage: node .github/scripts/next-release.ts version | notes');
+  console.error('Usage: node .github/scripts/next-release.ts version | notes | commits [<commit>]');
   process.exit(2);
 }
