@@ -538,6 +538,14 @@ test.describe('the credential of the session', () => {
     await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
     await expect(h1(page, 'Sign in')).toBeVisible();
   });
+
+  test('an unknown role gets the page "not found" for a tenant outside the key, with no link to a page without access', async ({ page }) => {
+    await signIn(page);
+    await mockRolesApi(page, principal('staff', [TENANT_ID]));
+    await go(page, `#/tenants/${OTHER_TENANT_ID}`);
+    await expect(h1(page, 'Page not found')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
+  });
 });
 
 describeScreenGates('admin roles', [

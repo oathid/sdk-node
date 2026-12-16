@@ -21,13 +21,13 @@ export function TenantPage({ tenantId }: { tenantId: string }) {
       {state.status === 'loading' && <Loading>{t('tenant.loading')}</Loading>}
       {state.status === 'error' && <ErrorAlert error={state.error} heading={t('tenant.error')} />}
       {/* The role support_agent gets a TenantSummary (oathid/sdk-node#114). The page shows only its fields. */}
-      {tenant && (isFullTenant(tenant) ? <FullTenant tenant={tenant} /> : <Summary tenant={tenant} />)}
+      {tenant && (isFullTenant(tenant) ? <FullTenant tenantId={tenantId} tenant={tenant} /> : <Summary tenantId={tenantId} tenant={tenant} />)}
     </>
   );
 }
 
 /** The full tenant: its fields, its warnings, its `settings` and the fields that the app does not know. */
-function FullTenant({ tenant }: { tenant: Tenant }) {
+function FullTenant({ tenantId, tenant }: { tenantId: string; tenant: Tenant }) {
   return (
     <>
       <p className="lead">{t('tenant.lead')}</p>
@@ -48,14 +48,14 @@ function FullTenant({ tenant }: { tenant: Tenant }) {
         <h2 id="settings-heading">{t('tenant.settings')}</h2>
         <JsonView value={tenant.settings ?? {}} />
       </section>
-      <ManageLinks tenantId={tenant.id} />
+      <ManageLinks tenantId={tenantId} />
       <OtherFields fields={unknownFields(tenant, KNOWN)} />
     </>
   );
 }
 
 /** The summary of a tenant: only the ID, the slug, the name, the issuer and the UI URL. No action changes the tenant. */
-function Summary({ tenant }: { tenant: TenantSummary }) {
+function Summary({ tenantId, tenant }: { tenantId: string; tenant: TenantSummary }) {
   return (
     <>
       <p className="lead">{t('tenant.summaryLead')}</p>
@@ -68,12 +68,12 @@ function Summary({ tenant }: { tenant: TenantSummary }) {
           [t('col.uiUrl'), <Data key="ui" className="break">{formatValue(tenant.ui_url)}</Data>],
         ]}
       />
-      <ManageLinks tenantId={tenant.id} />
+      <ManageLinks tenantId={tenantId} />
     </>
   );
 }
 
-/** The links to the pages of the tenant. A link to a page that the role cannot open renders nothing. */
+/** The links to the pages of the tenant of the route. A link to a page that the role cannot open renders nothing. */
 function ManageLinks({ tenantId }: { tenantId: string }) {
   return (
     <section aria-labelledby="tenant-sections-heading">
