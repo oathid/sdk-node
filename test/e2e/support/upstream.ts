@@ -12,17 +12,25 @@ import type { Inbox } from './mailpit';
 //   server with http. OATHID_UPSTREAM_ALLOWED_NETWORKS lets it call its own loopback
 //   address. The browser and oathid thus get to the issuer of the upstream tenant at the
 //   same URL.
-// - The account app serves the tenant of its host only. The authorize endpoint of the
-//   upstream tenant sends the browser to the UI URL of that tenant, a host in the reserved
-//   domain "example" (RFC 2606). A route of the page answers it (routeUpstreamUi). The
-//   test then does the sign-in at the upstream tenant through its Flow API, with the
-//   cookies of the browser (signInAtUpstream).
+// - The account app serves the tenant of its host only. The UI URL of the upstream tenant
+//   is a host in the reserved domain "example" (RFC 2606), and the browser never opens it.
+//   Playwright routes only the first URL of a navigation, not the target of a redirect.
+//   Thus a route of the start URL of the connection sends the request itself. It keeps the
+//   redirect to the authorize endpoint of the upstream tenant (routeUpstreamStart). The
+//   test then sends the authorize request and the steps of the upstream sign-in through
+//   page.request, with the cookies of the browser (signInAtUpstream).
 
 const UPSTREAM_SLUG = 'e2e-upstream';
 /** The issuer of the upstream tenant. */
 export const upstreamIssuer = `${env.upstreamUrl}/t/${UPSTREAM_SLUG}`;
-/* The UI URL of the upstream tenant. */
+/* The UI URL of the upstream tenant. The browser never opens it. */
 const UPSTREAM_UI = 'https://upstream-ui.example';
+
+interface Tenant {
+  id: string;
+  slug: string;
+  issuer: string;
+}
 
 export interface Connection {
   id: string;
@@ -41,8 +49,9 @@ export interface Upstream {
 async function upstreamTenantId(): Promise<string> {
   let cursor: string | null = null;
   do {
-    const page: { status: number; body: { data: Array<{ id: string; slug: string; issuer: string }>; next_cursor: string | null } } =
-      await admin(`/tenants?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    const page: { status: number; body: { data: Tenant[]; next_cursor: string | null } } = await admin(
+      `/tenants?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+    );
     if (page.status !== 200) throw new Error(`GET /tenants: HTTP ${page.status}`);
     const found = page.body.data.find((t) => t.slug === UPSTREAM_SLUG);
     if (found && found.issuer !== upstreamIssuer) {
@@ -169,15 +178,62 @@ export async function removeUpstream(upstream: Upstream): Promise<void> {
   if (failed.length) throw new Error(failed.join(', '));
 }
 
-/** Answers the requests to the UI of the upstream tenant with an empty page. Call it before the page opens the link of the connection. */
-export async function routeUpstreamUi(page: Page): Promise<void> {
-  await page.route(`${UPSTREAM_UI}/**`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'text/html',
-      body: '<!doctype html><html lang="en"><title>Upstream</title><h1>Upstream provider</h1></html>',
-    }),
+interface UpstreamFlow {
+  state: string;
+  csrf_token?: string;
+  step?: { name: string } | null;
+  result?: { redirect_to?: unknown } | null;
+}
+
+/** The authorize URLs of the upstream tenant that the start URL of a connection gave. */
+export interface UpstreamStart {
+  /** Waits for the next authorize URL. */
+  next(): Promise<string>;
+}
+
+/* The start URL of a connection: `{issuer}/v1/flows/{flow_id}/connections/{connection_id}`. */
+const START_PATH = /^\/v1\/flows\/[^/]+\/connections\/[^/]+$/;
+
+/* A page that replaces its location with a URL. WebKit cannot fulfill a request with a redirect status. */
+const replacePage = (url: string) => `<!doctype html><html lang="en"><title>Redirect</title><script>location.replace(${JSON.stringify(url)})</script></html>`;
+
+/**
+ * Routes the start URLs of the connections of the dev tenant. Call it before the page opens
+ * the link of a connection. The route sends the request with the cookies of the browser,
+ * without the redirect. For a redirect to the upstream tenant, the route keeps the authorize
+ * URL and gives a page of the provider. For each other
+ * redirect (for example to the step `step_up` of the account page), the page goes to the
+ * target of the redirect.
+ */
+export async function routeUpstreamStart(page: Page): Promise<UpstreamStart> {
+  const issuer = new URL(env.issuer);
+  const found: string[] = [];
+  await page.route(
+    (url) => url.origin === issuer.origin && START_PATH.test(url.pathname),
+    async (route) => {
+      const res = await route.fetch({ maxRedirects: 0 });
+      const location = res.headers()['location'];
+      const target = location ? new URL(location, route.request().url()).href : undefined;
+      if (target?.startsWith(`${upstreamIssuer}/oauth2/authorize?`)) {
+        found.push(target);
+        await route.fulfill({
+          status: 200,
+          contentType: 'text/html',
+          body: '<!doctype html><html lang="en"><title>Upstream</title><h1>Upstream provider</h1></html>',
+        });
+      } else if (target) {
+        await route.fulfill({ status: 200, contentType: 'text/html', body: replacePage(target) });
+      } else {
+        await route.fulfill({ response: res });
+      }
+    },
   );
+  return {
+    async next() {
+      await expect.poll(() => found.length, { message: 'the start URL of the connection sends the browser to the upstream tenant' }).toBeGreaterThan(0);
+      return found.shift()!;
+    },
+  };
 }
 
 interface UpstreamFlow {
@@ -189,17 +245,22 @@ interface UpstreamFlow {
 
 /**
  * The part of the provider: the person signs in at the upstream tenant with an email code.
- * The authorize endpoint of the upstream tenant sends the browser to its UI path
- * (`{ui_url}/sign-in?flow=`). The account app does not serve that tenant, thus a route of
- * the page gives an empty page there (routeUpstreamUi). The test then sends the steps to the
- * Flow API of the upstream tenant through page.request, which has the cookies of the
- * browser (the flow cookie). At the end, the browser opens the `redirect_to` of the result.
- * The upstream tenant sends the browser to the callback URL of the connection.
+ * The test sends the authorize request that the start URL gave (see routeUpstreamStart).
+ * The authorize endpoint gives the redirect to the UI path of the upstream tenant
+ * (`{ui_url}/sign-in?flow=`). No UI serves that tenant, thus the test sends the steps to the
+ * Flow API of the upstream tenant. The requests of page.request have the cookies of the browser. An example
+ * is the flow cookie of the authorize response. At the end, the browser opens the
+ * `redirect_to` of the result. The upstream tenant sends the browser to the callback URL of
+ * the connection.
  */
-export async function signInAtUpstream(page: Page, email: string, inbox: Inbox): Promise<void> {
-  await page.waitForURL(`${UPSTREAM_UI}/sign-in?flow=*`);
-  const flowId = new URL(page.url()).searchParams.get('flow')!;
-  const headers = { Accept: 'application/json', Origin: UPSTREAM_UI };
+export async function signInAtUpstream(page: Page, start: UpstreamStart, email: string, inbox: Inbox): Promise<void> {
+  const headers = { Accept: 'application/json', Origin: new URL(UPSTREAM_UI).origin };
+  const authorize = await page.request.get(await start.next(), { headers: { Accept: 'text/html' }, maxRedirects: 0 });
+  expect([302, 303], 'the status of the authorize endpoint of the upstream tenant').toContain(authorize.status());
+  const ui = new URL(authorize.headers()['location'] ?? '', UPSTREAM_UI);
+  expect(`${ui.origin}${ui.pathname}`, 'the authorize endpoint sends the browser to the UI of the upstream tenant').toBe(`${UPSTREAM_UI}/sign-in`);
+  const flowId = ui.searchParams.get('flow');
+  expect(flowId, 'the flow ID in the UI URL of the upstream tenant').toBeTruthy();
   const read = await page.request.get(`${upstreamIssuer}/v1/flows/${flowId}`, { headers });
   expect(read.status(), 'GET the flow of the upstream tenant').toBe(200);
   let flow = (await read.json()) as UpstreamFlow;
