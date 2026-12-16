@@ -238,6 +238,8 @@ export async function mockConfigApi(page: Page, overrides: Override[] = []): Pro
     if (request.headers()['authorization'] !== `Bearer ${API_KEY}`) {
       return fulfill(route, 401, problem(401, 'The API key is not valid.', 'unauthenticated'));
     }
+    // GET /me: an owner key. The role can do each operation.
+    if (path === '/me') return fulfill(route, 200, { type: 'api_key', id: 'key_01JOWNER', name: 'owner desk', role: 'owner', tenant_ids: [] });
 
     const [, tenantId, collection, itemId, sub] = path.split('/').filter(Boolean);
     if (tenantId !== TENANT) return fulfill(route, 404, problem(404, 'The tenant does not exist.', 'not_found'));

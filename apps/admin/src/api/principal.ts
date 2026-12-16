@@ -36,18 +36,11 @@ export interface PrincipalRequest {
 }
 
 /**
- * Read the credential of the API key: `GET /me`. A server without this operation sends 404.
- * Then the function gives null, and the app shows all actions. The Admin API examines the
- * role of each request.
+ * Read the credential of the API key: `GET /me`. Each error response throws an
+ * `AdminApiError`, also a 404. The Admin API examines the role of each request.
  */
-export async function readPrincipal(options: PrincipalRequest = {}): Promise<Principal | null> {
-  let body: unknown;
-  try {
-    body = await apiRequest<unknown>('/me', options);
-  } catch (error) {
-    if (error instanceof AdminApiError && error.status === 404) return null;
-    throw error;
-  }
+export async function readPrincipal(options: PrincipalRequest = {}): Promise<Principal> {
+  const body = await apiRequest<unknown>('/me', options);
   // A body without a role, for example a page of a proxy, is not a credential. Show an error.
   const role = body && typeof body === 'object' ? (body as Record<string, unknown>).role : undefined;
   if (typeof role !== 'string') {

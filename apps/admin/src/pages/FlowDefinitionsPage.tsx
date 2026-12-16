@@ -11,19 +11,16 @@ import { t } from '../i18n';
 
 interface Row {
   type: FlowType;
-  definition: FlowDefinition | null;
+  definition: FlowDefinition;
 }
 
-/** Load the definition of each flow type. A flow type that the server does not have shows no values. */
+/**
+ * Load the definition of each flow type of the contract. Each read must be successful. Else
+ * the page shows the first error.
+ */
 async function loadAll(tenantId: string, signal: AbortSignal): Promise<Row[]> {
-  const results = await Promise.allSettled(FLOW_TYPES.map((type) => api.getFlowDefinition(tenantId, type, signal)));
-  const rejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-  // If no read is successful, show the first error. Else show the rows that the server has.
-  if (rejected && results.every((r) => r.status === 'rejected')) throw rejected.reason;
-  return FLOW_TYPES.map((type, i) => {
-    const result = results[i]!;
-    return { type, definition: result.status === 'fulfilled' ? result.value.data : null };
-  });
+  const results = await Promise.all(FLOW_TYPES.map((type) => api.getFlowDefinition(tenantId, type, signal)));
+  return FLOW_TYPES.map((type, i) => ({ type, definition: results[i]!.data }));
 }
 
 export function FlowDefinitionsPage({ tenantId }: { tenantId: string }) {
@@ -38,12 +35,12 @@ export function FlowDefinitionsPage({ tenantId }: { tenantId: string }) {
         </RouteLink>
       ),
     },
-    { header: t('col.enabled'), cell: (row) => (row.definition ? formatBoolean(row.definition.enabled) : t('flowDefinitions.notLoaded')) },
+    { header: t('col.enabled'), cell: (row) => formatBoolean(row.definition.enabled) },
     {
       header: t('col.methods'),
-      cell: (row) => (row.definition?.methods?.length ? row.definition.methods.map(methodLabel).join(', ') : '—'),
+      cell: (row) => (row.definition.methods?.length ? row.definition.methods.map(methodLabel).join(', ') : '—'),
     },
-    { header: t('col.updated'), cell: (row) => <Time value={row.definition?.updated_at} /> },
+    { header: t('col.updated'), cell: (row) => <Time value={row.definition.updated_at} /> },
   ];
   return (
     <>

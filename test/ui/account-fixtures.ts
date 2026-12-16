@@ -370,7 +370,7 @@ export interface AccountMockOptions {
   devices?: ReturnType<typeof deviceItems>;
   /** The page size of `GET /v1/devices`. */
   devicePageSize?: number;
-  /** `GET /v1/devices` returns this status with a problem, for example 404 for a server without devices. */
+  /** `GET /v1/devices` returns this status with a problem, for example 500. */
   devicesStatus?: number;
   /** `POST /v1/flows` returns 401 (no session). */
   unauthenticated?: boolean;
@@ -745,7 +745,8 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
   await page.route(/\/v1\/devices(\?.*)?$/, (route) => {
     if (options.devicesStatus) {
       const status = options.devicesStatus;
-      return route.fulfill({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code: 'not_found', title: 'Not found.' }) });
+      const code = status === 404 ? 'not_found' : 'internal';
+      return route.fulfill({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, code, title: 'Error.' }) });
     }
     const url = new URL(route.request().url());
     const start = Number(url.searchParams.get('cursor') ?? '0');

@@ -1,4 +1,4 @@
-import { AdminApiError, api } from '../api/client';
+import { api } from '../api/client';
 import { useLoad, type LoadState } from '../api/hooks';
 import type { Credential, Identifier, Identity, ListResponse, Session } from '../api/types';
 import { Data, ErrorAlert, JsonView, Loading, OtherFields, PageHeading, Properties, Time, usePageTitle } from '../components/common';
@@ -9,17 +9,12 @@ import { t } from '../i18n';
 
 const KNOWN = ['id', 'schema_id', 'state', 'traits', 'identifiers', 'lock', 'created_at', 'updated_at'] as const;
 
-// A 404 means that the API does not have this list. Then the page shows nothing.
-// The page also shows nothing if the role cannot read the list (permitted is false).
+// The page shows nothing if the role cannot read the list (permitted is false). An error of
+// the read, also a 404, shows in the section of the list.
 async function optionalList<T>(permitted: boolean, load: () => Promise<ListResponse<T>>): Promise<T[] | null> {
   if (!permitted) return null;
-  try {
-    const page = await load();
-    return Array.isArray(page?.data) ? page.data : [];
-  } catch (error) {
-    if (error instanceof AdminApiError && error.status === 404) return null;
-    throw error;
-  }
+  const page = await load();
+  return Array.isArray(page?.data) ? page.data : [];
 }
 
 const identifierColumns = (): Column<Identifier>[] => [

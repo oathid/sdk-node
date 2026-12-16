@@ -380,12 +380,15 @@ test.describe('flow definitions', () => {
     await expectKeyboardFocusVisible(page);
   });
 
-  test('a list with a flow type that the server does not have shows the other types', async ({ page }) => {
+  test('one failed read of a flow type shows the error, and no table', async ({ page }) => {
     await openConfigPage(page, 'flow-definitions', [
       { path: /flow-definitions\/settings$/, status: 404, body: problem(404, 'Not found.', 'not_found') },
     ]);
-    await expect(page.getByRole('row', { name: /Settings/ })).toContainText('Cannot load');
-    await expect(page.getByRole('row', { name: /Sign-in/ })).toContainText('Passkey, Email code');
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Cannot load the flow definitions.');
+    await expect(alert).toContainText('not_found');
+    await expect(page.getByRole('table', { name: 'Flow definitions' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('a person changes the sequence of the methods with the keyboard only', async ({ page }) => {

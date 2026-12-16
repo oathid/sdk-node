@@ -8,6 +8,7 @@ import type {
   Credential,
   FlowDefinition,
   FlowDefinitionUpdate,
+  FlowType,
   Identity,
   IdentityCreate,
   ListResponse,
@@ -108,6 +109,9 @@ export const toServer = {
   themeWrite: (v: ThemeWrite): AdminApi.ThemeWrite => v,
   riskPolicyWrite: (v: RiskPolicyWrite): AdminApi.RiskPolicy => v,
   flowDefinitionUpdate: (v: FlowDefinitionUpdate): AdminApi.FlowDefinitionUpdate => v,
+  // The flow definitions page reads each flow type of FLOW_TYPES. With fromServer.flowDefinition,
+  // this check makes sure that FLOW_TYPES and the enum of admin.yaml have the same values.
+  flowType: (v: FlowType): AdminApi.FlowDefinition['type'] => v,
   webhookCreate: (v: WebhookCreate): AdminApi.WebhookCreate => v,
   webhookUpdate: (v: WebhookUpdate): AdminApi.WebhookUpdate => v,
   // Connections and identity imports (oathid/sdk-node#15). A connection update is a JSON

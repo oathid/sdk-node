@@ -130,8 +130,8 @@ export interface Override {
 }
 
 export interface MockOptions {
-  /** The credential of GET /me. Null: the server has no GET /me (404), and the app shows all actions. */
-  me?: Principal | null;
+  /** The credential of GET /me. The default is an owner key. */
+  me?: Principal;
   /** The warnings of the read of the tenant. */
   warnings?: string[];
   /** Change the tenant fixture before the first read. */
@@ -184,7 +184,7 @@ export const principal = (role: string) => rolePrincipal(role);
 
 /** Mock the Admin API of the module and secret pages. */
 export async function mockModulesApi(page: Page, options: MockOptions = {}): Promise<ModulesApi> {
-  const me = options.me === undefined ? null : options.me;
+  const me = options.me ?? principal('owner');
   const overrides = options.overrides ?? [];
   const remaining = overrides.map((o) => o.times ?? Number.POSITIVE_INFINITY);
   const requests: Recorded[] = [];
@@ -213,8 +213,8 @@ export async function mockModulesApi(page: Page, options: MockOptions = {}): Pro
     if (request.headers()['authorization'] !== `Bearer ${API_KEY}`) {
       return send(401, problem(401, 'The API key is not valid.', 'unauthenticated'));
     }
-    if (path === '/me') return me ? send(200, me) : send(404, problem(404, 'Not found.', 'not_found'));
-    if (me && operation && !operation.roles.includes(me.role)) {
+    if (path === '/me') return send(200, me);
+    if (operation && !operation.roles.includes(me.role)) {
       return send(403, problem(403, 'The role of the API key cannot do this operation.', 'forbidden'));
     }
     const index = overrides.findIndex((o, i) => (o.method ?? 'GET') === method && o.path.test(path) && remaining[i]! > 0);

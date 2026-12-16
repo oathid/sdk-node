@@ -6,7 +6,6 @@ import { usePermissions } from './Permitted';
 /** The name and the role of the API key of the session, for the header. */
 export function PrincipalSummary() {
   const { principal } = usePermissions();
-  if (!principal) return null;
   // An unknown role shows its value from the API: it is not a text of the app.
   const known = (ROLES as readonly string[]).includes(principal.role);
   return (

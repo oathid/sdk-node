@@ -269,10 +269,9 @@ describe('the connection form', () => {
     });
     // The form removes each domain: the patch sends an empty list, the default of the Admin API.
     expect(connectionPatch(saml, { ...connectionToValues(saml), button: true, domains: '' })).toEqual({ button: true, domains: [] });
-    // A connection of a server without the member button has the default true.
-    const { button: _button, domains: _domains, ...old } = google;
-    expect(connectionToValues(old as Connection)).toMatchObject({ button: true, domains: '' });
-    expect(connectionPatch(old as Connection, connectionToValues(old as Connection))).toEqual({});
+    // The form reads the member button of the connection as it is.
+    expect(connectionToValues(google)).toMatchObject({ button: true, domains: '' });
+    expect(connectionPatch(google, connectionToValues(google))).toEqual({});
   });
 
   it('names a preset that the app does not know with the value of the server', () => {

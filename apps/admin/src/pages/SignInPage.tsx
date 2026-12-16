@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { AdminApiError, apiRequest, isAbortError, toApiError } from '../api/client';
+import { AdminApiError, isAbortError, toApiError } from '../api/client';
 import { readPrincipal, type Principal } from '../api/principal';
 import { API_KEY_PREFIX } from '../auth';
 import { ErrorAlert, PageHeading, usePageTitle } from '../components/common';
@@ -8,7 +8,7 @@ import { t } from '../i18n';
 
 interface SignInPageProps {
   message: string | null;
-  onSignedIn: (key: string, principal: Principal | null) => void;
+  onSignedIn: (key: string, principal: Principal) => void;
 }
 
 export function SignInPage({ message, onSignedIn }: SignInPageProps) {
@@ -35,11 +35,7 @@ export function SignInPage({ message, onSignedIn }: SignInPageProps) {
     setBusy(true);
     try {
       // Validate the key and read its name and role (GET /me). Each role can do this request.
-      // A server without GET /me sends 404: then validate the key with a small list request.
       const principal = await readPrincipal({ apiKey: value, redirectOn401: false });
-      if (principal === null) {
-        await apiRequest('/tenants', { query: { limit: '1' }, apiKey: value, redirectOn401: false });
-      }
       setBusy(false);
       onSignedIn(value, principal);
     } catch (err) {

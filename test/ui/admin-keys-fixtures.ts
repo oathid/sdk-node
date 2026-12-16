@@ -218,6 +218,8 @@ export async function mockKeysApi(page: Page, overrides: Override[] = []): Promi
     if (request.headers()['authorization'] !== `Bearer ${API_KEY}`) {
       return fulfill(route, 401, problem(401, 'The API key is not valid.', 'unauthenticated'));
     }
+    // GET /me: an owner key. The role can do each operation.
+    if (path === '/me') return fulfill(route, 200, { type: 'api_key', id: 'key_01JOWNER', name: 'owner desk', role: 'owner', tenant_ids: [] });
 
     const parts = path.split('/').filter(Boolean);
     if (parts[0] === 'api-keys') {

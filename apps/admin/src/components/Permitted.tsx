@@ -8,16 +8,19 @@ import { routeHref, type Route } from '../router';
 // each action: a link to a page, a button or a form. They show the action only if the role
 // can do it. Thus the app shows no action that ends in a 403 response.
 
-const PermissionsContext = createContext<Permissions>(createPermissions(null));
+const PermissionsContext = createContext<Permissions | null>(null);
 
-export function PermissionsProvider({ principal, children }: { principal: Principal | null; children: ReactNode }) {
+/** Give the permissions of the principal to the components. The app shows them only after it knows the principal. */
+export function PermissionsProvider({ principal, children }: { principal: Principal; children: ReactNode }) {
   const permissions = useMemo(() => createPermissions(principal), [principal]);
   return <PermissionsContext.Provider value={permissions}>{children}</PermissionsContext.Provider>;
 }
 
-/** The permissions of the API key of the session. */
+/** The permissions of the API key of the session. A component outside a PermissionsProvider gets an error. */
 export function usePermissions(): Permissions {
-  return useContext(PermissionsContext);
+  const permissions = useContext(PermissionsContext);
+  if (!permissions) throw new Error('usePermissions needs a PermissionsProvider.');
+  return permissions;
 }
 
 interface PermittedProps {

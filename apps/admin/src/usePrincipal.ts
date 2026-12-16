@@ -4,17 +4,17 @@ import { readPrincipal, type Principal } from './api/principal';
 
 /**
  * The credential of the API key of the session. The app keeps it in memory only, never
- * in storage. `principal: null` means that the server does not give the credential.
+ * in storage.
  */
 export type PrincipalState =
   | { status: 'loading' }
-  | { status: 'ok'; principal: Principal | null }
+  | { status: 'ok'; principal: Principal }
   | { status: 'error'; error: AdminApiError };
 
 export interface PrincipalSession {
   state: PrincipalState;
   /** Keep the credential that the sign-in read. */
-  set: (principal: Principal | null) => void;
+  set: (principal: Principal) => void;
   /** Forget the credential, for example at the sign-out. */
   clear: () => void;
   /** Read the credential again after an error. */
@@ -48,7 +48,7 @@ export function usePrincipal(apiKey: string | null): PrincipalSession {
     return () => controller.abort();
   }, [apiKey, known, failed, attempt]);
 
-  const set = useCallback((principal: Principal | null) => setState({ status: 'ok', principal }), []);
+  const set = useCallback((principal: Principal) => setState({ status: 'ok', principal }), []);
   const clear = useCallback(() => setState({ status: 'loading' }), []);
   const retry = useCallback(() => {
     setState({ status: 'loading' });
