@@ -10,6 +10,16 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-16
+
+### Added
+
+- The account page shows the linked accounts (the group `connection` of the step
+  `settings`) in the section "Linked accounts". Each linked account has "Remove", and each
+  other connection has the link "Link {name}". The link opens the provider in the same
+  window. After the return, the section shows the result, and its heading gets the focus.
+- The account page shows the date of each credential in the format of the locale.
+
 ## [0.20.0] - 2026-12-16
 
 ### Added
@@ -352,7 +362,8 @@ versions obey [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). 
   light, dark and forced-colors modes.
 - Each package is one bundled ES module with one bundled declaration file.
 
-[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/oathid/sdk-node/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/oathid/sdk-node/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/oathid/sdk-node/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/oathid/sdk-node/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/oathid/sdk-node/compare/v0.17.0...v0.18.0
