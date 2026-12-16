@@ -10,6 +10,7 @@ import {
   removeOldConnections,
   removeUpstream,
   requireUpstreamListener,
+  routeUpstreamStart,
   signInAtUpstream,
   type Connection,
   type Upstream,
@@ -158,10 +159,11 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
 
     // The redirect nodes are one group. The link has the name of the connection.
     const link = page.getByRole('group').getByRole('link', { name: `Continue with ${created.name}` });
+    const start = await routeUpstreamStart(page);
     await ui.tabTo(page, link);
     await page.keyboard.press('Enter');
 
-    await signInAtUpstream(page, email, inbox);
+    await signInAtUpstream(page, start, email, inbox);
 
     // The callback sends the browser back to the sign-in screen. The flow continues: the
     // offer of a passkey for the new identity, then the result.
