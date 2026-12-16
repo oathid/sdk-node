@@ -26,8 +26,8 @@
 #      network). Signs each image by digest: the index and the image of each
 #      platform.
 #   5. Makes the GitHub release with the notes, the .tgz files, checksums.txt
-#      and, if the release is signed, checksums.txt.sig and cosign.pub. A 0.x
-#      release is a prerelease.
+#      and, if the release is signed, checksums.txt.sig, checksums.txt.bundle
+#      and cosign.pub. A 0.x release is a prerelease.
 #   6. Publishes the three .tgz files to GitHub Packages
 #      (https://npm.pkg.github.com). Each package has its own package page. The
 #      field "repository" of each package links the page to oathid/sdk-node.
@@ -47,23 +47,24 @@
 # The only commit of a release on main is the changelog commit (record 0022).
 # The tag is the version: no other file in the repository has it.
 #
-# Signatures (record 0012, issue #4). Cosign v2.6.6 (Apache-2.0) signs with a
+# Signatures (record 0034, issue #4). Cosign v2.6.6 (Apache-2.0) signs with a
 # key, as the release of oathid/oathid does. The workflow does not use
-# keyless signatures.
-# --tlog-upload=false keeps the signatures out of the public transparency log.
-# Thus a site without access to the internet can examine them
-# (docs/how-to/verify-signatures.md). The signing mode:
+# keyless signatures. Cosign also writes each signature to the public
+# transparency log Rekor. The log entry is a public record of each signature.
+# A site without access to the internet examines the signatures with the
+# public key only (docs/how-to/verify-signatures.md). The signing mode:
 #   - The secrets COSIGN_PRIVATE_KEY and COSIGN_PASSWORD exist: the release is
 #     signed. If deploy/cosign.pub exists, it must be the public key of
-#     COSIGN_PRIVATE_KEY. If not, the release stops.
+#     COSIGN_PRIVATE_KEY. If not, the release stops. Rekor must also be
+#     available before the tag.
 #   - The secrets do not exist and deploy/cosign.pub does not exist: the
 #     release is not signed, and the run gives a warning.
 #   - The secrets do not exist, but deploy/cosign.pub exists: the release
 #     stops. A public key in the repository tells the users that each
 #     release is signed.
 # The signatures of the images and of checksums.txt occur after the tag. If
-# one of these steps stops with an error, the tag exists, but the GitHub
-# release does not.
+# one of these steps stops with an error, for example after a Rekor outage,
+# the tag exists, but the GitHub release does not.
 # A new run does not release the tag again. Do the remaining steps by hand
 # with the commands of the steps below and the private key.
 
@@ -192,6 +193,17 @@ jobs:
             echo "::notice::deploy/cosign.pub does not exist. The release gets the public key of the secret COSIGN_PRIVATE_KEY."
             cp "$RUNNER_TEMP/cosign.pub" "$RUNNER_TEMP/assets/cosign.pub"
           fi
+          # Cosign writes each signature to the transparency log Rekor. If
+          # Rekor is not available after the tag, the signatures stop the
+          # release. This check stops the release before the tag instead.
+          # The checks of the signatures get the public key of Rekor from the
+          # Sigstore TUF repository, thus it must also be available.
+          for url in https://rekor.sigstore.dev/api/v1/log https://tuf-repo-cdn.sigstore.dev/timestamp.json; do
+            if ! curl -fsS --retry 3 --max-time 30 -o /dev/null "$url"; then
+              echo "::error::$url is not available. The release stops before the tag. Start the release again later."
+              exit 1
+            fi
+          done
           echo "enabled=true" >> "$GITHUB_OUTPUT"
       # With auto-merge, a burst of merges starts several runs on main. Only the run of
       # the newest commit releases. An older run sees that main moved, writes
@@ -326,12 +338,24 @@ jobs:
           (cd "$RUNNER_TEMP/packages" && sha256sum -- *.tgz) > "$RUNNER_TEMP/assets/checksums.txt"
           cat "$RUNNER_TEMP/assets/checksums.txt"
           if [ "$SIGN" = true ]; then
-            # With a key and no transparency log, cosign writes no certificate,
-            # and its bundle holds only the signature. Thus the release gets
-            # the .sig file only.
-            cosign sign-blob --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --yes \
+            # Cosign writes the signature to Rekor. The bundle has the
+            # signature and the proof of its log entry. A key signature has no
+            # certificate. The check examines the signature with the public
+            # key of the release and with its log entry.
+            cosign sign-blob --key env://COSIGN_PRIVATE_KEY --yes \
               --output-signature "$RUNNER_TEMP/assets/checksums.txt.sig" \
+              --bundle "$RUNNER_TEMP/assets/checksums.txt.bundle" \
               "$RUNNER_TEMP/assets/checksums.txt"
+            cosign verify-blob --key "$RUNNER_TEMP/assets/cosign.pub" \
+              --bundle "$RUNNER_TEMP/assets/checksums.txt.bundle" \
+              "$RUNNER_TEMP/assets/checksums.txt"
+            # The air-gap procedure uses the .sig file: it must have the
+            # signature of the bundle.
+            if [ "$(cat "$RUNNER_TEMP/assets/checksums.txt.sig")" != "$(jq -r .base64Signature "$RUNNER_TEMP/assets/checksums.txt.bundle")" ]; then
+              echo "::error::checksums.txt.sig does not have the signature of checksums.txt.bundle."
+              exit 1
+            fi
+            echo "Rekor log index of checksums.txt: $(jq -r .rekorBundle.Payload.logIndex "$RUNNER_TEMP/assets/checksums.txt.bundle")"
           fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.push.outputs.release == 'true'
@@ -398,7 +422,8 @@ jobs:
         run: |
           # Sign by digest, never by tag. --recursive also signs the image of
           # each platform in the index. Cosign pushes each signature to the
-          # tag sha256-<digest>.sig of the same image repository.
+          # tag sha256-<digest>.sig of the same image repository, and writes
+          # it to the transparency log Rekor (record 0034).
           # The two images are signed at the same time. The step fails if
           # one signature fails.
           # First examine the two digests, thus no signature starts before an
@@ -416,7 +441,7 @@ jobs:
           for ref in $refs; do
             image=${ref%%@*}
             digest=${ref#*@}
-            cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
+            cosign sign --key env://COSIGN_PRIVATE_KEY --recursive --yes \
               "ghcr.io/oathid/$image@$digest" > "$RUNNER_TEMP/sign-$image.log" 2>&1 &
             pids="$pids $!:$image@$digest"
           done
@@ -434,7 +459,15 @@ jobs:
               failed=1
             fi
           done
-          exit "$failed"
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          # Examine each image index with the public key of the release and
+          # with its Rekor entry.
+          for ref in $refs; do
+            out=$(cosign verify --key "$RUNNER_TEMP/assets/cosign.pub" "ghcr.io/oathid/$ref")
+            echo "Verified ghcr.io/oathid/$ref (Rekor log index: $(printf '%s\n' "$out" | jq -r '[.[].optional.Bundle.Payload.logIndex | tostring] | join(" ")'))"
+          done
       - name: Make the GitHub release
         if: steps.push.outputs.release == 'true'
         env:
@@ -444,7 +477,7 @@ jobs:
           prerelease=""
           case "$VERSION" in v0.*) prerelease="--prerelease" ;; esac
           # assets/ has checksums.txt, and for a signed release also
-          # checksums.txt.sig and cosign.pub.
+          # checksums.txt.sig, checksums.txt.bundle and cosign.pub.
           # shellcheck disable=SC2086 # $prerelease is empty or one flag.
           gh release create "$VERSION" $prerelease \
             --title "OathID SDK for Node.js $VERSION" \
@@ -705,11 +738,13 @@ jobs:
           gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/key" \
             --pattern cosign.pub
           # Sign by digest, never by tag. Cosign pushes each signature to the
-          # tag sha256-<hex>.sig of the same Docker Hub repository.
+          # tag sha256-<hex>.sig of the same Docker Hub repository, and writes
+          # it to the transparency log Rekor (record 0034). The check examines
+          # the signature with the key and with its Rekor entry.
           for ref in $IMAGES; do
-            "$bin/cosign" sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --recursive --yes \
+            "$bin/cosign" sign --key env://COSIGN_PRIVATE_KEY --recursive --yes \
               "docker.io/oathid/$ref"
-            "$bin/cosign" verify --key "$RUNNER_TEMP/key/cosign.pub" --insecure-ignore-tlog=true \
+            "$bin/cosign" verify --key "$RUNNER_TEMP/key/cosign.pub" \
               "docker.io/oathid/$ref" > /dev/null
             echo "Signed and verified docker.io/oathid/$ref"
           done

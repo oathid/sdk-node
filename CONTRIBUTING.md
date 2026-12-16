@@ -179,7 +179,9 @@ the tag together. Then the workflow does these steps:
 3. It signs the images and `checksums.txt` with cosign, if the secrets
    `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` exist.
 4. It makes the GitHub release with the section of the version, the package files and
-   `checksums.txt`. A signed release also has `checksums.txt.sig` and `cosign.pub`.
+   `checksums.txt`. A signed release also has `checksums.txt.sig`,
+   `checksums.txt.bundle` and `cosign.pub`. Cosign writes each signature to the
+   transparency log Rekor.
 5. It publishes the packages to GitHub Packages.
 6. It publishes the packages to npmjs.com with npm trusted publishing, if the repository
    variable `NPM_PUBLISH` is `true`.
