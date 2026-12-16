@@ -90,7 +90,7 @@ test('a person starts the sign-in through a connection with the keyboard only', 
   expect(await axeViolations(page), 'WCAG 2.2 AA violations on the sign-in screen with a redirect node').toEqual([]);
 
   await page.route(
-    (url) => url.href === start.href,
+    (url) => url.origin === start.origin && url.pathname === start.pathname,
     async (route) => {
       const res = await route.fetch({ maxRedirects: 0 });
       const location = res.headers()['location'];
@@ -104,9 +104,10 @@ test('a person starts the sign-in through a connection with the keyboard only', 
   );
   await ui.tabTo(page, link);
   await page.keyboard.press('Enter');
+  /* The page of the route shows. Only the status and the Location header below prove the redirect to the provider. */
   await expect(page.getByRole('heading', { name: 'Provider' })).toBeVisible();
 
-  expect(starts).toHaveLength(1);
+  expect(starts, 'the route of the start URL got the request').toHaveLength(1);
   expect(starts[0]!.status).toBe(303);
   const authorize = starts[0]!.location;
   expect(authorize?.origin, 'the start URL sends the browser to the provider').toBe(PROVIDER);

@@ -46,11 +46,17 @@ export interface Upstream {
   connection: Connection;
 }
 
-/** Gives the UI URL of the upstream tenant. An earlier version of the tests made the tenant with a different UI URL. */
+/**
+ * Gives the UI URL of this file to the upstream tenant. An earlier version of the tests
+ * made the tenant with a host that does not resolve. The tenant is in the stack, thus the
+ * change applies to each subsequent run on the same stack.
+ */
 async function keepUiUrl(tenant: Tenant): Promise<void> {
   if (tenant.ui_url === UPSTREAM_UI) return;
   const path = `/tenants/${tenant.id}`;
-  const etag = (await admin(path)).headers.get('etag');
+  const read = await admin(path);
+  if (read.status !== 200) throw new Error(`GET the tenant ${UPSTREAM_SLUG}: HTTP ${read.status} ${JSON.stringify(read.body)}`);
+  const etag = read.headers.get('etag');
   if (!etag) throw new Error(`The tenant ${UPSTREAM_SLUG} has no ETag: the test cannot send If-Match`);
   const res = await admin(path, {
     method: 'PATCH',
