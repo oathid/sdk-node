@@ -281,26 +281,31 @@ export class OathIDLinkElement extends LitElement {
 
   /*
    * Keep the client and the return URL of the flow of the token. Write them into the query of
-   * the address bar, never the token. Thus after a reload, the page knows the client. A server
-   * before oathid/oathid 0.24.0 does not give the client: then the page keeps its attributes.
+   * the address bar, never the token. Thus after a reload, the page knows the client. A flow
+   * without a client (`null`) removes the client of the page. A server before oathid/oathid
+   * 0.24.0 does not give the member: then the page keeps its attributes.
    */
   private keepClient(preview: LinkPreview): void {
-    if (typeof preview.client_id !== 'string' || !preview.client_id) {
+    if (preview.client_id === undefined) {
       return;
     }
-    this.clientId = preview.client_id;
-    this.returnTo = typeof preview.return_to === 'string' ? preview.return_to : '';
+    this.clientId = typeof preview.client_id === 'string' ? preview.client_id : '';
+    this.returnTo = this.clientId && typeof preview.return_to === 'string' ? preview.return_to : '';
     const location = globalThis.location;
     if (!location) {
       return;
     }
     const url = new URL(location.href);
     url.hash = '';
-    url.searchParams.set('client_id', this.clientId);
-    if (this.returnTo) {
-      url.searchParams.set('return_to', this.returnTo);
-    } else {
-      url.searchParams.delete('return_to');
+    for (const [name, value] of [
+      ['client_id', this.clientId],
+      ['return_to', this.returnTo],
+    ] as const) {
+      if (value) {
+        url.searchParams.set(name, value);
+      } else {
+        url.searchParams.delete(name);
+      }
     }
     if (url.href !== location.href) {
       globalThis.history?.replaceState(globalThis.history.state, '', `${url.pathname}${url.search}`);
