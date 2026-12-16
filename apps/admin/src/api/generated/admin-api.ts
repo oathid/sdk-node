@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 0980c8cc6f5ba41ba237810c6542594a43f91e5d)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit ce4bdb5f7b02799ff594a6553d778277d4fa2a0c)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -136,9 +136,11 @@ export type HookSettings = {
   before_token?: HookConfig;
   /**
    * The request of this hook contains a password, thus its `url` must use
-   * `https`.
+   * `https`. In place of `url`, `module` = `directory` makes OathID do the
+   * check of the password with a bind to the directory module of the tenant
+   * (`ModuleHookConfig`).
    */
-  migrate_credential?: {
+  migrate_credential?: ({
     url: string;
     timeout_ms?: number;
     failure_policy?: "fail_closed" | "fail_open";
@@ -148,7 +150,7 @@ export type HookSettings = {
      * A merge patch without `secret` keeps the stored secret.
      */
     secret?: string;
-  };
+  }) | ModuleHookConfig;
 };
 
 export type HookConfig = ({
@@ -162,6 +164,29 @@ export type HookConfig = ({
    */
   secret?: string;
 }) | null;
+
+/**
+ * A `migrate_credential` hook without a URL. OathID does the check of the
+ * password with the module of the tenant. The results are the results of the
+ * hook:
+ *
+ * - A correct password gives `migrate` with the traits of the mapping of the
+ *   module. No identifier of the new identity has the verified state.
+ * - An incorrect password gives `reject`.
+ * - An unknown identifier gives `not_found`.
+ * - A different error gives the failure policy.
+ *
+ * The hook is possible only with a module in the slot `directory`. Else the
+ * response is `validation_failed` with the pointer
+ * `/settings/hooks/migrate_credential/module`. The hook has no `secret`:
+ * OathID ignores a secret.
+ */
+export type ModuleHookConfig = {
+  /** `directory`: a bind to the directory module of the tenant. */
+  module: "directory";
+  timeout_ms?: number;
+  failure_policy?: "fail_closed" | "fail_open";
+};
 
 export type Tenant = {
   id: string;
@@ -559,6 +584,18 @@ export type IdentityImportLine = {
      */
     hash: string;
   }>;
+};
+
+/**
+ * The JSON body of an identity import from a source of the tenant, in place of
+ * the NDJSON body.
+ */
+export type IdentityImportSource = {
+  /**
+   * `directory`: the accounts of the directory module of the tenant (the slot
+   * `directory`).
+   */
+  source: "directory";
 };
 
 /** One line with an error. It contains no value from the file. */
@@ -1336,6 +1373,13 @@ export type Module = {
    * `null` if the module has no configuration. A member that names a tenant
    * secret has `"x-oathid-secret": true`. Its value is the name of a secret of
    * `/tenants/{tenant_id}/secrets`, never a secret value.
+   *
+   * A member that gives an endpoint of the module has `"x-oathid-host": true`.
+   * It is a member of the root `properties` with the type `string`. Its value
+   * is an absolute URL with a host, or a host with an optional port. The host
+   * of the value is the only host that the module can call for that tenant,
+   * in addition to the declared hosts of the module. Outside the `dev` role, a
+   * URL with the scheme `http` gets `400 validation_failed`.
    */
   config_schema: {
     [key: string]: unknown;
@@ -1349,8 +1393,11 @@ export type ModuleList = {
 
 export type TenantSecretWrite = {
   /**
-   * The secret value, a maximum of 8 KiB. OathID encrypts it with the master key
-   * and never returns it.
+   * The secret value, a maximum of 8 KiB (8192 bytes of the UTF-8 value).
+   * `maxLength` counts characters, thus it is the exact limit only for ASCII
+   * text: a longer value in bytes gets `400 validation_failed` with the code
+   * `too_long`. OathID encrypts the value with the master key and never returns
+   * it.
    */
   value: string;
 };

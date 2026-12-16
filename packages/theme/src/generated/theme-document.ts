@@ -1,5 +1,5 @@
 /*
- * Generated from the schema ThemeDocument of openapi/flow.yaml (server commit 0980c8cc6f5ba41ba237810c6542594a43f91e5d)
+ * Generated from the schema ThemeDocument of openapi/flow.yaml (server commit ce4bdb5f7b02799ff594a6553d778277d4fa2a0c)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 /** The theme document of a client or a tenant. */
