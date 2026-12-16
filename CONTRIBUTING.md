@@ -96,12 +96,12 @@ For a docs-only pull request, CI skips the build job, the e2e job and the load t
 Their checks show "skipped". The commit, changelog, workflow and license checks always
 run.
 
-For a push to `main`, CI also examines each commit since the last release tag. If one of
-these commits makes a release and changes a file that is not docs, CI runs all the jobs
-and the release job. A commit makes a release if its type is `feat`, `fix` or `perf`, or
-if it is a breaking change (see [Releases](#releases)). Thus a docs-only push can release
-a previous push. A `ci`, `test` or `chore` commit makes no release, and it got all the
-jobs at its own push. Without a release tag, CI runs all the jobs.
+For a docs-only push to `main`, CI also calculates the next version, as the release job
+does. If CI gets a version, it runs all the jobs and the release job. Thus a docs-only
+push can release a previous push. A commit makes a release if its type is `feat`, `fix`
+or `perf`, or if it is a breaking change (see [Releases](#releases)). A `refactor`,
+`test`, `ci` or `chore` commit makes no release, and its own push ran all the jobs.
+Without a release tag, CI runs all the jobs.
 
 ## Developer Certificate of Origin (DCO)
 

@@ -113,7 +113,16 @@ expect push 0000000000000000000000000000000000000000 HEAD "code=true" "an all-ze
 expect push 1234567890abcdef1234567890abcdef12345678 HEAD "code=true" "a base that git does not know"
 
 setup
-expect push "$base" HEAD "code=true" "no changed files"
+git switch -q -c other
+change docs/other.md
+other=$(git rev-parse HEAD)
+git switch -q main
+change README.md
+expect push "$other" HEAD "code=true" "a push with a base that is not an ancestor of the head"
+
+setup
+expect pull_request "$base" HEAD "code=true" "a pull request with no changed files"
+expect push "$base" HEAD "code=false" "a push with no changed files and no release"
 
 setup
 git switch -q -c feature
@@ -124,16 +133,18 @@ change packages/flow/src/index.ts
 main=$(git rev-parse HEAD)
 expect pull_request "$main" "$feature" "code=false" "a pull request that does not contain a later code commit of main"
 
-# For a push on main, the classifier also examines the commits since the last
-# release tag. If one of these commits makes a release and changes code, the
-# result is "code=true". In the order of #93 and #99, a new commit arrives on
-# main during a run. Thus that run makes no release, and the next docs-only
-# push must release its commits.
+# For a docs-only push on main, the classifier runs next-release.ts on the
+# head, as the release job does. A version gives "code=true". In the order of #93 and #99, a
+# new commit arrives on main during a run. Thus that run makes no release, and
+# the next docs-only push must release its commits.
 setup
 commit "feat: add a step" packages/flow/src/index.ts
 before=$(git rev-parse HEAD)
 change README.md
 expect push "$before" HEAD "code=true" "a docs-only push after a feat commit that has no release"
+head=$(git rev-parse HEAD)
+git switch -q --detach v0.1.0
+expect push "$before" "$head" "code=true" "the same push with a checkout of a different commit"
 
 setup
 merge feature "feat: add a step" packages/flow/src/index.ts
@@ -159,20 +170,37 @@ before=$(git rev-parse HEAD)
 change README.md
 expect push "$before" HEAD "code=true" "a docs-only push after a breaking change with a footer"
 
-# A commit of type ci, test or chore makes no release, and it got all the jobs
-# at its own push.
+# A commit of type ci, test or chore makes no release, and its own push ran all
+# the jobs.
 setup
 commit "ci: pin an action" .github/workflows/ci.yml
 before=$(git rev-parse HEAD)
 change README.md
 expect push "$before" HEAD "code=false" "a docs-only push after a ci commit that has no release"
 
+# If next-release.ts gives an error, the safe result is "code=true".
+broken=$(mktemp -d)/next-release.ts
+echo "process.exit(1);" >"$broken"
+export NEXT_RELEASE="$broken"
+expect push "$before" HEAD "code=true" "a docs-only push when next-release.ts gives an error"
+unset NEXT_RELEASE
+
+# The type of a commit gives the release, not the files of the commit.
 setup
-commit "ci: pin an action" .github/workflows/ci.yml
+git switch -q -c feature
+commit "feat: tell the option" docs/guide.md
+commit "refactor: add the option" packages/flow/src/index.ts
+git switch -q main
+git merge -q --no-ff -m "Merge feature" feature
+before=$(git rev-parse HEAD)
+change README.md
+expect push "$before" HEAD "code=true" "a docs-only push after a feat commit with only docs and a refactor commit with code"
+
+setup
 commit "fix: correct a link" README.md
 before=$(git rev-parse HEAD)
 change docs/guide.md
-expect push "$before" HEAD "code=false" "a docs-only push after a ci commit and a fix commit with only docs"
+expect push "$before" HEAD "code=true" "a docs-only push after a fix commit with only docs"
 
 setup
 commit "feat: add a step" packages/flow/src/index.ts

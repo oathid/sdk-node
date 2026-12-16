@@ -1,34 +1,41 @@
 #!/bin/sh
-# CI: classify the files of a push or a pull request as "docs only" or "code".
+# CI: classify a push or a pull request as "docs only" or "code".
 #
 #   .github/scripts/classify-change.sh <event> <base> <head>
 #
 # The script writes "code=true" or "code=false" to standard output, in the
-# format of $GITHUB_OUTPUT. A change is docs only when each changed file is a
-# Markdown file (*.md) or a file in docs/. Then CI skips the jobs build, e2e
-# and load, and thus the release. A Markdown file in packages/ is code, because
-# the npm packages contain the README of each package. The changelog check
-# reads changelog.d/ and CHANGELOG.md, but that check always runs. A moved file
+# format of $GITHUB_OUTPUT. For "code=false", CI skips the jobs build, e2e and
+# load, and thus the release. workflow_dispatch always gives "code=true".
+#
+# Docs are the Markdown files (*.md) and the files in docs/. A file that a
+# skipped job reads is not docs. The npm packages contain the README of each
+# package, thus each file in packages/ is code. The changelog check reads
+# changelog.d/ and CHANGELOG.md, but that check always runs. A moved file
 # counts with the path before and the path after the move.
 #
-# The script compares the merge base of <base> and <head> with <head>. Thus a
-# pull request does not see the commits of main that it does not contain.
+# A pull request: the script examines the files since the merge base of <base>
+# and <head>. Thus a pull request does not see the commits of main that it does
+# not contain. One code file, or no file, gives "code=true". If git does not
+# know <base> or <head>, the result is "code=true".
 #
-# For a push (CI starts only for a push on main), the script also examines the
-# commits since the last release tag that is an ancestor of <head>. If one of
-# these commits makes a release and changes code, the result is "code=true".
-# If a new commit arrives on main during a run, that run makes no release. Thus
-# the next docs-only push must release these commits. A commit of type ci, test
-# or chore got all the jobs at its own push. .github/scripts/next-release.ts
-# gives the commits that make a release. Thus the two scripts use one rule.
+# A push has three rules (CI starts only for a push on main):
+#   1. If <base> is empty, all zeros, not a commit or not an ancestor of
+#      <head>, the result is "code=true".
+#   2. One code file in the push (<base>..<head>) gives "code=true". No file
+#      is the same as no code file.
+#   3. Else the script runs .github/scripts/next-release.ts on <head>, as the
+#      release job does. A version gives "code=true", and no version gives
+#      "code=false".
+# Rule 3 releases the commits of a previous run on main. That run made no
+# release, because a new commit arrived on main during the run. Without a
+# release tag, next-release.ts gives the first version. The release commit has
+# its own tag, thus it gives no version. If next-release.ts gives an error, the
+# result is "code=true". The variable NEXT_RELEASE gives a different path of
+# next-release.ts.
 #
-# In these cases the result is also "code=true":
-#
-# - the event is workflow_dispatch, or the base is empty or all zeros
-# - git does not know the base (for example after a force push)
-# - the change has no files
-# - the event is push, and <head> has no release tag
-# - next-release.ts gives an error.
+# Accepted risk: a commit of a type that makes no release (for example
+# refactor, test or chore) gets no new run from a docs-only push. If the run
+# of its own push did not complete, no run examines the commit again.
 set -eu
 event=${1:?usage: classify-change.sh <event> <base> <head>}
 base=${2:-}
@@ -51,16 +58,22 @@ esac
 git cat-file -e "$base^{commit}" 2>/dev/null || code true
 git cat-file -e "$head^{commit}" 2>/dev/null || code true
 
+if [ "$event" = push ]; then
+  # Rule 1. A force push can give a <base> that is not an ancestor of <head>.
+  git merge-base --is-ancestor "$base" "$head" || code true
+  # Rule 2.
+  is_code "$(git diff --no-renames --name-only "$base" "$head")" && code true
+  # Rule 3: the same decision as the release job.
+  next_release=${NEXT_RELEASE:-$(dirname "$0")/next-release.ts}
+  if ! version=$(node "$next_release" version "$head"); then
+    echo "classify-change: $next_release gave an error, thus the result is code=true." >&2
+    code true
+  fi
+  [ -n "$version" ] && code true
+  code false
+fi
+
 files=$(git diff --no-renames --name-only "$base...$head")
 [ -n "$files" ] || code true
 is_code "$files" && code true
-[ "$event" = push ] || code false
-
-# The tag pattern is the same as in next-release.ts.
-tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "$head" 2>/dev/null || true)
-[ -n "$tag" ] || code true
-releases=$(node "$(dirname "$0")/next-release.ts" commits "$head") || code true
-for sha in $releases; do
-  is_code "$(git show --no-renames --format= --name-only "$sha")" && code true
-done
 code false

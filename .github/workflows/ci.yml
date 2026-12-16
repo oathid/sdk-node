@@ -18,10 +18,10 @@
 # "UI tests (<engine>)".
 # The other jobs always run.
 #
-# For a push on main, the job "changes" also examines each commit since the
-# last release tag that makes a release (.github/scripts/next-release.ts). If
-# one of these commits changes code, all the jobs run. Thus a docs-only push
-# releases the commits of a previous run that made no release.
+# For a docs-only push on main, the job "changes" also calculates the next
+# version with .github/scripts/next-release.ts, as the release job does. If it
+# gets a version, all the jobs run. Thus a docs-only push releases the commits
+# of a previous run that made no release.
 
 name: CI
 

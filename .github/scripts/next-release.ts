@@ -6,10 +6,6 @@
 //                                                  example v0.2.0), or nothing
 //   node .github/scripts/next-release.ts notes     writes the release notes in
 //                                                  Markdown
-//   node .github/scripts/next-release.ts commits   writes the SHA of each commit
-//                                                  that makes a release, one on
-//                                                  each line (for the change
-//                                                  classifier of CI)
 //
 // An optional second argument gives the commit to examine in place of HEAD.
 //
@@ -123,9 +119,7 @@ if (mode === 'version') {
   if (v) console.log(v);
 } else if (mode === 'notes') {
   process.stdout.write(releaseNotes(commits));
-} else if (mode === 'commits') {
-  for (const c of commits) if (bumpOf(c) !== 'none') console.log(c.sha);
 } else {
-  console.error('Usage: node .github/scripts/next-release.ts version | notes | commits [<commit>]');
+  console.error('Usage: node .github/scripts/next-release.ts (version | notes) [<commit>]');
   process.exit(2);
 }
