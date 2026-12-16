@@ -58,10 +58,11 @@ jobs:
           persist-credentials: false
       - name: Tests of the change classifier
         run: .github/scripts/classify-change_test.sh
-      - name: Tests of the CI scripts (matrix result, apt sources)
+      - name: Tests of the CI scripts (matrix result, apt sources, server image)
         run: |
           .github/scripts/matrix-result_test.sh
           .github/scripts/apt-sources_test.sh
+          .github/scripts/server-image_test.sh
       - name: Classify the changed files
         id: classify
         env:
@@ -244,6 +245,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The stack uses one exact server release, never "latest". Dependabot
+      # moves it to each new release in a pull request (deploy/compose.yaml).
+      - name: The server image of the stack has an exact version (not latest)
+        run: .github/scripts/server-image.sh --registry
       # The stack starts in the background while the test tools install. The
       # step "Start the test stack" waits for it, and has its result.
       - name: Start the test stack in the background
@@ -370,6 +375,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The stack uses one exact server release, never "latest". Dependabot
+      # moves it to each new release in a pull request (deploy/compose.yaml).
+      - name: The server image of the stack has an exact version (not latest)
+        run: .github/scripts/server-image.sh --registry
       # The stack starts in the background while the tools install. The step
       # "Start the test stack" waits for it. The load test starts only after
       # that step, thus nothing else runs on the runner during the test.

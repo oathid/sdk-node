@@ -37,7 +37,8 @@ Some gates use a server feature of Preview 2. Before such a gate, a probe in
 `support/capabilities.ts` asks the server of the stack for the feature. Without the
 feature, the gate skips, and the skip text gives the feature and the response of the
 server. Thus a gate starts to run when the server image of the stack gets its feature.
-The probes do not submit an identifier and do not send a code. Thus they do not change
+In CI, this occurs in the pull request that moves the server version (read
+"Server version of the test stack"). The probes do not submit an identifier and do not send a code. Thus they do not change
 the counts of the risk rules.
 
 | Feature | Probe: the server has the feature if | Gates |
@@ -123,8 +124,9 @@ Chromium only. Obey these rules:
 
 Use one of these two stacks:
 
-- **The test stack of this repository.** It uses the published server image
-  `ghcr.io/oathid/oathid`. CI uses this stack. Log in to `ghcr.io` first.
+- **The test stack of this repository.** It uses one exact release of the published
+  server image `ghcr.io/oathid/oathid` (read "Server version of the test stack"). CI
+  uses this stack. The image is public, thus a docker login is not necessary.
 
   ```bash
   docker compose -f deploy/compose.yaml up --build --detach --wait
@@ -137,6 +139,45 @@ Use one of these two stacks:
   ```bash
   docker compose -f deploy/compose.yaml up --build --detach --wait
   ```
+
+## Server version of the test stack
+
+`deploy/compose.yaml` uses one exact release of the server image: a version tag and the
+digest of the image. One line has the version: the `image` of `x-oathid-image`. The
+services `migrate` and `oathid` use that line.
+
+CI never uses the tag `latest`. `.github/scripts/server-image.sh` examines the images
+in the e2e job and in the load job. It stops the job if an image of the stack uses
+`latest`. It also stops the job if the server image does not have an exact version and
+a digest.
+
+The version moves in a pull request:
+
+1. `oathid/oathid` publishes a new server release.
+2. Dependabot examines the server releases one time each day. For a new release, it
+   opens a pull request `build(deps): bump oathid/oathid ...`. The pull request
+   changes the tag and the digest together.
+3. CI runs all the gates against the new release in that pull request. If a gate does
+   not pass, only that pull request stops. The branch `main` does not change.
+4. Repair the gate before you merge the pull request.
+
+To move the version without Dependabot, change the tag and the digest of that line
+together. This command gives the digest of a release:
+
+```bash
+docker buildx imagetools inspect ghcr.io/oathid/oathid:0.25.0 --format '{{.Manifest.Digest}}'
+```
+
+To run the gates against a different server image, set `OATHID_SERVER_IMAGE` for each
+`docker compose up` of the test stack. The value is a full image reference, for example
+an earlier release or a local build of `oathid/oathid`:
+
+```bash
+OATHID_SERVER_IMAGE=ghcr.io/oathid/oathid:0.24.1 docker compose -f deploy/compose.yaml up --build --detach --wait
+```
+
+A gate of a server feature skips if the image does not have the feature (read "Server
+features of Preview 2").
 
 ## Run the gates
 
@@ -243,6 +284,7 @@ The default values agree with the two stacks.
 | `OATHID_BEHIND_LB_URL` | `http://localhost:8002`: the service `account-ui-behind-lb` of the test stack, an `account-ui` with `OATHID_UI_TRUSTED_PROXIES` |
 | `OATHID_UPSTREAM_URL` | `http://localhost:8080`: the published public listener of `oathid`. The issuer of the upstream tenant of the connections gate has this base, and oathid gets to it at the same URL. |
 | `OATHID_RUNNER_ADDRESS` | `172.30.57.1`: the address of the test computer for the UI containers, the gateway of the network of the test stack. `deploy/compose.yaml` also reads this variable. If you change it, set it for `docker compose up` too. |
+| `OATHID_SERVER_IMAGE` | The exact release of `x-oathid-image` in `deploy/compose.yaml`. Only `deploy/compose.yaml` reads this variable, thus set it for `docker compose up`. Read "Server version of the test stack". |
 | `OATHID_SAMPLE_URL` | `http://localhost:3001` |
 | `OATHID_MAILPIT_URL` | `http://localhost:8025` |
 | `OATHID_DEV_ADMIN_KEY` | `oak_dev_local_only_0000000000000000` |

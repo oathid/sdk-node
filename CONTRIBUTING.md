@@ -71,6 +71,20 @@ To run the tests in one browser, give the Playwright projects, for example
 `yarn playwright test --project=account-webkit`, or set `OATHID_BROWSERS`, for example
 `OATHID_BROWSERS=webkit`. `README.md` and `test/e2e/README.md` give the project names.
 
+## Server version of the end-to-end gates
+
+The end-to-end gates run against one exact release of the server image
+`ghcr.io/oathid/oathid`. One line of `deploy/compose.yaml` (`x-oathid-image`) has the
+version tag and the digest. CI never uses the tag `latest`:
+`.github/scripts/server-image.sh` stops the e2e job and the load job if the stack uses it.
+
+Dependabot opens a pull request for each new server release, and CI runs the gates
+against the release in that pull request. If a gate does not pass with the new
+release, only that pull request stops, not `main`. Repair the gate before you merge the
+pull request.
+To run the gates against a different server image, set `OATHID_SERVER_IMAGE`. Read
+"Server version of the test stack" in `test/e2e/README.md`.
+
 ## TypeScript only
 
 All code is TypeScript. The repository contains no `.js`, `.mjs` or `.cjs` file. The
