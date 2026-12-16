@@ -71,7 +71,7 @@ export interface TenantCreate {
 }
 
 export type ClientType = 'public' | 'confidential';
-export type TokenEndpointAuthMethod = 'none' | 'client_secret_basic' | 'private_key_jwt';
+export type TokenEndpointAuthMethod = 'none' | 'client_secret_basic' | 'client_secret_post' | 'private_key_jwt';
 export type GrantType = 'authorization_code' | 'refresh_token' | 'client_credentials';
 
 /** The fields that a client create request and a client have in common. */
@@ -260,7 +260,7 @@ export interface ApiKey extends ApiObject {
   id: string;
   name: string;
   role: ApiKeyRole;
-  /** The assigned tenants. Empty for the role owner, and for access to all tenants. */
+  /** The assigned tenants. `["*"]` gives access to all tenants. Empty for the role owner, which has all tenants. */
   tenant_ids: string[];
   created_at: string;
   last_used_at?: string | null;
@@ -275,6 +275,7 @@ export interface ApiKeyWithSecret extends ApiKey {
 export interface ApiKeyCreate {
   name: string;
   role: ApiKeyRole;
+  /** At least one tenant ID, or `["*"]` for all tenants. No list for the role owner. */
   tenant_ids?: string[];
 }
 

@@ -400,6 +400,7 @@ const en: Record<string, string> = {
   'apiKeys.lead': 'API keys give access to the Admin API. OathID keeps only a hash of each key.',
   'apiKeys.caption': 'API keys',
   'apiKeys.allTenants': 'All tenants',
+  'apiKeys.noTenants': 'No tenants',
   'apiKeys.active': 'Active',
   'apiKeys.revokedAt': 'Revoked on {time}',
   'apiKeys.revoke': 'Revoke',
@@ -430,6 +431,7 @@ const en: Record<string, string> = {
   'apiKeyNew.another': 'Create another API key',
   'apiKeyNew.error.nameMissing': 'Type a name.',
   'apiKeyNew.error.tenantsMissing': 'Select one or more tenants, or select all tenants.',
+  'apiKeyNew.error.tenantsNotPermitted': 'All tenants cannot be together with a tenant ID. Select all tenants, or select one or more tenants.',
 
   // The configuration resources (oathid/sdk-node#14, part A)
   'api.changed': 'The item changed after you opened it.',

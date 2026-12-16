@@ -386,6 +386,38 @@ test.describe('a key with assigned tenants', () => {
   });
 });
 
+test.describe('the access to all tenants (oathid/sdk-node#120)', () => {
+  test('a key with ["*"] lists all tenants, and opens each tenant', async ({ page }) => {
+    await signIn(page);
+    const requests = await mockRolesApi(page, principal('tenant_admin', ['*']));
+    const main = page.getByRole('main');
+    await go(page, '#/tenants');
+    const tenants = main.getByRole('table', { name: 'Tenants' });
+    await expect(tenants.getByRole('link')).toHaveText(['Acme Corp', 'Globex']);
+    await expect(tenants.getByRole('link', { name: 'Globex' })).toHaveAttribute('href', `#/tenants/${OTHER_TENANT_ID}`);
+    await go(page, `#/tenants/${OTHER_TENANT_ID}/clients`);
+    await expect(h1(page, 'Clients')).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Create client' })).toBeVisible();
+    expect(refused(requests)).toEqual([]);
+  });
+
+  test('a key that is not an owner key, with an empty list, has no tenant: the list is empty, and a tenant is not found', async ({ page }) => {
+    await signIn(page);
+    const requests = await mockRolesApi(page, principal('tenant_admin', []));
+    const main = page.getByRole('main');
+    await go(page, '#/tenants');
+    await expect(main.getByText('No tenants found.')).toBeVisible();
+    await expect(main.getByRole('table', { name: 'Tenants' })).toHaveCount(0);
+    for (const path of ['', '/clients']) {
+      await go(page, `${T}${path}`);
+      await expect(h1(page, 'Page not found')).toBeVisible();
+    }
+    expect(requests.filter((r) => r.path.startsWith(`/tenants/${TENANT_ID}`))).toEqual([]);
+    await expectNoAxeViolations(page);
+    expect(refused(requests)).toEqual([]);
+  });
+});
+
 test.describe('keyboard only', () => {
   test('a support agent signs in, opens the overview of a tenant, and then its identities', async ({ page }) => {
     const requests = await mockRolesApi(page, principal('support_agent', [TENANT_ID]));

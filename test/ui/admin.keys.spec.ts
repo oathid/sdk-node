@@ -334,19 +334,23 @@ test.describe('API keys', () => {
     await expect(page).toHaveTitle('API keys - OathID Admin');
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'API keys' })).toHaveAttribute('aria-current', 'page');
     const table = page.getByRole('table', { name: 'API keys' });
+    // An owner key and a key with ["*"] show "All tenants", never "*" (oathid/sdk-node#120).
+    // A key of a different role with an empty list has no tenant.
     await expect(table.getByRole('row')).toHaveText([
       /Name\s*ID\s*Role\s*Tenants\s*Created\s*Last used\s*Status\s*Actions/,
       /Bootstrap owner\s*key_01JOWNER\s*Owner\s*All tenants.*Active\s*Revoke$/,
+      /Tenant admins\s*key_01JADMINS\s*Tenant admin\s*All tenants.*Active\s*Revoke$/,
       /Support desk\s*key_01JSUPPORT\s*Support agent\s*ten_01JACME\s*ten_01JGLOBEX.*Active\s*Revoke$/,
-      /Old auditor\s*key_01JAUDIT\s*Auditor\s*All tenants.*Revoked on Nov 2, 2026/,
+      /Old auditor\s*key_01JAUDIT\s*Auditor\s*No tenants.*Revoked on Nov 2, 2026/,
     ]);
-    await expect(table.getByRole('button')).toHaveCount(2);
+    await expect(table).not.toContainText('*');
+    await expect(table.getByRole('button')).toHaveCount(3);
     await expect(table.getByRole('button', { name: 'Revoke Support desk' })).toBeVisible();
     await expectNoAxeViolations(page);
     await expectKeyboardFocusVisible(page);
   });
 
-  test('a person creates a key with the keyboard only: the key shows one time, and the app does not keep it', async ({ page }) => {
+  test('a person creates a key for all tenants with the keyboard only: the key shows one time, and the app does not keep it', async ({ page }) => {
     await grantClipboardRead(page);
     const logs: string[] = [];
     page.on('console', (message) => logs.push(message.text()));
@@ -375,7 +379,10 @@ test.describe('API keys', () => {
     const post = posts(requests)[0];
     expect(post?.path).toBe('/api-keys');
     expect(post?.headers['idempotency-key']).toMatch(UUID);
-    expect(post?.body).toEqual({ name: 'Nightly export', role: 'auditor' });
+    // All tenants: the value ["*"] of the contract (oathid/sdk-node#120). The new key shows "All tenants".
+    expect(post?.body).toEqual({ name: 'Nightly export', role: 'auditor', tenant_ids: ['*'] });
+    await expect(page.getByRole('definition').filter({ hasText: 'All tenants' })).toHaveCount(1);
+    await expect(page.locator('main .properties')).not.toContainText('*');
     await expectNoAxeViolations(page);
 
     await pressTab(page);
@@ -409,6 +416,84 @@ test.describe('API keys', () => {
     await expect(page.getByLabel('Name')).toHaveValue('');
     await expect(page.getByText(NEW_KEY)).toHaveCount(0);
   });
+
+  test('a person creates a key for selected tenants with the keyboard only, and the body has the tenant IDs', async ({ page }) => {
+    const requests = await open(page, '#/api-keys/new');
+    await tabTo(page, page.getByLabel('Name'));
+    await page.keyboard.type('Acme support');
+    await pressTab(page);
+    await expect(page.getByLabel('Role')).toBeFocused();
+    await page.keyboard.type('Support');
+    await expect(page.getByLabel('Role')).toHaveValue('support_agent');
+    await pressTab(page);
+    await expect(page.getByLabel('Tenant access')).toBeFocused();
+    await page.keyboard.type('Selected');
+    await expect(page.getByLabel('Tenant access')).toHaveValue('selected');
+
+    const tenantsGroup = page.getByRole('group', { name: 'Tenants (required)' });
+    for (const name of ['Acme Corp ten_01JACME', 'Globex ten_01JGLOBEX']) {
+      const checkbox = tenantsGroup.getByRole('checkbox', { name });
+      await tabTo(page, checkbox);
+      await page.keyboard.press('Space');
+      await expect(checkbox).toBeChecked();
+    }
+    await expectKeyboardFocusVisible(page);
+    await tabTo(page, page.getByRole('button', { name: 'Create API key' }));
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('heading', { name: 'The API key is created.' })).toBeFocused();
+    expect(posts(requests)).toHaveLength(1);
+    expect(posts(requests)[0]?.body).toEqual({ name: 'Acme support', role: 'support_agent', tenant_ids: [TENANT_ID, 'ten_01JGLOBEX'] });
+    await expect(page.getByRole('definition').filter({ hasText: TENANT_ID })).toContainText('ten_01JGLOBEX');
+    await expectNoAxeViolations(page);
+  });
+
+  // The field errors of the API on tenant_ids (admin.yaml, ApiKeyCreate, server release 0.33.1). Each
+  // error shows on a field that the form shows: the tenant access for all tenants, else the checkboxes.
+  const tenantErrors = [
+    {
+      code: 'required',
+      detail: 'give at least one tenant, or ["*"] for all tenants',
+      access: 'all',
+      field: '#access',
+      text: 'Select one or more tenants, or select all tenants.',
+    },
+    {
+      code: 'not_permitted',
+      detail: '"*" gives all tenants: it must be the only item',
+      access: 'selected',
+      field: '#tenant_ids',
+      text: 'All tenants cannot be together with a tenant ID. Select all tenants, or select one or more tenants.',
+    },
+  ];
+  for (const error of tenantErrors) {
+    test(`the create form shows the field error ${error.code} of the API on tenant_ids`, async ({ page }) => {
+      const requests = await open(page, '#/api-keys/new', [
+        {
+          method: 'POST',
+          path: /^\/api-keys$/,
+          status: 400,
+          body: problem(400, 'The request is not valid.', 'validation_failed', {
+            errors: [{ pointer: '/tenant_ids', code: error.code, detail: error.detail }],
+          }),
+        },
+      ]);
+      await page.getByLabel('Name').fill('Refused key');
+      await page.getByLabel('Role').selectOption('tenant_admin');
+      await page.getByLabel('Tenant access').selectOption(error.access);
+      if (error.access === 'selected') await page.getByRole('checkbox', { name: /Acme Corp/ }).check();
+      await page.getByRole('button', { name: 'Create API key' }).click();
+
+      const field = page.locator(error.field);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.locator(`${error.field}-error`)).toHaveText(`Error: ${error.text}`);
+      await expect(page.getByRole('alert')).toContainText('validation_failed');
+      await expect(page.getByRole('heading', { name: 'The API key is created.' })).toHaveCount(0);
+      expect(posts(requests)).toHaveLength(1);
+      await expectNoAxeViolations(page);
+    });
+  }
 
   test('a key for selected tenants sends the tenant IDs, and an owner key sends no tenants', async ({ page }) => {
     const requests = await open(page, '#/api-keys/new');
@@ -581,6 +666,26 @@ describeScreenGates('admin key pages', [
     await page.locator('#access').selectOption('selected');
     await expect(page.locator('#tenant_ids')).toBeVisible();
   }),
+  adminScreen(
+    'create API key form with a tenant error',
+    '#/api-keys/new',
+    async (page) => {
+      await page.locator('#name').fill('Gate key');
+      await page.locator('#role').selectOption('support_agent');
+      await page.locator('main form button[type="submit"]').click();
+      await expect(page.locator('#access-error')).toBeVisible();
+    },
+    [
+      {
+        method: 'POST',
+        path: /^\/api-keys$/,
+        status: 400,
+        body: problem(400, 'The request is not valid.', 'validation_failed', {
+          errors: [{ pointer: '/tenant_ids', code: 'required', detail: 'give at least one tenant' }],
+        }),
+      },
+    ],
+  ),
   adminScreen('new API key', '#/api-keys/new', async (page) => {
     await page.locator('#name').fill('Gate key');
     await page.locator('main form button[type="submit"]').click();

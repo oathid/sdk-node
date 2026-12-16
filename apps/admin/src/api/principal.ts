@@ -12,7 +12,7 @@ export interface Principal extends ApiObject {
   id: string;
   name: string;
   role: string;
-  /** The assigned tenants. An empty list gives access to all tenants. */
+  /** The assigned tenants. `["*"]` gives access to all tenants. An owner key has an empty list and all tenants. */
   tenant_ids: string[];
 }
 

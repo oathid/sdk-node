@@ -1,8 +1,9 @@
 // The logic of the pages for schemas, signing keys and API keys. No React here, thus
 // the unit tests can examine it.
-import type { ApiKey, ApiKeyCreate, ApiKeyRole, SigningKey, SigningKeyState } from './api/types';
+import type { ApiKeyCreate, ApiKeyRole, SigningKey, SigningKeyState } from './api/types';
 import { formatValue } from './format';
 import { t } from './i18n';
+import { ALL_TENANTS } from './permissions';
 
 /** The pattern of a schema ID (admin.yaml, IdentitySchemaCreate). */
 export const SCHEMA_ID = /^sch_[0-9A-Za-z_]+$/;
@@ -122,24 +123,40 @@ export function roleHint(role: ApiKeyRole): string {
   }
 }
 
-/** An owner key, and a key without tenants, have access to all tenants. */
-export function hasAllTenants(key: Pick<ApiKey, 'role' | 'tenant_ids'>): boolean {
-  return key.role === 'owner' || !Array.isArray(key.tenant_ids) || key.tenant_ids.length === 0;
-}
-
 export interface ApiKeyValues {
   name: string;
   role: ApiKeyRole;
-  /** "all": no tenant_ids. "selected": the tenants in tenant_ids. */
+  /** "all": `tenant_ids` = `["*"]`. "selected": the tenants in tenant_ids. */
   access: 'all' | 'selected';
   tenant_ids: string[];
 }
 
-/** Make the create request. An owner key gets no tenants: the API refuses them. */
+/**
+ * Make the create request (admin.yaml, ApiKeyCreate). An owner key gets no tenants: it has all
+ * tenants because of its role, and the API refuses a list. A key of a different role gets
+ * `["*"]` for all tenants, or the selected tenants.
+ */
 export function toApiKeyRequest(values: ApiKeyValues): ApiKeyCreate {
   const body: ApiKeyCreate = { name: values.name.trim(), role: values.role };
-  if (values.role !== 'owner' && values.access === 'selected') body.tenant_ids = [...values.tenant_ids];
+  if (values.role !== 'owner') body.tenant_ids = values.access === 'all' ? [ALL_TENANTS] : [...values.tenant_ids];
   return body;
+}
+
+/**
+ * The field that shows an error of the API on `tenant_ids`. It is the checkboxes of the selected
+ * tenants, else the tenant access, else the role of an owner key. Thus each error shows.
+ */
+export function tenantErrorField(values: ApiKeyValues): 'role' | 'access' | 'tenant_ids' {
+  if (values.role === 'owner') return 'role';
+  return values.access === 'all' ? 'access' : 'tenant_ids';
+}
+
+/** The texts of the field error codes of the API on `tenant_ids` (admin.yaml, ApiKeyCreate). */
+export function tenantErrorTexts(): Record<string, string> {
+  return {
+    required: t('apiKeyNew.error.tenantsMissing'),
+    not_permitted: t('apiKeyNew.error.tenantsNotPermitted'),
+  };
 }
 
 /**

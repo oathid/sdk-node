@@ -5,25 +5,12 @@ import { keysApi } from '../api/keys';
 import type { ApiKey } from '../api/types';
 import { ButtonLink, Data, PageHeading, Properties, Time, usePageTitle } from '../components/common';
 import { Confirm } from '../components/Confirm';
+import { KeyTenants } from '../components/KeyTenants';
 import { PagedTable, type Column } from '../components/DataTable';
 import { usePermissions } from '../components/Permitted';
 import { formatTime } from '../format';
 import { t } from '../i18n';
-import { hasAllTenants, revokeButtonId, roleLabel } from '../keys';
-
-
-function TenantList({ apiKey }: { apiKey: ApiKey }) {
-  if (hasAllTenants(apiKey)) return <>{t('apiKeys.allTenants')}</>;
-  return (
-    <ul className="plain-list">
-      {apiKey.tenant_ids.map((id) => (
-        <li key={id}>
-          <code>{id}</code>
-        </li>
-      ))}
-    </ul>
-  );
-}
+import { revokeButtonId, roleLabel } from '../keys';
 
 export function ApiKeysPage() {
   usePageTitle(t('apiKeys.title'));
@@ -87,7 +74,7 @@ export function ApiKeysPage() {
     { header: t('col.name'), cell: (k) => <Data>{k.name || '—'}</Data> },
     { header: t('col.id'), cell: (k) => <code>{k.id}</code> },
     { header: t('col.role'), cell: (k) => roleLabel(k.role) },
-    { header: t('col.tenants'), cell: (k) => <TenantList apiKey={k} /> },
+    { header: t('col.tenants'), cell: (k) => <KeyTenants apiKey={k} /> },
     { header: t('col.created'), cell: (k) => <Time value={k.created_at} /> },
     { header: t('col.lastUsed'), cell: (k) => <Time value={k.last_used_at} /> },
     {
