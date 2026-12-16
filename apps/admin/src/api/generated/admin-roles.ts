@@ -1,5 +1,5 @@
 /*
- * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit 6496ba565fea0943dad7c05ca128e166b246f1d0)
+ * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit 779304b9ef50ef28d230a0b11d6f7060ef7a51b4)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 import type { Role } from './admin-api';
@@ -124,7 +124,7 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   /** GET /tenants/{tenant_id}/schemas/{schema_id} */
   getSchema: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id} */
-  getTenant: ["owner", "tenant_admin", "auditor"],
+  getTenant: ["owner", "tenant_admin", "support_agent", "auditor"],
   /** GET /tenants/{tenant_id}/themes/{theme_id} */
   getTheme: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/webhooks/{webhook_id} */
@@ -156,7 +156,7 @@ export const OPERATION_ROLES: Readonly<Record<OperationId, readonly Role[]>> = {
   /** GET /tenants/{tenant_id}/secrets */
   listSecrets: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants */
-  listTenants: ["owner", "tenant_admin", "auditor"],
+  listTenants: ["owner", "tenant_admin", "support_agent", "auditor"],
   /** GET /tenants/{tenant_id}/themes */
   listThemes: ["owner", "tenant_admin", "auditor"],
   /** GET /tenants/{tenant_id}/webhooks */
