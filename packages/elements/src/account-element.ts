@@ -137,6 +137,13 @@ export function describeUserAgent(userAgent: string | null | undefined): { brows
  * browser back to this page with the flow. The section of the linked accounts then shows the
  * result, and its heading gets the focus. The date of each credential uses `Intl`.
  *
+ * A change without a recent sign-in goes to the step `step_up` of the flow. In that step, the
+ * group `connection` has a "Continue with {name}" link for each OIDC connection of the
+ * identity. The link opens the provider in the same window, and only after a click. After
+ * the provider, OathID sends the browser back to this page. The page reads the flow again,
+ * shows the step message (for example `error.connection_failed`) and moves the focus to the
+ * heading, as at each change of step.
+ *
  * Without a session, the server returns 401. The page then goes to the sign-in page
  * (attribute `sign-in-url`, default `/sign-in`) with `client_id` and the `return_to` of
  * the account page. Cancel the `oathid-sign-in-required` event to stop that redirect.

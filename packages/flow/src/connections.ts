@@ -3,8 +3,9 @@ import type { Flow, RedirectNode } from './types';
 /**
  * The upstream sign-in through a connection (social sign-in, OIDC or SAML 2.0).
  *
- * The steps `identifier` and `connection` have one `redirect` node for each connection. In
- * browser mode, the UI opens the start URL in the same window.
+ * The steps `identifier` and `connection` have one `redirect` node for each connection. The
+ * step `step_up` has one `redirect` node for each OIDC connection of the identity, for a
+ * recent sign-in only. In browser mode, the UI opens the start URL in the same window.
  *
  * In native mode, the app opens the start URL in the system browser, for example with
  * `ASWebAuthenticationSession` or Custom Tabs. The flow then goes to the step

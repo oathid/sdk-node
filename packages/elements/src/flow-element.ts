@@ -1245,7 +1245,10 @@ export class OathIDRecoveryElement extends OathIDFlowElement {
 
 /**
  * `<oathid-step-up>`: the step-up screen. A person with a session confirms that it is
- * them again with a second factor, for example before a sensitive action.
+ * them again with a second factor, for example before a sensitive action. For a recent
+ * sign-in only, the step `step_up` can also have a "Continue with {name}" link for each
+ * OIDC connection of the identity. After the provider, OathID sends the browser back to
+ * this screen (`/step-up?flow=`), and the screen continues the flow.
  */
 export class OathIDStepUpElement extends OathIDFlowElement {
   constructor() {
