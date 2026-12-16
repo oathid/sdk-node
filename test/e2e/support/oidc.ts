@@ -53,6 +53,9 @@ export async function authorize(
   // code from that request. The sample app then shows an error, because it
   // did not start this sign-in. That is correct and has no effect.
   const callback = page.waitForRequest((req) => req.url().startsWith(env.redirectUri), { timeout: 60_000 });
+  // If `signIn` skips the test or stops with an error, nothing waits for this promise. Then
+  // its rejection at the close of the page is not an unhandled rejection.
+  callback.catch(() => undefined);
   await page.goto(url.href);
   await signIn(page);
   const callbackUrl = new URL((await callback).url());
