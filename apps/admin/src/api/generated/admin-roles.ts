@@ -1,5 +1,5 @@
 /*
- * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit b2e440e9af4936dd4f44ae007c2ccfe5de29515b)
+ * Generated from the extension x-oathid-roles of openapi/admin.yaml (server commit d7d95c6c035ad588651f2b3f0708207820bb8f0c)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 import type { Role } from './admin-api';

@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit b2e440e9af4936dd4f44ae007c2ccfe5de29515b)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit d7d95c6c035ad588651f2b3f0708207820bb8f0c)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -281,8 +281,13 @@ export type ClientFields = {
   allowed_origins?: Array<string>;
   grant_types?: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method?: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method?: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
@@ -349,8 +354,13 @@ export type ClientCreate = {
   allowed_origins?: Array<string>;
   grant_types?: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
@@ -412,8 +422,13 @@ export type Client = {
   allowed_origins?: Array<string>;
   grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
@@ -475,8 +490,13 @@ export type ClientWithSecret = {
   allowed_origins?: Array<string>;
   grant_types: Array<"authorization_code" | "refresh_token" | "client_credentials">;
   scopes?: Array<string>;
-  /** `none` is for public clients with PKCE. */
-  token_endpoint_auth_method: "none" | "client_secret_basic" | "private_key_jwt";
+  /**
+   * `none` is for public clients with PKCE. `client_secret_basic` sends the
+   * client secret in the HTTP Basic authorization header. `client_secret_post`
+   * sends `client_id` and `client_secret` in the form body. A client must use
+   * the method of its registration.
+   */
+  token_endpoint_auth_method: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt";
   /** The public keys of the client for `private_key_jwt`, as a JWK Set. */
   jwks?: {
     [key: string]: unknown;
@@ -1533,7 +1553,12 @@ export type ApiKey = {
   id: string;
   name: string;
   role: Role;
-  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  /**
+   * The assigned tenants of the key. `["*"]` gives access to all tenants, also
+   * to a tenant that is newer than the key. An `owner` key has an empty list
+   * and access to all tenants because of its role. For a different role, an
+   * empty list gives no tenant.
+   */
   tenant_ids: Array<string>;
   created_at: string;
   last_used_at?: string | null;
@@ -1551,13 +1576,30 @@ export type Principal = {
   id: string;
   name: string;
   role: Role;
-  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  /**
+   * The assigned tenants of the key. `["*"]` gives access to all tenants, also
+   * to a tenant that is newer than the key. An `owner` key has an empty list
+   * and access to all tenants because of its role. For a different role, an
+   * empty list gives no tenant.
+   */
   tenant_ids: Array<string>;
 };
 
 export type ApiKeyCreate = {
   name: string;
   role: Role;
+  /**
+   * The tenants of the key:
+   *
+   * - For the roles `tenant_admin`, `support_agent` and `auditor`, give at
+   *   least one tenant ID, or `["*"]` for access to all tenants. `"*"` must be
+   *   the only item. An empty or missing list gives `400 validation_failed`
+   *   with the code `required`. `"*"` with a tenant ID gives the code
+   *   `not_permitted`.
+   * - For the role `owner`, do not give a tenant. An owner key has access to
+   *   all tenants because of its role. A list with an item gives the code
+   *   `not_permitted`.
+   */
   tenant_ids?: Array<string>;
 };
 
@@ -1565,7 +1607,12 @@ export type ApiKeyWithSecret = {
   id: string;
   name: string;
   role: Role;
-  /** The assigned tenants. Empty for `owner` and for access to all tenants. */
+  /**
+   * The assigned tenants of the key. `["*"]` gives access to all tenants, also
+   * to a tenant that is newer than the key. An `owner` key has an empty list
+   * and access to all tenants because of its role. For a different role, an
+   * empty list gives no tenant.
+   */
   tenant_ids: Array<string>;
   created_at: string;
   last_used_at?: string | null;

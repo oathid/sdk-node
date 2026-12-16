@@ -71,7 +71,7 @@ export interface TenantCreate {
 }
 
 export type ClientType = 'public' | 'confidential';
-export type TokenEndpointAuthMethod = 'none' | 'client_secret_basic' | 'private_key_jwt';
+export type TokenEndpointAuthMethod = 'none' | 'client_secret_basic' | 'client_secret_post' | 'private_key_jwt';
 export type GrantType = 'authorization_code' | 'refresh_token' | 'client_credentials';
 
 /** The fields that a client create request and a client have in common. */
