@@ -47,7 +47,9 @@ interface Expected {
 }
 
 const CONFIG_NAV = ['Themes', 'Risk policy', 'Flow definitions', 'Webhooks'];
-const TENANT_NAV = ['Tenants', 'Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG_NAV];
+// Module configuration and tenant secrets (oathid/sdk-node#79).
+const MODULES_NAV = ['Modules', 'Secrets'];
+const TENANT_NAV = ['Tenants', 'Overview', 'Clients', 'Identities', 'Audit events', 'Schemas', 'Signing keys', ...CONFIG_NAV, ...MODULES_NAV];
 
 const EXPECTED: Record<Role, Expected> = {
   owner: {
@@ -83,8 +85,8 @@ const EXPECTED: Record<Role, Expected> = {
     apiKeys: false,
     config: null,
     navShown: ['Tenants', 'Identities', 'Audit events'],
-    navHidden: ['Overview', 'Clients', 'Schemas', 'Signing keys', 'API keys', ...CONFIG_NAV],
-    noAccess: ['', '/clients', '/identities/new', '/schemas', '/keys', '/themes', '/risk-policy', '/flow-definitions', '/webhooks'],
+    navHidden: ['Overview', 'Clients', 'Schemas', 'Signing keys', 'API keys', ...CONFIG_NAV, ...MODULES_NAV],
+    noAccess: ['', '/clients', '/identities/new', '/schemas', '/keys', '/themes', '/risk-policy', '/flow-definitions', '/webhooks', '/modules', '/secrets'],
   },
   auditor: {
     listTenants: true,

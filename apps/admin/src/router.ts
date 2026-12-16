@@ -38,7 +38,10 @@ export type Route =
   | { name: 'connection'; tenantId: string; connectionId: string }
   | { name: 'identity-imports'; tenantId: string }
   | { name: 'identity-import-new'; tenantId: string }
-  | { name: 'identity-import'; tenantId: string; importId: string };
+  | { name: 'identity-import'; tenantId: string; importId: string }
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  | { name: 'modules'; tenantId: string }
+  | { name: 'secrets'; tenantId: string };
 
 export const DEFAULT_ROUTE: Route = { name: 'tenants' };
 
@@ -110,6 +113,9 @@ export function parseHash(hash: string): Route {
     if (c === 'new') return { name: 'identity-import-new', tenantId: t };
     return { name: 'identity-import', tenantId: t, importId: c };
   }
+  // Module configuration and tenant secrets (oathid/sdk-node#79).
+  if (b === 'modules' && c === undefined) return { name: 'modules', tenantId: t };
+  if (b === 'secrets' && c === undefined) return { name: 'secrets', tenantId: t };
   return { name: 'not-found' };
 }
 
@@ -185,6 +191,11 @@ export function routeHref(route: Route): string {
       return `#/tenants/${e(route.tenantId)}/identity-imports/new`;
     case 'identity-import':
       return `#/tenants/${e(route.tenantId)}/identity-imports/${e(route.importId)}`;
+    // Module configuration and tenant secrets (oathid/sdk-node#79).
+    case 'modules':
+      return `#/tenants/${e(route.tenantId)}/modules`;
+    case 'secrets':
+      return `#/tenants/${e(route.tenantId)}/secrets`;
   }
 }
 

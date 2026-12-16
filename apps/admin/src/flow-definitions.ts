@@ -3,10 +3,13 @@
 import type { FlowMethod, FlowType } from './api/types';
 import { t } from './i18n';
 
-/** The methods that the Admin API accepts for each flow type, in the default sequence. */
+/**
+ * The methods that the Admin API accepts for each flow type, in the default sequence. Preview 3
+ * adds `password`, `sms_code` and `magic_link` to the `sign_in` and `registration` flows.
+ */
 export const FLOW_METHODS: Record<FlowType, readonly FlowMethod[]> = {
-  sign_in: ['passkey', 'email_code'],
-  registration: ['passkey', 'email_code'],
+  sign_in: ['passkey', 'email_code', 'password', 'sms_code', 'magic_link'],
+  registration: ['passkey', 'email_code', 'password', 'sms_code', 'magic_link'],
   verification: ['email_code'],
   recovery: ['email_code', 'recovery_code'],
   settings: ['passkey', 'security_key', 'totp', 'recovery_code'],
