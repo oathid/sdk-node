@@ -2,7 +2,6 @@ import { expect, test, type Locator, type Page, type Request } from '@playwright
 import { pressTab, tabTo } from '../support/account-ui';
 import { admin } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the admin pages for the directory module of a tenant (oathid/sdk-node#107), against the
@@ -10,8 +9,7 @@ import { env } from '../support/env';
 // migrate_credential with the keyboard only: Tab, the arrow keys, Enter and typed text. The Admin
 // API of the stack then shows the result.
 //
-// The server feature is of Preview 3: the module directory.ldap (oathid/oathid#38). Without it,
-// each test skips, and the skip text gives the response of the server (support/capabilities.ts).
+// The server feature is of Preview 3: the module directory.ldap (oathid/oathid#38).
 //
 // The test stack has no directory server. Thus the import test examines the two responses that
 // make no job. Without a directory module, the server gives 409. With directory.ldap and an address
@@ -152,7 +150,6 @@ test.afterAll(async () => {
 });
 
 test('a person starts an import from the directory with the keyboard only, and the page shows the 409 and the 503 of the server', async ({ page }) => {
-  await requireServerFeatures('identity_import', 'directory_module');
   await openAdmin(page, 'identity-imports/new');
   await expect(page.getByRole('heading', { level: 1, name: 'Start an identity import' })).toBeVisible();
   expect(await axeViolations(page), 'WCAG 2.2 AA violations on the import page').toEqual([]);
@@ -184,7 +181,6 @@ test('a person starts an import from the directory with the keyboard only, and t
 });
 
 test('a person changes the hook migrate_credential to the directory module and back with the keyboard only', async ({ page }) => {
-  await requireServerFeatures('directory_module');
   const read = await admin<TenantRead>(`/tenants/${tenantId}`);
   if (read.body.settings.modules?.directory !== DIRECTORY_MODULE) await selectDirectoryModule();
   const patches: Request[] = [];

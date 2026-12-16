@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireAccountLinking, requireServerFeatures } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import {
@@ -20,12 +19,10 @@ import {
 // only. The test provider is a second tenant of the same oathid container
 // (support/upstream.ts).
 //
-// The `settings` flow and the connections are server features. The link of a connection
-// in the `settings` flow is a server feature of Preview 3 (oathid/oathid#39). The test
-// skips if the server does not have a feature (support/capabilities.ts). The project
-// "account" runs this file after account.spec.ts. The test removes the connection at the
-// end, thus the other gates do not see it. It also removes the connections of earlier
-// runs that stopped before their end.
+// The link of a connection in the `settings` flow is a server feature of Preview 3
+// (oathid/oathid#39). The project "account" runs this file after account.spec.ts. The test
+// removes the connection at the end, thus the other gates do not see it. It also removes
+// the connections of earlier runs that stopped before their end.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -35,7 +32,6 @@ const ACCOUNT = `${env.issuer}/account?client_id=${encodeURIComponent(env.client
 let upstream: Upstream | undefined;
 
 test.beforeAll(async () => {
-  await requireServerFeatures('settings', 'connections');
   await requireUpstreamListener();
   await removeOldConnections(NAME_PREFIX);
   upstream = await createUpstream(`${NAME_PREFIX}${env.runId}`, 'E2E linked accounts ');
@@ -78,7 +74,6 @@ test('a person links a test provider on the account page and removes the link, w
   const upstreamInbox = await Inbox.open(upstreamEmail);
 
   await openAccount(page, email, inbox);
-  await requireAccountLinking(page, connection.id);
   const section = page.locator('[data-section="group:connection"]');
   await expect(section.getByRole('heading', { level: 2, name: 'Linked accounts' })).toBeVisible();
   const link = section.getByRole('link', { name: `Link ${connection.name}` });

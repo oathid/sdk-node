@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { pressTab, tabTo } from '../support/account-ui';
 import { admin } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the admin pages for connections and identity imports (oathid/sdk-node#15), against
@@ -10,8 +9,7 @@ import { env } from '../support/env';
 // keys, Space, Enter and typed text. The Admin API of the stack then shows the result.
 //
 // The server features are of Preview 3: the connections (oathid/oathid#35, #36) and the
-// identity import (oathid/oathid#42). Without its feature, a test skips, and the skip text
-// gives the response of the server (support/capabilities.ts).
+// identity import (oathid/oathid#42).
 //
 // A subsequent gate must not see a change of these tests. Thus the tests use a tenant of
 // their own, and the last step deletes the tenant. A test never writes a secret to a log or
@@ -83,7 +81,6 @@ test.afterAll(async () => {
 });
 
 test('a person creates, updates and deletes a connection with the keyboard only, and the page never shows the secret', async ({ page, browserName }) => {
-  await requireServerFeatures('connections');
   const secret = `e2e-secret-${crypto.randomUUID()}`;
   await openAdmin(page, 'connections');
   await expect(page.getByRole('heading', { level: 1, name: 'Connections' })).toBeVisible();
@@ -146,7 +143,6 @@ test('a person creates, updates and deletes a connection with the keyboard only,
 });
 
 test('a person uploads an NDJSON file with the keyboard only, and the job page shows the result and the lines with an error', async ({ page, browserName }) => {
-  await requireServerFeatures('identity_import');
   const email = `import-${browserName}-${env.runId}@example.com`.toLowerCase();
   const badValue = `not-an-address-${env.runId}`;
   const file = [

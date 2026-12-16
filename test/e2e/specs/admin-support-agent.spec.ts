@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { tabTo } from '../support/account-ui';
 import { admin } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures, requireSupportAgentTenants } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the role support_agent reads a summary of the tenants of its API key in the admin app
@@ -62,7 +61,6 @@ async function asSupportAgent(path: string, init: RequestInit = {}): Promise<{ s
 }
 
 test.beforeAll(async ({ browserName }) => {
-  await requireServerFeatures('admin_principal');
   for (const label of ['a', 'b']) {
     const slug = tenantSlug(label, browserName);
     const name = `Support gate ${label.toUpperCase()} ${browserName}`;
@@ -99,7 +97,6 @@ test.afterAll(async () => {
 });
 
 test('support_agent: a person signs in with the keyboard only, and sees only the summary of the tenant of the key, with no action', async ({ page }) => {
-  await requireSupportAgentTenants(apiKey!.key);
   const [assigned, other] = tenants as [Tenant, Tenant];
   const main = page.locator('main');
   const nav = page.getByRole('navigation', { name: 'Main' });

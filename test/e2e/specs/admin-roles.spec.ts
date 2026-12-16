@@ -2,7 +2,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { tabTo } from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures, requireSupportAgentTenants } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the admin app shows only the actions that the role of the API key can do
@@ -10,7 +9,7 @@ import { env } from '../support/env';
 // test signs in to the admin app with each key, and examines the actions on the pages. The app
 // must send no request that the Admin API refuses with 403. At the end, the test revokes
 // the keys. The gate runs before the attack simulator and before the gates in Firefox and
-// WebKit, thus it leaves no key that is not revoked. It skips if the server has no GET /me.
+// WebKit, thus it leaves no key that is not revoked.
 
 // The injection of axe-core must not depend on the Content Security Policy of the UIs.
 test.use({ bypassCSP: true });
@@ -130,7 +129,6 @@ async function shiftTabTo(page: Page, target: Locator, max = 15): Promise<void> 
 }
 
 test.beforeAll(async ({ browserName }) => {
-  await requireServerFeatures('admin_principal');
   tenantId = await devTenantId();
   for (const role of ROLES) {
     const res = await admin<CreatedKey>('/api-keys', {
@@ -192,7 +190,6 @@ for (const role of ROLES) {
 
   test(`${role}: the admin app shows only the permitted actions`, async ({ page }) => {
     const key = keys.get(role)!;
-    if (role === 'support_agent') await requireSupportAgentTenants(key.key);
     const refused = recordRefused(page);
     const main = page.locator('main');
     const nav = page.getByRole('navigation', { name: 'Main' });
@@ -278,7 +275,6 @@ for (const role of ROLES) {
 
 test('support_agent: a person signs in with the keyboard only, opens the overview of the tenant, and then its identities', async ({ page }) => {
   const key = keys.get('support_agent')!;
-  await requireSupportAgentTenants(key.key);
   const refused = recordRefused(page);
   await page.goto(`${env.adminUrl}/#/sign-in`);
   await expect(h1(page, 'Sign in')).toBeVisible();

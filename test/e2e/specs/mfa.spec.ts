@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
-import { requireServerFeatures } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { authorize, discover, type AuthorizationResult } from '../support/oidc';
@@ -11,8 +10,7 @@ import { nextTotp, totp, totpCounter } from '../support/totp';
 // (a) A person enrolls TOTP with a software generator and signs in with it as a second factor.
 // (b) The person signs in with a recovery code.
 // (c) A session at urn:oathid:aal1 goes to urn:oathid:aal2 through the step_up flow.
-// The new screens use the keyboard only. The flow tests skip if the server of the stack
-// does not have the features of Preview 2 that they use (support/capabilities.ts).
+// The new screens use the keyboard only.
 
 const AAL1 = 'urn:oathid:aal1';
 const AAL2 = 'urn:oathid:aal2';
@@ -48,9 +46,6 @@ async function emailCodeFirst(page: Page, inbox: Inbox): Promise<void> {
 }
 
 test.describe.serial('TOTP and recovery codes', () => {
-  // The TOTP enrollment is in the settings flow. The sign-in asks for urn:oathid:aal2 with acr_values.
-  test.beforeAll(() => requireServerFeatures('settings', 'step_up'));
-
   const email = personEmail('mfa-totp');
   let secret = '';
   let usedCounter = 0;
@@ -132,8 +127,6 @@ test.describe.serial('TOTP and recovery codes', () => {
 });
 
 test.describe('step-up', () => {
-  test.beforeAll(() => requireServerFeatures('step_up'));
-
   test('(c) a session at urn:oathid:aal1 goes to urn:oathid:aal2 through the step_up flow', async ({ page, context }) => {
     const authenticator = await addVirtualAuthenticator(page);
     const config = await discover();

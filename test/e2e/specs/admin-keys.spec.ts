@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { admin } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env } from '../support/env';
 
 // Gate: the admin pages for identity schemas, signing keys and API keys
@@ -185,8 +184,7 @@ test('a person rotates the signing keys with the keyboard only, after the confir
 });
 
 test('an owner creates an API key with the keyboard only, sees it one time, and revokes it', async ({ page, browserName }) => {
-  // The default access "All tenants" sends ["*"] (oathid/sdk-node#120). An earlier server refuses that value.
-  await requireServerFeatures('api_key_all_tenants');
+  // The default access "All tenants" sends ["*"] (oathid/sdk-node#120).
   const name = `${KEY_MARK} ${browserName}`;
   if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   if (browserName === 'webkit') await page.context().grantPermissions(['clipboard-read']);

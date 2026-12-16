@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures, requireStepUpConnection } from '../support/capabilities';
 import { env, personEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { authorize, discover } from '../support/oidc';
@@ -30,11 +29,10 @@ import {
 // stops at the provider, and does not complete the sign-in. The server does not call the
 // provider.
 //
-// Connections are a server feature of Preview 3. The gate skips if the server of the
-// stack does not have them (support/capabilities.ts). The project "quickstart" runs this
-// file before quickstart.spec.ts, with one worker. The test removes the connection at
-// the end, thus the other gates do not see the redirect node. It also removes the
-// connections of earlier runs that stopped before their end.
+// Connections are a server feature of Preview 3. The project "quickstart" runs this file
+// before quickstart.spec.ts, with one worker. The test removes the connection at the end,
+// thus the other gates do not see the redirect node. It also removes the connections of
+// earlier runs that stopped before their end.
 
 const PROVIDER = 'https://upstream.example';
 const CLIENT_ID = 'oathid-e2e';
@@ -43,7 +41,6 @@ const NAME_PREFIX = 'E2E provider ';
 let connection: Connection | undefined;
 
 test.beforeAll(async () => {
-  await requireServerFeatures('connections');
   const tenantId = await devTenantId();
   await removeOldConnections(NAME_PREFIX);
   const res = await admin<Connection>(`/tenants/${tenantId}/connections`, {
@@ -136,7 +133,6 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
   let upstream: Upstream | undefined;
 
   test.beforeAll(async () => {
-    await requireServerFeatures('connections');
     await requireUpstreamListener();
     upstream = await createUpstream(`${NAME_PREFIX}OIDC ${env.runId}`, 'E2E dev tenant ');
   });
@@ -207,13 +203,11 @@ test.describe('a sign-in through an OIDC connection to a second tenant', () => {
 // at the upstream tenant, thus that tenant starts its own step_up flow (see signInAtUpstream).
 //
 // The step-up through a connection is a server feature of Preview 3 (server release
-// 0.29.0). The probe of the feature must have a session, thus it reads the flow of the
-// step-up screen (requireStepUpConnection). Without the feature, the test skips.
+// 0.29.0).
 test.describe('a step-up through an OIDC connection to a second tenant', () => {
   let upstream: Upstream | undefined;
 
   test.beforeAll(async () => {
-    await requireServerFeatures('connections', 'step_up');
     await requireUpstreamListener();
     upstream = await createUpstream(`${NAME_PREFIX}Step-up ${env.runId}`, 'E2E step-up ');
   });
@@ -276,7 +270,6 @@ test.describe('a step-up through an OIDC connection to a second tenant', () => {
       async (p) => {
         await p.waitForURL(/\/step-up\?flow=/);
         await expect(p.getByRole('heading', { level: 1, name: ui.labels.stepUpTitle })).toBeFocused();
-        await requireStepUpConnection(p, created.id);
         const link = p.locator('[data-section="group:connection"]').getByRole('group').getByRole('link', { name: `Continue with ${created.name}` });
         await expect(link).toBeVisible();
         expect(await axeViolations(p), 'WCAG 2.2 AA violations on the step-up screen with a connection').toEqual([]);

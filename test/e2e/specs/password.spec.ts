@@ -2,7 +2,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import * as ui from '../support/account-ui';
 import { admin, devTenantId } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
-import { requireServerFeatures } from '../support/capabilities';
 import { env, uniqueEmail } from '../support/env';
 import { Inbox } from '../support/mailpit';
 import { discover } from '../support/oidc';
@@ -13,8 +12,7 @@ import { discover } from '../support/oidc';
 // on the logout screen. Then the person signs in to the sample app with the password. Each
 // step uses the keyboard only: Tab, Enter, Space and typed text.
 //
-// The passwords are a server feature of Preview 3 (oathid v0.15.0). The gate skips if the
-// server of the stack does not have it (support/capabilities.ts). The sign-out uses the
+// The passwords are a server feature of Preview 3 (oathid v0.15.0). The sign-out uses the
 // logout flow of Preview 2.
 
 test.describe.configure({ mode: 'serial' });
@@ -49,7 +47,6 @@ async function addMethod(flowType: string, method: string): Promise<() => Promis
 }
 
 test.beforeAll(async () => {
-  await requireServerFeatures('password', 'logout');
   restores.push(await addMethod('sign_in', 'password'));
   restores.push(await addMethod('registration', 'password'));
 });
