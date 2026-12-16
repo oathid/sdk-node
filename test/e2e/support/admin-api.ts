@@ -32,6 +32,15 @@ async function admin<T>(path: string, init: RequestInit = {}): Promise<{ status:
 let tenantId: string | undefined;
 
 /** Gives the ID of the dev tenant. */
+/**
+ * The issuer of a tenant that a gate makes. It is on the host of env.upstreamUrl, not on
+ * the host of the dev tenant: a host of a tenant with a domain serves only that tenant.
+ * Tenants without a domain can share a host.
+ */
+export function tenantIssuer(slug: string): string {
+  return `${env.upstreamUrl}/t/${slug}`;
+}
+
 export async function devTenantId(): Promise<string> {
   if (tenantId) return tenantId;
   const res = await admin<{ data: { id: string; slug?: string }[] }>('/tenants?limit=200');

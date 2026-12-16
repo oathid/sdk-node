@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit d4f4523aa3eff86c2c79948614a68fbb529acafc)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit ad275d881844d1ffc8cff762f5b2c5c0ad9ac8b3)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -248,11 +248,27 @@ export type TenantSummary = {
 export type TenantCreate = {
   slug: string;
   name: string;
-  /** The host (and optional port) of the tenant. If set and `issuer` is not set, the issuer is `https://{domain}`. */
+  /**
+   * The host (and optional port) of the tenant. If set and `issuer` is not set,
+   * the issuer is `https://{domain}`. OathID stores the canonical form: lower
+   * case, the IDNA ASCII form and no dot at the end.
+   *
+   * A host that ends in a number must be an IPv4 address in the dotted decimal
+   * form. The port cannot be the default port of the scheme of the issuer
+   * (`443` with `https`, `80` with `http`), because a browser does not send
+   * that port. The host without the port cannot be a host of a different
+   * tenant (its domain or its issuer), because browsers do not separate cookies
+   * by port. Else the request gives the code `taken`.
+   */
   domain?: string | null;
   /**
    * The issuer URL. It is required if `domain` is not set. A tenant without a
-   * domain must have an issuer that ends with `/t/{slug}`.
+   * domain must have an issuer that ends with `/t/{slug}`. The host of the
+   * issuer must be in the canonical form (lower case, IDNA ASCII form, no dot
+   * at the end). It cannot be a host of a different tenant with a domain, and
+   * for a tenant with a domain it cannot be a host of a different tenant (the
+   * code `taken`). Tenants without a domain can share a host. The issuer can
+   * be on a host that is not the domain, for example behind a proxy.
    */
   issuer?: string;
   /** The URL of the user-facing UI. The default is the issuer URL. */
@@ -262,7 +278,9 @@ export type TenantCreate = {
 
 export type TenantUpdate = {
   name?: string;
+  /** Only the role `owner` can change it. The rules of `TenantCreate` apply. */
   domain?: string | null;
+  /** Only the role `owner` can change it. The rules of `TenantCreate` apply. */
   issuer?: string;
   ui_url?: string;
   settings?: TenantSettings;

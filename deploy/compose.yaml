@@ -27,7 +27,7 @@ name: oathid
 # digest together. If a gate does not pass with the new release, only that pull
 # request stops. CI examines the image with .github/scripts/server-image.sh.
 x-oathid-image: &oathid-image
-  image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:0.35.0@sha256:acb603dfede13ec87dfd3e17f90295ec318ee4a451258e078a6d41a11b447656}
+  image: ${OATHID_SERVER_IMAGE:-ghcr.io/oathid/oathid:0.36.0@sha256:6f14ac7a13d922402952b5476e057f1027d6a31be5346d17c7301fffbde267e6}
 
 x-oathid-env: &oathid-env
   OATHID_DATABASE_URL: postgres://oathid:oathid-dev-only@postgres:5432/oathid?sslmode=disable
@@ -45,8 +45,7 @@ x-oathid-env: &oathid-env
   # For account-ui-behind-lb, the test runner is the load balancer, thus the
   # server must also trust the runner. The gates send their requests through
   # the UI containers. Only the connections gate also uses the published port
-  # 8080 of the server, for its upstream tenant. A server before release 0.7.0
-  # ignores the variable, and reads X-Forwarded-For from each private peer.
+  # 8080 of the server, for its upstream tenant.
   OATHID_TRUSTED_PROXIES: 172.30.57.10/32,172.30.57.11/32,172.30.57.12/32,${OATHID_RUNNER_ADDRESS:-172.30.57.1}/32
   # The fixed rate limits of the server (oathid/oathid issue #9) count the
   # requests of each client address. All requests of the gates and of the load

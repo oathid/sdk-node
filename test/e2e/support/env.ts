@@ -24,9 +24,12 @@ export const env = {
   runnerAddress: value('OATHID_RUNNER_ADDRESS', '172.30.57.1'),
   /**
    * The public listener of oathid, without the UI containers. The stack publishes it for
-   * the upstream tenant of the connections gate. oathid gets to it at the same URL.
+   * the upstream tenant of the connections gate. oathid gets to it at the same URL. The
+   * other tenants of the gates also use this host (`tenantIssuer`). The host must not be
+   * the host of the dev tenant (`localhost`): a host of a tenant with a domain serves only
+   * that tenant, and a different tenant cannot use it in its issuer.
    */
-  upstreamUrl: value('OATHID_UPSTREAM_URL', 'http://localhost:8080'),
+  upstreamUrl: value('OATHID_UPSTREAM_URL', 'http://127.0.0.1:8080'),
   /** The sample app. */
   sampleUrl: value('OATHID_SAMPLE_URL', 'http://localhost:3001'),
   /** The Mailpit API. */

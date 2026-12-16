@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { tabTo } from '../support/account-ui';
-import { admin } from '../support/admin-api';
+import { admin, tenantIssuer } from '../support/admin-api';
 import { axeViolations } from '../support/axe';
 import { env } from '../support/env';
 
@@ -67,7 +67,7 @@ test.beforeAll(async ({ browserName }) => {
     const res = await admin<{ id: string }>('/tenants', {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({ slug, name, issuer: `${env.issuer}/t/${slug}` }),
+      body: JSON.stringify({ slug, name, issuer: tenantIssuer(slug) }),
     });
     if (res.status !== 201) throw new Error(`POST /tenants: HTTP ${res.status} ${JSON.stringify(res.body)}`);
     tenants.push({ id: res.body.id, name });
