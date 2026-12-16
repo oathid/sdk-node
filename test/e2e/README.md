@@ -218,8 +218,7 @@ original policy after the run.
 | `settings_done` | The `settings` step: the action `done` |
 
 The script makes the persons of the `recovery` and `settings` steps with the Admin API,
-and reads their email codes in Mailpit (`OATHID_MAILPIT_URL`). If the server does not
-have the `recovery` or the `settings` flow, the script skips the steps of that flow.
+and reads their email codes in Mailpit (`OATHID_MAILPIT_URL`).
 
 ```bash
 docker compose -f deploy/compose.yaml restart oathid

@@ -12,9 +12,6 @@
 //                  is slower than the baseline plus the tolerance
 //   --mode=auto    check if the baseline has this environment, else record
 //
-// The steps of the recovery and settings flows run only if the server has the
-// flow. Else the script skips them, and the result has no value for them.
-//
 // Environment variables:
 //   OATHID_ISSUER        the public site (default http://localhost:8000)
 //   OATHID_ADMIN_URL     the admin site (default http://localhost:8001)
@@ -253,17 +250,6 @@ async function signedInSession(email: string): Promise<string> {
   return jar.header();
 }
 
-/**
- * Asks the server for a flow type without a session. A server without the type gives 400.
- * The recovery flow starts without a session (201). The settings flow needs a session (401).
- */
-async function hasFlowType(type: string, expected: number): Promise<boolean> {
-  const res = await fetchRetry(`${issuer}/v1/flows`, { method: 'POST', headers: flowHeaders, body: startBodyOf(type) });
-  await res.body?.cancel();
-  if (res.status !== expected) console.log(`The server has no ${type} flow (POST /v1/flows gave HTTP ${res.status}): its steps do not run.`);
-  return res.status === expected;
-}
-
 // ---------------------------------------------------------------------------
 // Targets: one JSON line for each request, in the vegeta JSON target format.
 
@@ -296,8 +282,9 @@ function submitTarget(flow: Flow, cookie: string, values: Record<string, unknown
   );
 }
 
-// A step gives the vegeta targets, or null if the server does not have its flow.
-const steps: Record<string, () => Promise<string[] | null>> = {
+// A step gives the vegeta targets. The steps run in this sequence, because a step
+// can use the state of the step before it.
+const steps: Record<string, () => Promise<string[]>> = {
   // POST /v1/flows: start a sign_in flow.
   async start_flow() {
     return Array.from({ length: requestsPerStep }, () => target('POST', `${issuer}/v1/flows`, flowHeaders, startBody));
@@ -328,7 +315,6 @@ const steps: Record<string, () => Promise<string[] | null>> = {
   // email_code. Each request has its own flow and its own person, thus each
   // request sends an email code.
   async recovery_identifier() {
-    if (!(await hasFlowType('recovery', 201))) return null;
     const run = Date.now().toString(36);
     recovery.flows = await inBatches(requestsPerStep, 20, async (i) => {
       const email = `load-recovery-${run}-${i}@example.com`;
@@ -340,13 +326,11 @@ const steps: Record<string, () => Promise<string[] | null>> = {
   // The recovery flow, step code: the code from the email of the step
   // identifier. The next step is passkey_enroll, or the result session.
   async recovery_code() {
-    if (recovery.flows.length === 0) return null;
     const codes = await inBatches(recovery.flows.length, 20, (i) => emailCode(recovery.flows[i].email));
     return recovery.flows.map(({ flow, cookie }, i) => submitTarget(flow, cookie, { code: codes[i] }, 'code'));
   },
   // POST /v1/flows: start a settings flow with the session of one person.
   async settings_start() {
-    if (!(await hasFlowType('settings', 401))) return null;
     settings.session = await signedInSession(`load-settings-${Date.now().toString(36)}@example.com`);
     const body = startBodyOf('settings');
     return Array.from({ length: requestsPerStep }, () => target('POST', `${issuer}/v1/flows`, { ...flowHeaders, Cookie: settings.session }, body));
@@ -354,14 +338,12 @@ const steps: Record<string, () => Promise<string[] | null>> = {
   // The settings flow, step settings: save the profile. Each request has its
   // own flow. The flow stays at the step settings.
   async settings_save_profile() {
-    if (!settings.session) return null;
     settings.flows = await inBatches(requestsPerStep, 20, () => startFlow('settings', settings.session));
     return settings.flows.map(({ flow, cookie }, i) => submitTarget(flow, cookie, { action: 'save_profile', 'traits.name': `Load ${i}` }, 'settings'));
   },
   // The settings flow, step settings: done. The flows of the step
   // settings_save_profile end with the result redirect.
   async settings_done() {
-    if (settings.flows.length === 0) return null;
     return settings.flows.map(({ flow, cookie }) => submitTarget(flow, cookie, { action: 'done' }, 'settings'));
   },
 };
@@ -416,10 +398,6 @@ async function main(): Promise<void> {
   try {
     for (const [name, build] of Object.entries(steps)) {
       const lines = await build();
-      if (lines === null) {
-        console.log(`${name.padEnd(22)} skipped: the server does not have the flow of this step`);
-        continue;
-      }
       const r = attack(name, lines);
       results[name] = r;
       console.log(`${name.padEnd(22)} p50 ${r.p50_ms} ms  p95 ${r.p95_ms} ms  p99 ${r.p99_ms} ms  success ${r.success_ratio}  ${JSON.stringify(r.status_codes)}`);
@@ -452,7 +430,7 @@ async function main(): Promise<void> {
       tool: VEGETA_MODULE,
       rate_per_second: rate,
       duration_seconds: duration,
-      // A skipped step keeps its earlier value: a server without a flow does not remove it.
+      // A step of the baseline that the script does not have keeps its value.
       steps: { ...recorded?.steps, ...results },
     };
     writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + '\n');
