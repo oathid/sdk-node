@@ -103,6 +103,14 @@ export const DEFAULT_TEXTS: Readonly<Record<string, string>> = {
   'info.link_confirm': 'Sign in as {address} on this device?',
   'button.link_continue': 'Continue the sign-in',
   'error.link_expired': 'The sign-in link is not valid. It expired, or someone used it. Start the sign-in again.',
+  /*
+   * The linked accounts of the account page (Flow API, Preview 3, the group `connection` of
+   * the step `settings`). The context has `name`, the name of the connection. The keys
+   * `button.connection_link` and `success.connection_linked` are in the block of the upstream
+   * sign-in. `title.account.connection` is a heading that only the UI shows.
+   */
+  'error.connection_linked_other': 'This {name} account belongs to a different account.',
+  'title.account.connection': 'Linked accounts',
   /* The label keys of the logout flow (Flow API, Preview 2). */
   'info.logout_request': 'Do you want to sign out?',
   'info.logout_client': '{client_name} asks to sign you out.',

@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { passwordCreate, passwordStep, settingsTotpEnroll as baseSettingsTotpEnroll, PASSWORD_ERRORS } from './flow-fixtures';
+import { ACCOUNT_URL } from './servers';
 
 /*
  * Mocks of the settings flow and the session endpoints for the tests of the account page.
@@ -10,9 +11,18 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 export interface Credential {
   id: string;
-  type: 'passkey' | 'security_key' | 'totp' | 'password';
+  type: 'passkey' | 'security_key' | 'totp' | 'password' | 'connection';
   name: string;
   created_at: string;
+  /** The connection of a credential of the type `connection`. */
+  connection_id?: string;
+}
+
+/** An enabled connection of the tenant with a button (Preview 3). */
+export interface Connection {
+  id: string;
+  name: string;
+  provider: string;
 }
 
 export interface Consent {
@@ -31,6 +41,40 @@ export interface AccountState {
   securityKeys?: boolean;
   /** The settings step also has the group `password`: the sign_in flow has the method `password` (Preview 3). */
   passwords?: boolean;
+  /**
+   * The connections of the tenant. The step `settings` also has the group `connection`: the
+   * linked accounts (the credentials of the type `connection`) and "Link {name}" for each
+   * other connection (Preview 3).
+   */
+  connections?: Connection[];
+}
+
+/** The start URL of a connection in the `settings` flow of these mocks. */
+export function linkStartUrl(connectionId: string): string {
+  return `${ACCOUNT_URL}/v1/flows/flw_set/connections/${connectionId}`;
+}
+
+/* The group `connection` of the step `settings`: each linked account with "Remove", then "Link {name}" for each other connection. */
+function connectionNodes(state: AccountState) {
+  if (!state.connections) {
+    return [];
+  }
+  const linked = new Set(state.credentials.filter((c) => c.type === 'connection').map((c) => c.connection_id));
+  return [
+    ...credentialNodes(state, 'connection'),
+    ...state.connections
+      .filter((c) => !linked.has(c.id))
+      .map((c) => ({
+        type: 'redirect',
+        name: 'link_connection',
+        value: c.id,
+        group: 'connection',
+        url: linkStartUrl(c.id),
+        provider: c.provider,
+        label: { key: 'button.connection_link', text: `Link ${c.name}`, context: { name: c.name } },
+        messages: [],
+      })),
+  ];
 }
 
 /** The password of the mocks of the account page. A different value is an incorrect password. */
@@ -60,7 +104,7 @@ export function defaultState(): AccountState {
   };
 }
 
-const message = (key: string, text: string, type = 'success') => ({ key, text, type });
+const message = (key: string, text: string, type = 'success', context?: Record<string, unknown>) => ({ key, text, type, ...(context ? { context } : {}) });
 
 function credentialNodes(state: AccountState, type: Credential['type']) {
   return state.credentials
@@ -186,6 +230,7 @@ export function settingsFlow(state: AccountState = defaultState(), messages: unk
           messages: [],
         },
         ...passwordNodes(state),
+        ...connectionNodes(state),
         ...state.consents.flatMap((c) => [
           {
             type: 'text',
@@ -307,6 +352,8 @@ export interface Recorded {
   signOuts: Array<{ csrf: string | null }>;
   starts: unknown[];
   exports: number;
+  /** The connection IDs of the start URLs of "Link {name}" that the page opened. */
+  links: string[];
 }
 
 export interface AccountMockOptions {
@@ -329,6 +376,14 @@ export interface AccountMockOptions {
   exportNeedsStepUp?: boolean;
   /** "Set a password" and "Change the password" go to the step `step_up` of the settings flow first (no recent sign-in). */
   passwordNeedsStepUp?: boolean;
+  /** The start URL of "Link {name}" goes to the step `step_up` of the `settings` flow first (no recent sign-in). */
+  linkNeedsStepUp?: boolean;
+  /** The removal of a credential goes to the step `step_up` first. After the step-up, the mock removes the credential. */
+  removeNeedsStepUp?: boolean;
+  /** The result of the link: `linked` (default), or `linked_other` (the provider account belongs to a different identity). */
+  linkResult?: 'linked' | 'linked_other';
+  /** Each removal gets the step message `error.last_method`. */
+  lastMethod?: boolean;
 }
 
 /** The step `step_up` of the settings flow: a code from the authenticator app or the password (record 0032, item 51). */
@@ -393,7 +448,11 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
   let devices = options.devices ?? deviceItems(3);
   const devicePageSize = options.devicePageSize ?? 20;
   let current: unknown = options.flow ?? settingsFlow(state);
-  const recorded: Recorded = { submits: [], revoked: [], revokedDevices: [], signOuts: [], starts: [], exports: 0 };
+  const recorded: Recorded = { submits: [], revoked: [], revokedDevices: [], signOuts: [], starts: [], exports: 0, links: [] };
+  /* The step-up of the `settings` flow is done (linkNeedsStepUp and removeNeedsStepUp). */
+  let settingsSteppedUp = false;
+  /* The credential of a removal that waits for the step-up. */
+  let pendingRemoval: string | null = null;
   let steppedUp = !options.exportNeedsStepUp;
   let stepUpReturn: string | null = null;
 
@@ -428,7 +487,18 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
       return route.fulfill(json(flow, 400));
     };
     if (settingsFlowSubmit && body.step === 'step_up') {
-      next = v.method === 'password' ? passwordStep({ id: 'flw_set', type: 'settings' }) : settingsFlow(state);
+      if (v.method === 'password') {
+        next = passwordStep({ id: 'flw_set', type: 'settings' });
+      } else if (pendingRemoval) {
+        /* As the server: after the step-up, OathID applies the change. */
+        settingsSteppedUp = true;
+        state.credentials = state.credentials.filter((c) => c.id !== pendingRemoval);
+        pendingRemoval = null;
+        next = settingsFlow(state, [message('success.credential_removed', 'The credential is removed.')]);
+      } else {
+        settingsSteppedUp = true;
+        next = settingsFlow(state);
+      }
     } else if (settingsFlowSubmit && body.step === 'password') {
       if (v.action === 'back') {
         next = settingsStepUp();
@@ -462,6 +532,11 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
       } else if (v.passkey) {
         state.credentials.push({ id: 'crd_new', type: 'passkey', name: 'New passkey', created_at: '14 Dec 2026' });
         next = settingsFlow(state, [message('success.credential_added', 'The credential is added.')]);
+      } else if (typeof v.remove_credential === 'string' && options.lastMethod) {
+        return fail(settingsFlow(state, [message('error.last_method', 'You cannot remove your last sign-in method.', 'error')]));
+      } else if (typeof v.remove_credential === 'string' && options.removeNeedsStepUp && !settingsSteppedUp) {
+        pendingRemoval = v.remove_credential;
+        next = settingsStepUp();
       } else if (typeof v.remove_credential === 'string') {
         state.credentials = state.credentials.filter((c) => c.id !== v.remove_credential);
         next = settingsFlow(state, [message('success.credential_removed', 'The credential is removed.')]);
@@ -497,6 +572,32 @@ export async function mockAccountApi(page: Page, options: AccountMockOptions = {
     }
     current = next;
     return route.fulfill(json(next));
+  });
+  /*
+   * The start URL of "Link {name}", a top-level GET. As the server (record 0032, item 30): the
+   * flow goes to the step `step_up` without a recent sign-in, else the mock links the
+   * connection. Then the server sends the browser back to the account page with the flow
+   * (303). The WebKit of Playwright cannot fulfill a request with a redirect status. Thus
+   * the mock gives a page that replaces its location with the account page.
+   */
+  await page.route(/\/v1\/flows\/flw_set\/connections\/[^/?]+$/, (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+    recorded.links.push(id);
+    const connection = state.connections?.find((c) => c.id === id);
+    if (!connection) {
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'not_found', title: 'Not found.' }) });
+    }
+    const name = { name: connection.name };
+    if (options.linkNeedsStepUp && !settingsSteppedUp) {
+      current = settingsStepUp();
+    } else if (options.linkResult === 'linked_other') {
+      current = settingsFlow(state, [message('error.connection_linked_other', `This ${connection.name} account belongs to a different account.`, 'error', name)]);
+    } else {
+      state.credentials.push({ id: `crd_${id}`, type: 'connection', connection_id: id, name: connection.name, created_at: '2026-12-15T12:00:00Z' });
+      current = settingsFlow(state, [message('success.connection_linked', `${connection.name} is linked.`, 'success', name)]);
+    }
+    const back = JSON.stringify(`${ACCOUNT_URL}/account?flow=flw_set`);
+    return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><title>Provider</title><script>location.replace(${back})</script>` });
   });
   await page.route(/\/v1\/sessions(\?.*)?$/, (route) => {
     const url = new URL(route.request().url());
