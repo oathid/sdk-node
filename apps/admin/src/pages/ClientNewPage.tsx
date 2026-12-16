@@ -3,14 +3,22 @@ import { api } from '../api/client';
 import type { ClientCreate, ClientWithSecret } from '../api/types';
 import { Data, PageHeading, Properties, usePageTitle } from '../components/common';
 import { FormError } from '../components/FormError';
-import { CheckboxField, SelectField, TextAreaField, TextField } from '../components/fields';
+import { CheckboxField, RadioGroup, TextAreaField, TextField } from '../components/fields';
 import { useCreateForm } from '../components/useCreateForm';
 import { authMethodLabel } from '../format';
 import { RouteLink } from '../components/Permitted';
 import { t } from '../i18n';
 
-// The form offers two methods. private_key_jwt needs a JWKS, so the form leaves it out.
-type AuthMethod = 'none' | 'client_secret_basic';
+// The methods of the form, in the order of the form. The form does not show private_key_jwt, because that method must have a JWKS.
+const AUTH_METHODS = ['client_secret_basic', 'client_secret_post', 'none'] as const;
+type AuthMethod = (typeof AUTH_METHODS)[number];
+
+// The key of the hint of each method: where the client sends its secret.
+const METHOD_HINTS: Record<AuthMethod, string> = {
+  client_secret_basic: 'clientNew.methodBasicHint',
+  client_secret_post: 'clientNew.methodPostHint',
+  none: 'clientNew.methodNoneHint',
+};
 
 interface Values {
   name: string;
@@ -162,16 +170,15 @@ export function ClientNewPage({ tenantId }: { tenantId: string }) {
             error={form.errors.name}
             autoComplete="off"
           />
-          <SelectField
+          <RadioGroup
             id="token_endpoint_auth_method"
-            label={t('col.clientAuthentication')}
+            legend={t('col.clientAuthentication')}
             value={form.values.token_endpoint_auth_method}
-            onChange={(value) => form.set('token_endpoint_auth_method')(value === 'none' ? 'none' : 'client_secret_basic')}
-            options={[
-              { value: 'client_secret_basic', label: t('clientNew.methodSecret') },
-              { value: 'none', label: t('clientNew.methodNone') },
-            ]}
-            required
+            onChange={(value) => {
+              const method = AUTH_METHODS.find((item) => item === value);
+              if (method) form.set('token_endpoint_auth_method')(method);
+            }}
+            options={AUTH_METHODS.map((method) => ({ value: method, label: authMethodLabel(method), hint: t(METHOD_HINTS[method]) }))}
             hint={t('clientNew.methodHint')}
             error={form.errors.token_endpoint_auth_method}
           />

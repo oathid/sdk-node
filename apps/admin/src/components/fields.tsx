@@ -143,12 +143,19 @@ export function SelectField({ id, label, value, onChange, options, required, hin
   );
 }
 
+interface RadioOption {
+  value: string;
+  label: string;
+  /** A short text below the label. The radio button gets it as its description. */
+  hint?: string | undefined;
+}
+
 interface RadioGroupProps {
   /** The id of the fieldset. It gets the focus when the group has an error. */
   id: string;
   legend: string;
   value: string;
-  options: Array<{ value: string; label: string }>;
+  options: RadioOption[];
   onChange: (value: string) => void;
   hint?: string | undefined;
   error?: string | undefined;
@@ -173,19 +180,33 @@ export function RadioGroup({ id, legend, value, options, onChange, hint, error }
         </p>
       )}
       <ul className="plain-list check-list">
-        {options.map((option) => (
-          <li key={option.value || 'none'} className="field-checkbox">
-            <input
-              id={`${id}-${option.value || 'none'}`}
-              type="radio"
-              name={id}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            />
-            <label htmlFor={`${id}-${option.value || 'none'}`}>{option.label}</label>
-          </li>
-        ))}
+        {options.map((option) => {
+          const optionId = `${id}-${option.value || 'none'}`;
+          const label = <label htmlFor={optionId}>{option.label}</label>;
+          return (
+            <li key={option.value || 'none'} className="field-checkbox">
+              <input
+                id={optionId}
+                type="radio"
+                name={id}
+                value={option.value}
+                checked={value === option.value}
+                onChange={() => onChange(option.value)}
+                aria-describedby={option.hint ? `${optionId}-hint` : undefined}
+              />
+              {option.hint ? (
+                <div>
+                  {label}
+                  <p id={`${optionId}-hint`} className="hint">
+                    {option.hint}
+                  </p>
+                </div>
+              ) : (
+                label
+              )}
+            </li>
+          );
+        })}
       </ul>
       {error && (
         <p id={`${id}-error`} className="field-error">

@@ -102,6 +102,8 @@ export function authMethodLabel(value: unknown): string {
       return t('authMethod.none');
     case 'client_secret_basic':
       return t('authMethod.clientSecretBasic');
+    case 'client_secret_post':
+      return t('authMethod.clientSecretPost');
     case 'private_key_jwt':
       return t('authMethod.privateKeyJwt');
     default:

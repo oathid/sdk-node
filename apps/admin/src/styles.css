@@ -560,6 +560,18 @@ input[type='checkbox'] {
   background: var(--color-surface);
 }
 
+/* On a narrow screen, each name is above its value. Thus a long name does not push a value out of the page. */
+@media (max-width: 30rem) {
+  .properties {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .properties dt {
+    padding-block-end: 0;
+    border-bottom: 0;
+  }
+}
+
 .plain-list {
   margin: 0;
   padding: 0;
