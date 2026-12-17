@@ -1,5 +1,5 @@
 /*
- * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 842abf47f8b0a136133c7c71fcf8dd3880fd6fe5)
+ * Generated from openapi/admin.yaml (OathID Admin API 0.1.0, server commit 1697ef400a440f2e07b3107d9ccc93d9e9d1e41a)
  * by scripts/generate-api-types.ts. Do not change this file by hand.
  */
 
@@ -258,7 +258,11 @@ export type TenantCreate = {
    * (`443` with `https`, `80` with `http`), because a browser does not send
    * that port. The host without the port cannot be a host of a different
    * tenant (its domain or its issuer), because browsers do not separate cookies
-   * by port. Else the request gives the code `taken`.
+   * by port. Else the request gives the code `taken`. If the key of the request
+   * has the role `owner`, the `detail` of the field error ends with the ID of
+   * a tenant that holds the host. If tenants without a domain share the host,
+   * the detail names one of them. For each other role, the detail has no
+   * tenant ID.
    */
   domain?: string | null;
   /**
@@ -268,7 +272,8 @@ export type TenantCreate = {
    * at the end). It cannot be a host of a different tenant with a domain, and
    * for a tenant with a domain it cannot be a host of a different tenant (the
    * code `taken`). Tenants without a domain can share a host. The issuer can
-   * be on a host that is not the domain, for example behind a proxy.
+   * be on a host that is not the domain, for example behind a proxy. The field
+   * error `taken` names a holder of the host as for `domain`.
    */
   issuer?: string;
   /** The URL of the user-facing UI. The default is the issuer URL. */
