@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# Image of the sample app: ghcr.io/oathid/sample-web. The quickstart stack
-# of oathid/oathid (the release asset compose.yaml) uses this image. It is for
+# Image of the sample app: ghcr.io/oathid/sample-web. It is for the
+# quickstart stack of oathid/oathid (the release asset compose.yaml), for
 # development only. The sample app is a member of the Yarn workspace at the
 # root of this repository (record 0017). Thus the build context is the root of
 # the repository:

@@ -5,9 +5,9 @@ the authorization code flow with PKCE. It shows the claims of the ID token, and 
 the userinfo endpoint. It uses only the standard OpenID Connect endpoints.
 
 Each release of this repository pushes the image of this app,
-`ghcr.io/oathid/sample-web`. The quickstart of the repository `oathid/oathid` starts the
-image on <http://localhost:3001>: the release asset `compose.yaml` of each server release
-pins it. Read the quickstart in that repository (`docs/how-to/quickstart.md`). The
+`ghcr.io/oathid/sample-web`. It is for the quickstart stack of the repository
+`oathid/oathid` (the release asset `compose.yaml`), which starts it on
+<http://localhost:3001>. Read the quickstart in that repository (`docs/how-to/quickstart.md`). The
 development stack of that repository (`deploy/compose.yaml`) builds the image from this
 folder.
 
