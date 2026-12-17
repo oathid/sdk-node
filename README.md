@@ -56,6 +56,14 @@ the repository:
 docker build -f deploy/ui.Dockerfile --target account-ui -t oathid-account-ui:dev .
 ```
 
+Each release also pushes the image of the [sample app](examples/sample-web/README.md),
+`ghcr.io/oathid/sample-web`, with the same tags and platforms, and copies it to Docker
+Hub as `docker.io/oathid/sample-web`. The image is for development only. The quickstart
+of `oathid/oathid` uses it: the release asset `compose.yaml` of each server release pins
+the three images of one release of this repository. Caddy serves the sample app on port
+3001. `OATHID_ISSUER` and `OATHID_CLIENT_ID` give its `/config.json`. The image comes
+from `examples/sample-web/Dockerfile`.
+
 ### Behind a load balancer
 
 By default, each image is the edge. Caddy sets `X-Forwarded-For` to the address of its

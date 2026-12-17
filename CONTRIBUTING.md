@@ -175,7 +175,8 @@ commits `docs(changelog): release x.y.z`, and tags that commit. It pushes the co
 the tag together. Then the workflow does these steps:
 
 1. It packs the npm packages, and writes `checksums.txt` with their SHA-256 checksums.
-2. It pushes the images `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`.
+2. It pushes the images `ghcr.io/oathid/account-ui`, `ghcr.io/oathid/admin-ui` and
+   `ghcr.io/oathid/sample-web`.
 3. It signs the images and `checksums.txt` with cosign, if the secrets
    `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` exist.
 4. It makes the GitHub release with the section of the version, the package files and

@@ -20,11 +20,12 @@
 #   3. Sets the version of the packages (yarn release:version), builds them
 #      and packs @oathid/flow, @oathid/elements and @oathid/theme as .tgz.
 #      Writes checksums.txt (SHA-256 of each .tgz) and signs it.
-#   4. Builds and pushes the two multi-arch UI images, with the tags <version>
-#      and latest: ghcr.io/oathid/account-ui (the account app, for the public
-#      edge) and ghcr.io/oathid/admin-ui (the admin app, for the private
-#      network). Signs each image by digest: the index and the image of each
-#      platform.
+#   4. Builds and pushes three multi-arch images, with the tags <version> and
+#      latest: ghcr.io/oathid/account-ui (the account app, for the public
+#      edge), ghcr.io/oathid/admin-ui (the admin app, for the private network)
+#      and ghcr.io/oathid/sample-web (the sample app, for development only:
+#      the quickstart of oathid/oathid uses it). Signs each image by digest:
+#      the index and the image of each platform.
 #   5. Makes the GitHub release with the notes, the .tgz files, checksums.txt
 #      and, if the release is signed, checksums.txt.sig, checksums.txt.bundle
 #      and cosign.pub. A 0.x release is a prerelease.
@@ -38,7 +39,7 @@
 #      repository variable NPM_PUBLISH is "true". Read the comment of that job.
 #      The manual npm path runs only this job, for an existing GitHub release:
 #        gh workflow run ci.yml --ref main -f npm_release=vX.Y.Z
-#   8. The job "docker-hub" copies the two images to Docker Hub
+#   8. The job "docker-hub" copies the three images to Docker Hub
 #      (docker.io/oathid), with the same digests and tags, and signs them.
 #      Only if the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist. Read
 #      the comment of that job.
@@ -355,6 +356,9 @@ jobs:
           .github/scripts/hooks/yarn.sh install --immutable
           .github/scripts/hooks/yarn.sh release:version "$NUMBER"
           .github/scripts/hooks/yarn.sh build
+          # "yarn build" builds the packages and the apps. The image sample-web
+          # also needs the sample app.
+          .github/scripts/hooks/yarn.sh workspace @oathid/sample-web build
           mkdir -p "$RUNNER_TEMP/packages"
           for pkg in $PACKAGES; do
             file="$RUNNER_TEMP/packages/$(echo "$pkg" | tr -d '@' | tr '/' '-')-$NUMBER.tgz"
@@ -400,7 +404,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push the UI images
+      - name: Build and push the images
         id: images
         if: steps.push.outputs.release == 'true'
         env:
@@ -409,11 +413,12 @@ jobs:
           # The tags of each image. The job "docker-hub" gives the same tags
           # on Docker Hub.
           tags="$NUMBER latest"
-          # One target of deploy/ui.Dockerfile for each image. The metadata
+          # account-ui and admin-ui: one target of deploy/ui.Dockerfile for each
+          # image. sample-web: examples/sample-web/Dockerfile. The metadata
           # file gives the digest of the pushed image index.
           # The step "Set the version, build and pack the packages" built the
           # apps from the same commit and versions. The named build context
-          # "build" replaces the build stage of the Dockerfile with these
+          # "build" replaces the build stage of each Dockerfile with these
           # files, thus Docker does not install and build the apps again. The
           # final stages copy only static files, thus no image needs QEMU.
           ctx="$RUNNER_TEMP/ui-build"
@@ -426,16 +431,26 @@ jobs:
             mkdir -p "$ctx/src/apps/$app"
             cp -R "apps/$app/dist" "$ctx/src/apps/$app/dist"
           done
+          if [ ! -f examples/sample-web/dist/index.html ]; then
+            echo "::error::examples/sample-web/dist/index.html does not exist. The build step did not build the sample app."
+            exit 1
+          fi
+          mkdir -p "$ctx/src/examples/sample-web"
+          cp -R examples/sample-web/dist "$ctx/src/examples/sample-web/dist"
           images=""
-          for image in account-ui admin-ui; do
+          for image in account-ui admin-ui sample-web; do
+            case "$image" in
+              sample-web) file_args="-f examples/sample-web/Dockerfile" ;;
+              *) file_args="-f deploy/ui.Dockerfile --target $image" ;;
+            esac
             tag_args=""
             for tag in $tags; do
               tag_args="$tag_args -t ghcr.io/oathid/$image:$tag"
             done
-            # shellcheck disable=SC2086 # $tag_args is a list of flags.
+            # shellcheck disable=SC2086 # $file_args and $tag_args are lists of flags.
             docker buildx build --platform linux/amd64,linux/arm64 \
               --build-context build="$ctx" \
-              -f deploy/ui.Dockerfile --target "$image" --build-arg "VERSION=$NUMBER" \
+              $file_args --build-arg "VERSION=$NUMBER" \
               $tag_args \
               --metadata-file "$RUNNER_TEMP/$image.metadata.json" \
               --push .
@@ -446,10 +461,10 @@ jobs:
             fi
             images="$images $image@$digest"
           done
-          # Example: "account-ui@sha256:<hex> admin-ui@sha256:<hex>".
+          # Example: "account-ui@sha256:<hex> admin-ui@sha256:<hex> sample-web@sha256:<hex>".
           echo "images=${images# }" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
-      - name: Sign the UI images
+      - name: Sign the images
         if: steps.push.outputs.release == 'true' && steps.sign.outputs.enabled == 'true'
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -459,12 +474,12 @@ jobs:
           # each platform in the index. Cosign pushes each signature to the
           # tag sha256-<digest>.sig of the same image repository, and writes
           # it to the transparency log Rekor (record 0034).
-          # The two images are signed at the same time. The step fails if
+          # The three images are signed at the same time. The step fails if
           # one signature fails.
-          # First examine the two digests, thus no signature starts before an
-          # error.
+          # First examine the three digests, thus no signature starts before
+          # an error.
           refs=""
-          for image in account-ui admin-ui; do
+          for image in account-ui admin-ui sample-web; do
             digest=$(jq -r '."containerimage.digest" // empty' "$RUNNER_TEMP/$image.metadata.json")
             if ! printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
               echo "::error::The metadata of $image has no image digest."
@@ -742,8 +757,8 @@ jobs:
             echo "$pkg@$NUMBER has provenance on npmjs.com: https://www.npmjs.com/package/$pkg/v/$NUMBER"
           done
 
-  # Copies the two images to Docker Hub, docker.io/oathid/account-ui and
-  # docker.io/oathid/admin-ui. The job copies each image index by digest from
+  # Copies the three images to Docker Hub, docker.io/oathid/account-ui,
+  # docker.io/oathid/admin-ui and docker.io/oathid/sample-web. The job copies each image index by digest from
   # ghcr.io: one build, two registries, the same digest. Then it signs each
   # Docker Hub image with cosign (the index and each manifest of the index, as
   # on ghcr.io), and examines the signature with the cosign.pub of the release.
@@ -757,7 +772,7 @@ jobs:
   # latest back.
   # The job skips on the manual npm path.
   docker-hub:
-    name: Copy the UI images to Docker Hub
+    name: Copy the images to Docker Hub
     needs: release
     if: ${{ !inputs.npm_release && needs.release.outputs.release == 'true' }}
     runs-on: ubuntu-24.04
