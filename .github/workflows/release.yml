@@ -42,15 +42,18 @@
 #      (docker.io/oathid), with the same digests and tags, and signs them.
 #      Only if the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist. Read
 #      the comment of that job.
-#   The jobs "npm" and "docker-hub" start after the job "release". If one of
-#   them fails, the GitHub release, the images on ghcr.io and the packages on
-#   GitHub Packages exist. Use "Re-run failed jobs" of the CI run. The two jobs
-#   do not do again the work that is done. A re-run uses the workflow files of
+#   9. The job "dispatch" sends a repository_dispatch of the type
+#      sdk-node-release to oathid/docs, which copies the docs of the release.
+#      Read the comment of that job.
+#   The jobs "npm", "docker-hub" and "dispatch" start after the job "release".
+#   If one of them fails, the GitHub release, the images on ghcr.io and the
+#   packages on GitHub Packages exist. Use "Re-run failed jobs" of the CI run.
+#   These jobs do not do again the work that is done. A re-run uses the workflow files of
 #   the commit of the first run. Thus a correction of a workflow file does not
 #   apply to a re-run. If the job "npm" failed because of an error in a
 #   workflow file, merge the correction, then use the manual npm path (step 7).
-#   On the manual npm path (input npm_release), the jobs "release" and
-#   "docker-hub" skip.
+#   On the manual npm path (input npm_release), the jobs "release",
+#   "docker-hub" and "dispatch" skip.
 # The only commit of a release on main is the changelog commit (record 0022).
 # The tag is the version: no other file in the repository has it.
 #
@@ -128,7 +131,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    # For the jobs "npm" and "docker-hub".
+    # For the jobs "npm", "docker-hub" and "dispatch".
     outputs:
       release: ${{ steps.push.outputs.release }}
       version: ${{ steps.version.outputs.version }}
@@ -559,7 +562,7 @@ jobs:
   #   - The normal path: after the job "release" makes a release, the job
   #     publishes that version.
   #   - The manual npm path: a manual run of ci.yml on main with the input
-  #     npm_release=vX.Y.Z. The jobs "release" and "docker-hub" skip, and this
+  #     npm_release=vX.Y.Z. The jobs "release", "docker-hub" and "dispatch" skip, and this
   #     job publishes the existing GitHub release vX.Y.Z:
   #       gh workflow run ci.yml --ref main -f npm_release=vX.Y.Z
   #     Use it if the job "npm" of a release failed, and a re-run cannot help.
@@ -885,3 +888,58 @@ jobs:
               "docker.io/oathid/$ref" > /dev/null
             echo "Signed and verified docker.io/oathid/$ref"
           done
+
+  # Starts the docs sync of oathid/docs, which copies the docs of the newest
+  # release of this repository into the site. It sends a repository_dispatch
+  # of the type sdk-node-release. The docs sync also runs on a daily schedule.
+  # Thus a missed dispatch delays the copy, but does not stop it. The docs
+  # sync finds the newest release itself and does not read the payload.
+  # The token comes from the GitHub App of the project. It is for oathid/docs
+  # only, with the permission contents: write only (the permission of the
+  # dispatch API). The variable OATHID_APP_CLIENT_ID and the secret
+  # OATHID_APP_PRIVATE_KEY of the environment "release" give the app. Without
+  # the two, the job ends with a notice. With only one of them, or if the
+  # dispatch fails, the job fails. The release stays published: a re-run of
+  # this job sends the dispatch again. The job skips on the manual npm path.
+  dispatch:
+    name: Start the docs sync
+    needs: release
+    if: ${{ !inputs.npm_release && needs.release.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    # It holds the variable and the secret of the app.
+    environment: release
+    permissions: {}
+    steps:
+      - name: GitHub App of the project
+        id: configured
+        env:
+          CLIENT_ID: ${{ vars.OATHID_APP_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.OATHID_APP_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$CLIENT_ID" ] && [ "$HAS_KEY" != true ]; then
+            echo "::notice::The environment release has no OATHID_APP_CLIENT_ID and no OATHID_APP_PRIVATE_KEY. No dispatch. The daily schedule of the docs sync copies the release."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$CLIENT_ID" ] || [ "$HAS_KEY" != true ]; then
+            echo "::error::The job sees only one of OATHID_APP_CLIENT_ID and OATHID_APP_PRIVATE_KEY (environment release, repository or organization). Set the two in the environment release, or remove the two."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        if: steps.configured.outputs.ready == 'true'
+        with:
+          client-id: ${{ vars.OATHID_APP_CLIENT_ID }}
+          private-key: ${{ secrets.OATHID_APP_PRIVATE_KEY }}
+          owner: oathid
+          repositories: docs
+          permission-contents: write
+      - name: Send the dispatch to oathid/docs
+        if: steps.configured.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh api --method POST repos/oathid/docs/dispatches \
+            -f event_type=sdk-node-release -f "client_payload[version]=$VERSION" > /dev/null
+          echo "Sent sdk-node-release ($VERSION) to oathid/docs."
