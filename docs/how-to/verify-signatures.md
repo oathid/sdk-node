@@ -6,9 +6,12 @@ for these items:
 - The images `ghcr.io/oathid/account-ui` and `ghcr.io/oathid/admin-ui`. Each image has
   a signature for its image index and for each manifest in the index. These manifests
   are the image of each platform and the provenance attestations of the build.
-- The copies of the images on Docker Hub, `docker.io/oathid/account-ui` and
-  `docker.io/oathid/admin-ui`. A copy has the same digest as the image on `ghcr.io`,
-  and its own signatures in its Docker Hub repository.
+- The image of the sample app, `ghcr.io/oathid/sample-web`, with the same signatures as
+  the two UI images. The earlier releases do not have this image.
+- The copies of the images on Docker Hub, `docker.io/oathid/account-ui`,
+  `docker.io/oathid/admin-ui` and `docker.io/oathid/sample-web`. A copy has the same
+  digest as the image on `ghcr.io`, and its own signatures in its Docker Hub
+  repository.
 - The file `checksums.txt`. This file has the SHA-256 checksum of each package file
   (`.tgz`) of the release.
 
@@ -132,10 +135,12 @@ If a command shows an error, do not use the package files.
    Open `https://search.sigstore.dev/?logIndex=<index>` in a browser. The entry has the
    public key of the project and the SHA-256 digest of the signed item.
 
-4. Do steps 1 to 3 again for `ghcr.io/oathid/admin-ui`.
+4. Do steps 1 to 3 again for `ghcr.io/oathid/admin-ui` and for
+   `ghcr.io/oathid/sample-web`.
 
-For an image on Docker Hub, use `docker.io/oathid/account-ui` and
-`docker.io/oathid/admin-ui` in place of the `ghcr.io` names. The digest is the same.
+For an image on Docker Hub, use `docker.io/oathid/account-ui`,
+`docker.io/oathid/admin-ui` and `docker.io/oathid/sample-web` in place of the `ghcr.io`
+names. The digest is the same.
 The commands examine the signature in the Docker Hub repository.
 
 Use the digest, not the tag, when you deploy the image. Thus you deploy the image that

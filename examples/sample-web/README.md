@@ -4,9 +4,12 @@ This app signs in to OathID with [oidc-client-ts](https://github.com/authts/oidc
 the authorization code flow with PKCE. It shows the claims of the ID token, and calls
 the userinfo endpoint. It uses only the standard OpenID Connect endpoints.
 
-The Compose stack of the repository `oathid/oathid` (`deploy/compose.yaml`) starts this
-app on <http://localhost:3001>. Read the quickstart in that repository
-(`docs/how-to/quickstart.md`).
+Each release of this repository pushes the image of this app,
+`ghcr.io/oathid/sample-web`. It is for the quickstart stack of the repository
+`oathid/oathid` (the release asset `compose.yaml`), which starts it on
+<http://localhost:3001>. Read the quickstart in that repository (`docs/how-to/quickstart.md`). The
+development stack of that repository (`deploy/compose.yaml`) builds the image from this
+folder.
 
 ## Run the app without Docker
 

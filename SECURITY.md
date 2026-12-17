@@ -68,8 +68,8 @@ These items are in scope:
 - The npm packages `@oathid/flow`, `@oathid/elements` and `@oathid/theme`
 - The first-party UIs and the images `account-ui` and `admin-ui` in `ghcr.io/oathid`
   and in `docker.io/oathid`
-- The sample app and the test stack in `deploy/`, but not the public development
-  secrets of the test stack
+- The sample app and its image `sample-web` in `ghcr.io/oathid` and in `docker.io/oathid`
+- The test stack in `deploy/`, but not the public development secrets of the test stack
 
 Report a problem of the server in the repository `oathid/oathid`.
 
